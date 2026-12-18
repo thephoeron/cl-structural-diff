@@ -53,6 +53,40 @@ passed."
   "The hash of the tree NODE-FROM-OBJECT makes of each of OBJECTS, a list."
   (mapcar (lambda (object) (node-hash (node-from-object object))) objects))
 
+(defun code-units (code-points limit)
+  "The character codes that hold CODE-POINTS, a list, on an implementation
+whose character codes are below LIMIT: the code point itself where it is
+below LIMIT, and the two surrogates of UTF-16 where it is not."
+  (let ((codes '()))
+    (dolist (code-point code-points (nreverse codes))
+      (if (< code-point limit)
+          (push code-point codes)
+          (let ((offset (- code-point #x10000)))
+            (push (+ #xD800 (ash offset -10)) codes)
+            (push (+ #xDC00 (logand offset #x3FF)) codes))))))
+
+(defun string-of-code-points (&rest code-points)
+  "A string that holds CODE-POINTS the way this implementation holds them:
+one character each where it has a character for the code point, and the
+two surrogates of UTF-16 where its characters stop at #xFFFF.  No code
+point may be a surrogate or a noncharacter."
+  (map 'string #'code-char (code-units code-points char-code-limit)))
+
+(defun string-of-codes (&rest codes)
+  "A string of one character for each of CODES, or NIL when this
+implementation has no character for one of them.  Some implementations
+have no characters whose codes are surrogates, and so no such strings."
+  (let ((characters (mapcar (lambda (code)
+                              (and (< code char-code-limit) (code-char code)))
+                            codes)))
+    (and (every #'characterp characters)
+         (coerce characters 'string))))
+
+(defun mixed (hash code-points)
+  "HASH combined, with MIX, with the number of CODE-POINTS and then with
+each of them: what MIX-STRING is to give for a string that holds them."
+  (reduce #'mix code-points :initial-value (mix hash (length code-points))))
+
 (defun all-different-p (items)
   "True if no two of ITEMS, a list, are EQL."
   (= (length items) (length (remove-duplicates items))))

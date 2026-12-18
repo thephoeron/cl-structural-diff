@@ -51,13 +51,13 @@ FAIL packages: the top-level package exports every symbol the layers export
        package-does-not-exist: The name "CL-STRUCTURAL-DIFF/NO-SUCH-LAYER" does not designate any package.
        outside any trial
 ...
-149 checks: 146 passed, 3 failed.
+155 checks: 152 passed, 3 failed.
 Seed 20261218.
 ```
 
 The second failure shows an error that escaped its group: it is one failed
 check, and the group's later checks did not run, which is why the count is
-149 and not 154.
+155 and not 160.
 
 ## Writing tests
 

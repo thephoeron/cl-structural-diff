@@ -17,7 +17,7 @@
   (:import-from #:cl-structural-diff/harness #:self-test-result)
   ;; One step of the hash is internal to the nodes.  The group NODES holds
   ;; it against the published answers of the generator it is taken from.
-  (:import-from #:cl-structural-diff/nodes #:mix)
+  (:import-from #:cl-structural-diff/nodes #:mix #:mix-string)
   ;; The pool of atoms is internal to the generators.  The group
   ;; TREE-GENERATORS checks that every one of them is drawn.
   (:import-from #:cl-structural-diff/generators #:*atoms*)

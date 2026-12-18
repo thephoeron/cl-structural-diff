@@ -116,6 +116,59 @@
                   #x3B5DBD84D0D18EDB #x171EF5F6A6B2C670 #x02B13D9EFF57C6B2 #xDB1CBAAD3EEC353E
                   #xD72C57D52609F768 #xD0F5195876C1CAC2 #x630CF560E5D5AF2B #x3837630DFD04D2A7
                   #x1DEA9CBD21BBC103 #xC3AB2ABAB3067DC4 #x85433AC9091ECCBF #xAFD9D9C42D4EDA00)))
+  ;; Strings are hashed by code point.  An implementation that holds
+  ;; strings in UTF-16 has two characters for a code point above #xFFFF,
+  ;; and STRING-OF-CODE-POINTS makes the string each implementation has.
+  ;; These answers too were worked out on SBCL.
+  (check "node-hash: strings with characters above U+FFFF have the same answers on every implementation"
+         (equal (mapcar (lambda (code-points)
+                          (node-hash (make-node :leaf :label (apply #'string-of-code-points
+                                                                    code-points))))
+                        '((#x10000) (#x10FFFD) (97 #x1F600 98) (#xFFFD #x10000 #xE000)))
+                '(#x57F9D720916AF5B0 #x502A8D5C05CFB265 #x26EE70D32920AEFE #x481876AA8EEEAF34)))
+  (check "mix-string: the number of code points, and then each code point"
+         (every (lambda (code-points)
+                  (= (mix-string 7 (apply #'string-of-code-points code-points))
+                     (mixed 7 code-points)))
+                '(() (97) (97 98 99) (#xD7FF #xE000 #xFFFD) (#x1F600) (97 #x1F600 98)
+                  (#x10000 #x10FFFD) (#x1F600 #x1F600 97))))
+  ;; The two helpers those checks and the next ones stand on.
+  (check "code-units: the code point where characters reach it, and two surrogates where they stop short"
+         (equal (list (code-units '(97 #xFFFD #x10000 #x1F600 #x10FFFF) #x110000)
+                      (code-units '(97 #xFFFD #x10000 #x1F600 #x10FFFF) #x10000)
+                      (code-units '() #x10000))
+                '((97 #xFFFD #x10000 #x1F600 #x10FFFF)
+                  (97 #xFFFD #xD800 #xDC00 #xD83D #xDE00 #xDBFF #xDFFF)
+                  ())))
+  (check "string-of-codes: a string where every code has a character, and NIL where one has none"
+         (equal (list (string-of-codes 97 98)
+                      (string-of-codes)
+                      (string-of-codes 97 char-code-limit))
+                '("ab" "" nil)))
+  ;; The next two checks need strings that hold surrogates as characters.
+  ;; An implementation that has no such characters has no such strings,
+  ;; and there the checks have nothing to look at.  The deliberate breaks
+  ;; show that they do look on SBCL.
+  (check "mix-string: a high surrogate and the low surrogate after it are one code point"
+         (every (lambda (pair)
+                  (destructuring-bind (codes code-points) pair
+                    (let ((string (apply #'string-of-codes codes)))
+                      (or (null string)
+                          (= (mix-string 7 string) (mixed 7 code-points))))))
+                '(((#xD83D #xDE00) (#x1F600))
+                  ((#xD800 #xDC00) (#x10000))
+                  ((#xDBFF #xDFFF) (#x10FFFF))
+                  ((97 #xD83D #xDE00 98) (97 #x1F600 98))
+                  ((#xD83D #xDE00 #xD83D #xDE00) (#x1F600 #x1F600))
+                  ((#xD83D #xD83D #xDE00) (#xD83D #x1F600))
+                  ((#xD83D #xDE00 #xDE00) (#x1F600 #xDE00)))))
+  (check "mix-string: a surrogate with no partner is its own code"
+         (every (lambda (codes)
+                  (let ((string (apply #'string-of-codes codes)))
+                    (or (null string)
+                        (= (mix-string 7 string) (mixed 7 codes)))))
+                '((#xD83D) (#xDE00) (97 #xD83D) (#xD83D 97) (#xDE00 #xD83D)
+                  (#xD7FF #xDC00) (#xDC00 #xDC00) (#xD800 #xDBFF) (#xD800 #xE000))))
   (check "the hash is an integer from 0 to 2^64 - 1"
          (every (lambda (node) (typep (node-hash node) '(integer 0 #xFFFFFFFFFFFFFFFF)))
                 (list (make-node :leaf)

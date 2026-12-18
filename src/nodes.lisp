@@ -20,8 +20,8 @@
 ;;;; Every node carries a hash of its content: its kind, its label and its
 ;;;; children, in order.  The source range and the trivia are formatting,
 ;;;; and they are left out.  The hash is worked out in integer arithmetic
-;;;; modulo 2^64 from the names of symbols, the codes of characters and the
-;;;; values of numbers.  It never uses SXHASH, whose values differ between
+;;;; modulo 2^64 from the names of symbols, the code points of strings and
+;;;; the values of numbers.  It never uses SXHASH, whose values differ between
 ;;;; implementations, so one tree has one hash on every implementation
 ;;;; (docs/nodes.md gives the limits of that).
 ;;;;
@@ -62,14 +62,46 @@ of 64-bit words its magnitude takes, and those words, lowest first."
     (dotimes (index words hash)
       (setf hash (mix hash (ldb (byte 64 (* 64 index)) magnitude))))))
 
+(defun code-point-at (string index end)
+  "Two values: the code point of STRING that starts at INDEX, and the index
+after it.  END is the length of STRING.  A character whose code is a high
+surrogate, followed by one whose code is a low surrogate, is the one code
+point the two stand for in UTF-16.  Any other character is its own code,
+and so is a surrogate with no partner."
+  (let ((code (char-code (char string index))))
+    (if (and (<= #xD800 code #xDBFF) (< (1+ index) end))
+        (let ((next (char-code (char string (1+ index)))))
+          (if (<= #xDC00 next #xDFFF)
+              (values (+ #x10000 (ash (- code #xD800) 10) (- next #xDC00))
+                      (+ index 2))
+              (values code (1+ index))))
+        (values code (1+ index)))))
+
 (defun mix-string (hash string)
-  "HASH combined with STRING: its length and the code of each character.
-Only the characters count, so two strings that are STRING= give the same
-result whatever kind of string each is."
-  (setf hash (mix hash (length string)))
-  (loop for character across string
-        do (setf hash (mix hash (char-code character))))
-  hash)
+  "HASH combined with STRING: the number of its code points, and each code
+point.  Only the characters count, so two strings that are STRING= give
+the same result whatever kind of string each is.
+
+Code points are counted and not characters, because implementations
+differ in what a character is.  Some hold a string in UTF-16, and a code
+point above #xFFFF is then two characters, a high surrogate and a low
+one; to the others it is one character.  Read by code point, the string
+is the same everywhere.  The rule is the same on every implementation, so
+where surrogates are characters of their own, a string that holds a pair
+of them has the hash of the string that holds the code point."
+  (let ((end (length string))
+        (count 0))
+    (loop with index = 0
+          while (< index end)
+          do (setf index (nth-value 1 (code-point-at string index end)))
+             (incf count))
+    (setf hash (mix hash count))
+    (loop with index = 0
+          while (< index end)
+          do (multiple-value-bind (code next) (code-point-at string index end)
+               (setf hash (mix hash code)
+                     index next)))
+    hash))
 
 (defun mix-symbol (hash symbol)
   "HASH combined with SYMBOL: the name of its home package, if it has one,

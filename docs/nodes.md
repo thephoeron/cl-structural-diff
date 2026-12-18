@@ -140,16 +140,17 @@ order. Two rules hold:
    that needs a sure answer.
 
 The hash is worked out in integer arithmetic modulo 2^64, from the names
-of symbols and of their home packages, the codes of characters and the
+of symbols and of their home packages, the code points of strings and the
 values of numbers. It never uses `sxhash`, whose values differ between
 implementations. So a tree has the same hash from one session to the next
 and from one implementation to the next, within the limits below. The
-tests pin 21 hashes to their values, and continuous integration runs those
-tests on all seven implementations.
+tests pin 25 hashes to their values, four of them of strings with
+characters above U+FFFF, and continuous integration runs those tests on
+all seven implementations.
 
 | Label | What counts for the hash |
 | --- | --- |
-| a string | its length and the code of each character |
+| a string | the number of its code points and each code point, in order |
 | a character | its code |
 | a symbol | the name of its home package, or that it has none, and its own name |
 | an integer | its sign and its magnitude, whatever its size |
@@ -171,10 +172,26 @@ rate has been measured for it beyond the tests.
 
 ### Limits of "the same on every implementation"
 
-- **Characters above U+FFFF.** ABCL and CMUCL hold strings in UTF-16, so a
-  character above U+FFFF is two characters to them and one to the others.
-  A string that holds one has a different length and a different hash on
-  those two. This is not fixed.
+- **Characters above U+FFFF.** Strings are hashed by code point and not
+  by character, because implementations differ in what a character is.
+  ABCL and CMUCL hold strings in UTF-16, so a code point above U+FFFF is
+  two characters to them, a high surrogate and a low one, and one
+  character to the others. In a string, a character whose code is a high
+  surrogate, followed by one whose code is a low surrogate, counts as the
+  one code point the two stand for, and the length that counts is the
+  number of code points. So a string has the same hash on all seven. Four
+  things follow:
+  - A surrogate with no partner counts by its own code. Nothing is
+    signalled.
+  - The rule is the same on every implementation. Where surrogates are
+    characters of their own, a string that holds a high one and then a
+    low one has the hash of the string that holds the code point. The two
+    strings are still not `node-equal`.
+  - Only strings are read this way, and the names of symbols and packages
+    with them. A label that is a single character above U+FFFF can't be
+    made on ABCL and CMUCL at all.
+  - Nothing is normalised. Two strings that differ only in their Unicode
+    normalisation form have different hashes and are not equal.
 - **Floats.** The hash takes a float apart with `integer-decode-float`,
   which gives the same answer wherever the float formats are the same.
   Single and double floats are the IEEE formats on the seven

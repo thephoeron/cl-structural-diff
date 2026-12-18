@@ -682,17 +682,114 @@
   "(package-name package))
                     (mix-string (mix hash 1) \"KEYWORD\"))"
   ("nodes: a symbol with no package counts by its name"))
- ("the hash of a string counts its length and not its characters"
+ ("the hash of a string counts its code points and leaves them out"
   "src/nodes.lisp"
-  "(mix hash (char-code character))"
-  "(mix hash 0)"
+  "(setf hash (mix hash code)"
+  "(setf hash (mix hash 0)"
   ("nodes: the hash depends on the label: strings, characters, symbols and numbers by content"
-   "nodes: node-hash: the same answers on every implementation"))
+   "nodes: node-hash: the same answers on every implementation"
+   "nodes: node-hash: strings with characters above U+FFFF have the same answers on every implementation"
+   "nodes: mix-string: the number of code points, and then each code point"))
  ("the hash of a string takes in the room of the string"
   "src/nodes.lisp"
-  "(setf hash (mix hash (length string)))"
-  "(setf hash (mix hash (array-total-size string)))"
+  "(let ((end (length string))"
+  "(let ((end (array-total-size string))"
   ("nodes: labels that are the same have the same hash"))
+ ("the hash of a string counts its characters and not its code points"
+  "src/nodes.lisp"
+  "(setf hash (mix hash count))"
+  "(setf hash (mix hash end))"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("a high surrogate and a low one stay two code points"
+  "src/nodes.lisp"
+  "(if (<= #xDC00 next #xDFFF)"
+  "(if (<= #xDC00 next -1)"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the high surrogates start one code late"
+  "src/nodes.lisp"
+  "(<= #xD800 code #xDBFF)"
+  "(<= #xD801 code #xDBFF)"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the high surrogates end one code early"
+  "src/nodes.lisp"
+  "(<= #xD800 code #xDBFF)"
+  "(<= #xD800 code #xDBFE)"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the high surrogates start one code early"
+  "src/nodes.lisp"
+  "(<= #xD800 code #xDBFF)"
+  "(<= #xD7FF code #xDBFF)"
+  ("nodes: mix-string: a surrogate with no partner is its own code"))
+ ("the high surrogates end one code late"
+  "src/nodes.lisp"
+  "(<= #xD800 code #xDBFF)"
+  "(<= #xD800 code #xDC00)"
+  ("nodes: mix-string: a surrogate with no partner is its own code"))
+ ("the low surrogates start one code late"
+  "src/nodes.lisp"
+  "(<= #xDC00 next #xDFFF)"
+  "(<= #xDC01 next #xDFFF)"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the low surrogates end one code early"
+  "src/nodes.lisp"
+  "(<= #xDC00 next #xDFFF)"
+  "(<= #xDC00 next #xDFFE)"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the low surrogates start one code early"
+  "src/nodes.lisp"
+  "(<= #xDC00 next #xDFFF)"
+  "(<= #xDBFF next #xDFFF)"
+  ("nodes: mix-string: a surrogate with no partner is its own code"))
+ ("the low surrogates end one code late"
+  "src/nodes.lisp"
+  "(<= #xDC00 next #xDFFF)"
+  "(<= #xDC00 next #xE000)"
+  ("nodes: mix-string: a surrogate with no partner is its own code"))
+ ("the code point of two surrogates starts at 0 and not at #x10000"
+  "src/nodes.lisp"
+  "(values (+ #x10000 (ash"
+  "(values (+ (ash"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the high surrogate of a pair is shifted by 11 bits"
+  "src/nodes.lisp"
+  "(ash (- code #xD800) 10)"
+  "(ash (- code #xD800) 11)"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the low surrogate of a pair is counted again as a code point"
+  "src/nodes.lisp"
+  "(+ index 2))"
+  "(+ index 1))"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("a high surrogate at the end of a string looks past the end"
+  "src/nodes.lisp"
+  "(and (<= #xD800 code #xDBFF) (< (1+ index) end))"
+  "(and (<= #xD800 code #xDBFF) (<= (1+ index) end))"
+  ("nodes: mix-string: a surrogate with no partner is its own code"))
+ ("code-units gives two surrogates for the last code a character can have"
+  "tests/support.lisp"
+  "(if (< code-point limit)"
+  "(if (< (1+ code-point) limit)"
+  ("nodes: code-units: the code point where characters reach it, and two surrogates where they stop short"))
+ ("code-units shifts the high surrogate by 11 bits"
+  "tests/support.lisp"
+  "(+ #xD800 (ash offset -10))"
+  "(+ #xD800 (ash offset -11))"
+  ("nodes: code-units: the code point where characters reach it, and two surrogates where they stop short"))
+ ("code-units keeps 9 bits for the low surrogate"
+  "tests/support.lisp"
+  "(logand offset #x3FF)"
+  "(logand offset #x1FF)"
+  ("nodes: code-units: the code point where characters reach it, and two surrogates where they stop short"))
+ ("string-of-codes asks for a character one code past the last"
+  "tests/support.lisp"
+  "(and (< code char-code-limit) (code-char code))"
+  "(and (<= code char-code-limit) (code-char code))"
+  ("nodes: string-of-codes: a string where every code has a character, and NIL where one has none"))
+ ("string-of-codes makes a string when one code has a character"
+  "tests/support.lisp"
+  "(and (every #'characterp characters)"
+  "(and (some #'characterp characters)"
+  ("nodes: string-of-codes: a string where every code has a character, and NIL where one has none"))
  ("the hash of an integer leaves out its sign"
   "src/nodes.lisp"
   "(mix (mix hash (1+ (signum integer))) words)"
