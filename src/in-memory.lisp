@@ -86,13 +86,13 @@ type CIRCULAR-STRUCTURE-ERROR is signalled if OBJECT contains itself."
                                 ahead (cdr ahead)))
                  list))
              (from-list (list)
-               ;; LIST is a cons.  The list is in the table by that cons.  MARK is a
-               ;; cons the walk has passed, and STEPS counts the conses
-               ;; since: coming to MARK again means the tail has come round
-               ;; in STEPS conses.  MARK moves up to the walk each time
-               ;; STEPS reaches LIMIT, and LIMIT doubles, so a cycle of any
-               ;; length is found in a number of steps in proportion to
-               ;; the conses there are.
+               ;; LIST is a cons, and the list is in the table by that
+               ;; cons.  MARK is a cons the walk has passed, and STEPS
+               ;; counts the conses since: coming to MARK again means the
+               ;; tail has come round in STEPS conses.  MARK moves up to
+               ;; the walk each time STEPS reaches LIMIT, and LIMIT
+               ;; doubles, so a cycle of any length is found in a number
+               ;; of steps in proportion to the conses there are.
                (enter list)
                (let ((children '())
                      (kind :list)
