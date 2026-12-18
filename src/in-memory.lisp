@@ -142,3 +142,44 @@ type CIRCULAR-STRUCTURE-ERROR is signalled if OBJECT contains itself."
                  (vector (from-vector object))
                  (t (from-other object)))))
       (from object))))
+
+;;; Back from nodes to objects.
+
+(defun object-from-parts (kind label parts make-instance)
+  "The object a node of the in-memory front end stands for, given its KIND,
+its LABEL and PARTS, the objects its children stand for, as a list.  See
+OBJECT-FROM-NODE."
+  (case kind
+    (:list (copy-list parts))
+    (:dotted-list (let ((result (first (last parts))))
+                    (dolist (part (rest (reverse parts)) result)
+                      (push part result))))
+    (:vector (make-array (length parts) :initial-contents parts))
+    (:string (copy-seq label))
+    ((:symbol :number :character :object) label)
+    (:instance (if make-instance
+                   (funcall make-instance label parts)
+                   (error 'structural-diff-type-error :datum kind
+                                                      :expected-type '(not (eql :instance)))))
+    (t (error 'structural-diff-type-error
+              :datum kind
+              :expected-type '(member :list :dotted-list :vector :string :symbol :number
+                                      :character :object :instance)))))
+
+(defun object-from-node (node &key make-instance)
+  "The Lisp object the tree whose root is NODE stands for, made new: what
+NODE-FROM-OBJECT makes a node from, given that node back.  A list, a
+dotted list, a vector (a simple vector) and a string are new; a symbol, a
+number, a character and an object of kind :object are the label itself.
+
+An instance can't be made from its parts by this front end, which doesn't
+know how.  MAKE-INSTANCE, when given, is a function of the name of the
+class and the list of the objects the parts stand for, and makes it.
+Without it, a node of kind :instance signals an error of type
+STRUCTURAL-DIFF-TYPE-ERROR, and so does a node of a kind this front end
+does not make."
+  (labels ((walk (node)
+             (object-from-parts (node-kind node) (node-label node)
+                                (map 'list #'walk (node-children node))
+                                make-instance)))
+    (walk node)))

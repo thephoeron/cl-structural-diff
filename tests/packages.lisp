@@ -12,13 +12,25 @@
     "CL-STRUCTURAL-DIFF/NODES"
     "CL-STRUCTURAL-DIFF/MATCHING"
     "CL-STRUCTURAL-DIFF/EDITS"
-    "CL-STRUCTURAL-DIFF/IN-MEMORY")
+    "CL-STRUCTURAL-DIFF/IN-MEMORY"
+    "CL-STRUCTURAL-DIFF/RENDERING")
   "The names of the packages of the library's layers.")
 
 (defparameter *front-end-packages*
   '("CL-STRUCTURAL-DIFF/IN-MEMORY")
   "The names of the packages of the library's front ends: the layers that
-make trees of something.  The other layers are the core.")
+make trees of something.")
+
+(defparameter *output-packages*
+  '("CL-STRUCTURAL-DIFF/RENDERING")
+  "The names of the packages that show diffs.  They build on the front
+ends, so they are not part of the core.")
+
+(defparameter *core-packages*
+  (set-difference *layer-packages* (append *front-end-packages* *output-packages*)
+                  :test #'string=)
+  "The names of the packages of the core: the layers that are neither front
+ends nor outputs.")
 
 (defparameter *library-packages*
   (append *layer-packages* '("CL-STRUCTURAL-DIFF"))
@@ -51,11 +63,18 @@ make trees of something.  The other layers are the core.")
                             (cons "COMMON-LISP" *library-packages*)
                             :test #'string=)))
   (check-none "no package of the core uses a front end"
-              (loop for name in (set-difference *layer-packages* *front-end-packages*
-                                                :test #'string=)
+              (loop for name in *core-packages*
                     append (intersection (mapcar #'package-name (package-use-list name))
                                          *front-end-packages*
                                          :test #'string=)))
+  (check-none "no package of the core has a symbol of a front end or an output"
+              (let ((outside (mapcar #'find-package
+                                     (append *front-end-packages* *output-packages*)))
+                    (found '()))
+                (dolist (name *core-packages* found)
+                  (do-symbols (symbol name)
+                    (when (member (symbol-package symbol) outside)
+                      (pushnew symbol found))))))
   (check-none "every package of the library says what it is for"
               (remove-if (lambda (name)
                            (stringp (documentation (find-package name) t)))

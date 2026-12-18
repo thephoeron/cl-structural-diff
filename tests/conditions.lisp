@@ -82,4 +82,19 @@
          (let ((ring (list 1 2)))
            (setf (cdr (last ring)) ring)
            (equal (princ-to-string (make-condition 'circular-structure-error :object ring))
-                  "The object contains itself, and a circular structure can't be made into a tree."))))
+                  "The object contains itself, and a circular structure can't be made into a tree.")))
+  (check "edit-error is an error under the root and not a type-error"
+         (equal (list (subtypep 'edit-error 'structural-diff-error)
+                      (subtypep 'edit-error 'type-error)
+                      (signals-p 'structural-diff-condition (lambda () (error 'edit-error))))
+                '(t nil t)))
+  (check "edit-error carries the edit and the reason, which default to NIL"
+         (let ((condition (make-condition 'edit-error :edit '(:delete (0)) :reason :root)))
+           (equal (list (edit-error-edit condition) (edit-error-reason condition)
+                        (edit-error-edit (make-condition 'edit-error))
+                        (edit-error-reason (make-condition 'edit-error)))
+                  '((:delete (0)) :root nil nil))))
+  (check "edit-error reports the reason and not the edit"
+         (equal (princ-to-string (make-condition 'edit-error :edit (list "a long tree")
+                                                             :reason :inside-removed))
+                "An edit doesn't fit the tree or is malformed: inside-removed.")))

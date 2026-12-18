@@ -7,13 +7,15 @@
 
 ;;;; The packages of cl-structural-diff: one for the conditions every layer
 ;;;; signals, one for each layer of the core (nodes, matching, edits), one
-;;;; for each front end (in-memory, so far), and the top-level package
-;;;; CL-STRUCTURAL-DIFF, which exports every symbol the others export (see
-;;;; src/cl-structural-diff.lisp).  Each layer package uses only CL and the
-;;;; conditions package; a layer that builds on another will import just
-;;;; the symbols it needs.  A front end uses the nodes package too, and no
-;;;; layer of the core uses a front end: nothing in the core knows what a
-;;;; cons is for.  The layers gain their exports milestone by milestone, as
+;;;; for each front end (in-memory, so far), one for rendering, and the
+;;;; top-level package CL-STRUCTURAL-DIFF, which exports every symbol the
+;;;; others export (see src/cl-structural-diff.lisp).  Each layer package
+;;;; uses only CL and the conditions package, and imports just the symbols
+;;;; it needs from the layers it builds on.  A front end uses the nodes
+;;;; package too, and no layer of the core uses a front end: nothing in the
+;;;; core knows what a cons is for.  Rendering shows an edit script as a
+;;;; Lisp object, so it builds on the in-memory front end and is not part
+;;;; of the core.  The layers gain their exports milestone by milestone, as
 ;;;; BUILD-PLAN.md lays out.
 ;;;;
 ;;;; Each package gets its docstring from SETF DOCUMENTATION after its
@@ -30,6 +32,9 @@
            #:structural-diff-type-error
            #:circular-structure-error
            #:circular-structure-error-object
+           #:edit-error
+           #:edit-error-edit
+           #:edit-error-reason
            #:diff-fallback
            #:diff-fallback-reason
            #:diff-fallback-from
@@ -49,31 +54,97 @@
            #:node-trivia
            #:node-hash
            #:node-size
-           #:node-equal))
+           #:node-equal)
+  (:intern #:label-equal))
 (setf (documentation (find-package '#:cl-structural-diff/nodes) t)
       "The tree model: the node protocol, content hashing and the equality of
 trees.  Nothing in it is specific to Lisp data or to Lisp source.")
 
 (defpackage #:cl-structural-diff/matching
   (:use #:cl #:cl-structural-diff/conditions)
-  (:export))
+  (:import-from #:cl-structural-diff/nodes
+                #:node-kind #:node-label #:node-label-test #:node-children
+                #:node-hash #:node-size #:node-equal #:label-equal)
+  (:export #:level-equal-p
+           #:equivalent-p
+           #:similarity)
+  (:intern #:match-trees #:pair #:free-p #:occurrences #:occ-at #:occ-node
+           #:occ-parent #:occ-index #:occ-path #:occ-children #:occ-partner
+           #:occ-forced #:occ-stays #:occ-edit))
 (setf (documentation (find-package '#:cl-structural-diff/matching) t)
-      "Matching the nodes of two trees.  It exports nothing yet.")
+      "Matching the nodes of two trees, the equality of trees at a semantic
+level, and the similarity of two trees.")
 
 (defpackage #:cl-structural-diff/edits
   (:use #:cl #:cl-structural-diff/conditions)
-  (:export))
+  (:import-from #:cl-structural-diff/nodes
+                #:node #:make-node #:node-kind #:node-label #:node-label-test
+                #:node-children #:node-source-range #:node-trivia #:node-hash
+                #:node-size #:node-equal)
+  (:import-from #:cl-structural-diff/matching
+                #:level-equal-p #:match-trees #:pair #:free-p #:occurrences
+                #:occ-at #:occ-node #:occ-parent #:occ-index #:occ-path
+                #:occ-children #:occ-partner #:occ-forced #:occ-stays #:occ-edit)
+  (:export #:diff
+           #:apply-edits
+           #:invert
+           #:edits-overlap-p
+           #:script-to-sexp
+           #:sexp-to-script
+           #:edit-script
+           #:script-edits
+           #:script-regions
+           #:edit
+           #:edit-kind
+           #:edit-path
+           #:edit-place
+           #:edit-tree
+           #:edit-shape
+           #:edit-provenance
+           #:equal-region
+           #:region-base-path
+           #:region-target-path
+           #:region-layout-changed-p
+           #:region-provenance
+           #:provenance
+           #:provenance-definition
+           #:provenance-granularity
+           #:provenance-level
+           #:provenance-fallback)
+  (:intern #:check-node #:edit-list #:prepare))
 (setf (documentation (find-package '#:cl-structural-diff/edits) t)
-      "Edit scripts as plain data, and the operations on them.  It exports
-nothing yet.")
+      "Edit scripts as plain data, and the operations on them: DIFF makes
+one, APPLY-EDITS applies one, INVERT undoes one, and SCRIPT-TO-SEXP and
+SEXP-TO-SCRIPT print one and read it back.")
 
 (defpackage #:cl-structural-diff/in-memory
   (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/nodes)
   (:export #:node-from-object
-           #:object-parts))
+           #:object-from-node
+           #:object-parts)
+  (:intern #:object-from-parts))
 (setf (documentation (find-package '#:cl-structural-diff/in-memory) t)
       "The in-memory front end: it makes trees of nodes from Lisp objects,
-such as conses, vectors, strings and atoms.")
+such as conses, vectors, strings and atoms, and objects back from trees.")
+
+(defpackage #:cl-structural-diff/rendering
+  (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/edits)
+  (:import-from #:cl-structural-diff/edits
+                #:check-node #:edit-list #:prepare)
+  (:import-from #:cl-structural-diff/matching
+                #:occ-at #:occ-node #:occ-children)
+  (:import-from #:cl-structural-diff/nodes
+                #:node-kind #:node-label #:node-children)
+  (:import-from #:cl-structural-diff/in-memory
+                #:object-from-parts)
+  (:export #:render-markers
+           #:marker
+           #:marker-kind
+           #:marker-number
+           #:marker-parts))
+(setf (documentation (find-package '#:cl-structural-diff/rendering) t)
+      "Rendering an edit script: the marker tree, the target of a diff made
+as a Lisp object with each change in a marker.")
 
 (defpackage #:cl-structural-diff
   (:use #:cl
@@ -81,9 +152,10 @@ such as conses, vectors, strings and atoms.")
         #:cl-structural-diff/nodes
         #:cl-structural-diff/matching
         #:cl-structural-diff/edits
-        #:cl-structural-diff/in-memory)
+        #:cl-structural-diff/in-memory
+        #:cl-structural-diff/rendering)
   (:export))
 (setf (documentation (find-package '#:cl-structural-diff) t)
       "Structural diff, patch and merge for Lisp code and other trees.  It
-exports every symbol the conditions package, the layer packages and the
-front ends export.")
+exports every symbol the conditions package, the layer packages, the
+front ends and the rendering package export.")

@@ -125,3 +125,129 @@ whatever they hold.  It stands in for a collision of the real hash."))
 (defclass probe-closed ()
   ()
   (:documentation "A class the tests leave closed: its instances are leaves."))
+
+;;; For the tests of matching, edit scripts and rendering.
+
+(defun tree (object)
+  "The tree of nodes NODE-FROM-OBJECT makes of OBJECT."
+  (node-from-object object))
+
+(defun brief (script)
+  "The edits of SCRIPT in short: for each, its kind, its path, its place,
+the object its tree stands for and its shape, with an insert that a move
+lands in written as its position among the edits."
+  (let ((edits (script-edits script)))
+    (mapcar (lambda (edit)
+              (let ((place (edit-place edit)))
+                (list (edit-kind edit)
+                      (edit-path edit)
+                      (if (eq (first place) :in)
+                          (list* :in (position (second place) edits) (cddr place))
+                          place)
+                      (and (edit-tree edit) (object-from-node (edit-tree edit)))
+                      (edit-shape edit))))
+            edits)))
+
+(defun diff-brief (base target &rest keys)
+  "The edits of the diff of the objects BASE and TARGET in short: see
+BRIEF.  KEYS go to DIFF."
+  (brief (apply #'diff (tree base) (tree target) keys)))
+
+(defun regions-of (script)
+  "The base path and the target path of each equal region of SCRIPT."
+  (mapcar (lambda (region)
+            (list (region-base-path region) (region-target-path region)))
+          (script-regions script)))
+
+(defun hand-script (&rest edits)
+  "An edit script read from EDITS, each (kind path place tree shape) as
+SCRIPT-TO-SEXP prints an edit but with TREE an object, given to
+NODE-FROM-OBJECT, and with no provenance.  A place (:in k ...) names the
+K-th of EDITS."
+  (sexp-to-script
+   (list :edit-script
+         (mapcar (lambda (edit)
+                   (destructuring-bind (kind path place object &optional shape) edit
+                     (list kind path place
+                           (and (member kind '(:insert :replace)) (node-to-sexp (tree object)))
+                           shape
+                           '(:provenance nil :node 1 nil))))
+                 edits)
+         '())))
+
+(defun applied (base script)
+  "The object APPLY-EDITS makes of the object BASE with SCRIPT."
+  (object-from-node (apply-edits (tree base) script)))
+
+(defun edit-error-reason-of (function)
+  "The reason of the EDIT-ERROR FUNCTION signals, or NIL if it signals
+none."
+  (handler-case (progn (funcall function) nil)
+    (edit-error (condition) (edit-error-reason condition))))
+
+(defun type-error-datum-of (function)
+  "The datum of the STRUCTURAL-DIFF-TYPE-ERROR FUNCTION signals, or :NONE
+if it signals none."
+  (handler-case (progn (funcall function) :none)
+    (structural-diff-type-error (condition) (type-error-datum condition))))
+
+(defun collide-all (node)
+  "NODE and every node under it made into nodes whose hash is 0."
+  (loop for child across (node-children node)
+        do (collide-all child))
+  (collide node))
+
+(defun without-floats (tree)
+  "TREE, from RANDOM-TREE, with every float in it put to the symbol
+FLOAT, so that what is printed of it is the same on every
+implementation."
+  (cond ((floatp tree) 'float)
+        ((consp tree) (cons (without-floats (car tree)) (without-floats (cdr tree))))
+        ((and (vectorp tree) (not (stringp tree))) (map 'vector #'without-floats tree))
+        (t tree)))
+
+(defun rendered (base script)
+  "The marker tree of SCRIPT on the object BASE, printed as a string."
+  (with-standard-io-syntax
+    (let ((*print-readably* nil)
+          (*package* (find-package '#:cl-structural-diff/tests)))
+      (prin1-to-string (render-markers (tree base) script)))))
+
+(defun node-at (node path)
+  "The node under NODE at PATH."
+  (dolist (index path node)
+    (setf node (aref (node-children node) index))))
+
+(defun strictly-under-p (above path)
+  "True if the path PATH is below the path ABOVE, and not ABOVE itself."
+  (and (< (length above) (length path))
+       (equal above (subseq path 0 (length above)))))
+
+(defun script-cost (base script)
+  "The cost of SCRIPT on the tree BASE in the units of TREE-EDIT-DISTANCE,
+with a move at 1: an insert costs the nodes it brings in, a replace the
+nodes of the old subtree and of the new one less one (the root is renamed
+and the rest deleted and inserted), a delete the nodes it takes away, which
+are those that no move carries out, and a move 1."
+  (let* ((edits (script-edits script))
+         (sources (loop for edit in edits
+                        when (eq (edit-kind edit) :move)
+                          collect (edit-path edit))))
+    (loop for edit in edits
+          sum (ecase (edit-kind edit)
+                (:insert (node-size (edit-tree edit)))
+                (:replace (+ (node-size (node-at base (edit-path edit)))
+                             (node-size (edit-tree edit))
+                             -1))
+                (:move 1)
+                (:delete
+                 (let* ((path (edit-path edit))
+                        (inside (remove-if-not (lambda (source) (strictly-under-p path source))
+                                               sources))
+                        (outermost (remove-if (lambda (source)
+                                                (some (lambda (other) (strictly-under-p other source))
+                                                      inside))
+                                              inside)))
+                   (- (node-size (node-at base path))
+                      (loop for source in outermost
+                            sum (node-size (node-at base source))))))))))
