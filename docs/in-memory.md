@@ -6,7 +6,8 @@ Package `cl-structural-diff/in-memory`. The top-level package
 A front end makes trees of [nodes](nodes.md) from something outside the
 library. This one makes them from Lisp objects that are already in memory:
 conses, vectors, strings, symbols, numbers, characters, and instances of
-classes you open up. It reads nothing and evaluates nothing.
+classes you open up, and it makes objects back from those trees. It reads
+nothing and evaluates nothing.
 
 ```lisp
 (defparameter *tree* (node-from-object '(defun twice (n) (* 2 n))))
@@ -169,9 +170,32 @@ their parts are the same, in order. Parts are positions, not names: a
 method that lists slots in a fixed order gives trees that compare slot by
 slot.
 
+## object-from-node
+
+Function. `(object-from-node node &key make-instance)`
+
+The Lisp object that the tree whose root is `node` stands for: what
+`node-from-object` makes a node from, given that node back. Use it to see
+what [`apply-edits`](edits.md#apply-edits) made.
+
+```lisp
+(object-from-node (node-from-object '(a "b" #(1 2) . c)))
+;; => (A "b" #(1 2) . C)
+```
+
+- A list, a dotted list, a vector and a string are made new. The vector is
+  a simple vector, and the string is a copy of the label.
+- A symbol, a number, a character and an object of kind `:object` are the
+  label itself.
+- An instance can't be made from its parts by this front end, which
+  doesn't know how. `make-instance`, when given, is a function of the name
+  of the class and the list of the objects its parts stand for, and makes
+  it. Without it, a node of kind `:instance` signals an error of type
+  `structural-diff-type-error`.
+- A node of a kind this front end does not make signals an error of type
+  `structural-diff-type-error` too.
+
 ## Not here yet
 
-- There is no function that makes an object back from a tree. It comes
-  with patching, in milestone 3.
-- There is no height of a tree in the protocol. It comes with matching, in
-  milestone 3, if the algorithm chosen there needs it.
+- There is no height of a tree in the protocol. The matcher of milestone 3
+  counts nodes instead, so it may never be needed.

@@ -6,7 +6,7 @@
 ;;;; information.
 
 ;;;; The in-memory front end: NODE-FROM-OBJECT makes a tree of nodes from a
-;;;; Lisp object.
+;;;; Lisp object, and OBJECT-FROM-NODE makes the object back from the tree.
 ;;;;
 ;;;;   object                          kind           label        children
 ;;;;   NIL                             :list          none         none

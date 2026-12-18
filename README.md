@@ -13,16 +13,23 @@ extends the same core to free text, Markdown, LaTeX, other Lisp dialects
 and other languages, with a fallback to more primitive diffs wherever a
 structural one fails.
 
-**Status: version 0.0.2, milestone 2 of the build plan. There is nothing to
-diff with yet.** What exists is the skeleton, the test harness and the
-tree model: the node protocol, a front end that makes trees from Lisp
-objects in memory, a content hash that does not depend on the
-implementation (within the limits [docs/nodes.md](docs/nodes.md) gives),
-and the equality of trees. Under them are the system
-definitions, the packages, the condition hierarchy, a test suite with no
-dependencies and its generators of random trees and edits, the coverage
-and deliberate-break scripts, and continuous integration. Matching and
-edit scripts come next, in milestone 3.
+**Status: version 0.0.3, milestone 3 of the build plan. It can diff Lisp
+objects in memory, but it can't read source text yet.** What exists:
+
+- the tree model: the node protocol, a content hash that does not depend
+  on the implementation (within the limits [docs/nodes.md](docs/nodes.md)
+  gives), and the equality of trees;
+- a front end that makes trees from Lisp objects in memory, and objects
+  back from trees;
+- matching, and edit scripts with insert, delete, replace, move, wrap and
+  unwrap, which can be applied, inverted, checked for overlap, and printed
+  as plain data and read back;
+- the marker tree, which shows a script on its tree;
+- the system definitions, the packages, the condition hierarchy, a test
+  suite with no dependencies and its generators of random trees and edits,
+  the coverage and deliberate-break scripts, and continuous integration.
+
+The lossless source reader comes next, in milestone 4.
 
 ```lisp
 (use-package '#:cl-structural-diff)
@@ -33,6 +40,12 @@ edit scripts come next, in milestone 3.
 (node-size *old*)            ; => 9
 (node-equal *old* *new*)     ; => NIL
 (node-equal *old* (node-from-object (list 'defun 'twice (list 'n) (list '* 2 'n))))
+;; => T
+
+(defparameter *script* (diff *old* *new*))
+(render-markers *old* *script*)
+;; => (DEFUN TWICE (N) (* {+ N} 2 {- N}))
+(node-equal (apply-edits *old* *script*) *new*)
 ;; => T
 ```
 
