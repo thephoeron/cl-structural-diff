@@ -28,11 +28,13 @@
            (6457827717110365317 3203168211198807973 9817491932198370423
             4593380528125082431 16408922859458223821))))
 
-(define-self-test "rng: only the seed modulo 2^64 counts"
-  (equal (list (rng-next (make-rng (+ 5 (expt 2 64))))
-               (rng-next (make-rng -1)))
-         (list (rng-next (make-rng 5))
-               (rng-next (make-rng (1- (expt 2 64)))))))
+;; Seeds that are equal modulo 2^64 give one stream, and all 64 bits of a
+;; seed count: 0 and 2^63 give different streams.
+(define-self-test "rng: the seed counts modulo 2^64, all 64 bits of it"
+  (equal (list (= (rng-next (make-rng (+ 5 (expt 2 64)))) (rng-next (make-rng 5)))
+               (= (rng-next (make-rng -1)) (rng-next (make-rng (1- (expt 2 64)))))
+               (= (rng-next (make-rng (expt 2 63))) (rng-next (make-rng 0))))
+         '(t t nil)))
 
 (define-self-test "rng-below: stays in range and reaches every value"
   (let ((rng (make-rng 42))
@@ -229,7 +231,7 @@
 
 (define-self-test "groups: a condition that is not serious does not end the group"
   (equal (summary (call-as-group 'g (lambda ()
-                                      (check "a" (null (signal 'probe-note)))
+                                      (check "a" (equal (list (signal 'probe-note)) '(nil)))
                                       (check "b" t))))
          '((g "a" t) (g "b" t))))
 

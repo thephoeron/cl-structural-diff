@@ -37,21 +37,20 @@
   (:export))
 (setf (documentation (find-package '#:cl-structural-diff/nodes) t)
       "The tree model: the node protocol, the in-memory front end and
-content hashing.  It exports nothing yet (milestone M2 of BUILD-PLAN.md).")
+content hashing.  It exports nothing yet.")
 
 (defpackage #:cl-structural-diff/matching
   (:use #:cl #:cl-structural-diff/conditions)
   (:export))
 (setf (documentation (find-package '#:cl-structural-diff/matching) t)
-      "Matching the nodes of two trees.  It exports nothing yet (milestone
-M3 of BUILD-PLAN.md).")
+      "Matching the nodes of two trees.  It exports nothing yet.")
 
 (defpackage #:cl-structural-diff/edits
   (:use #:cl #:cl-structural-diff/conditions)
   (:export))
 (setf (documentation (find-package '#:cl-structural-diff/edits) t)
       "Edit scripts as plain data, and the operations on them.  It exports
-nothing yet (milestone M3 of BUILD-PLAN.md).")
+nothing yet.")
 
 (defpackage #:cl-structural-diff
   (:use #:cl

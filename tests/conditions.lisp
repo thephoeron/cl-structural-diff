@@ -25,7 +25,7 @@
                       (subtypep 'diff-fallback 'serious-condition))
                 '(t nil nil nil nil)))
   (check "structural-diff-error can be signalled, and a handler for the root sees it"
-         (equal (list (signals-p 'error (lambda () (error 'structural-diff-error)))
+         (equal (list (signals-p 'error (lambda () (signal 'structural-diff-error)))
                       (signals-p 'structural-diff-condition
                                  (lambda () (error 'structural-diff-error))))
                 '(t t)))

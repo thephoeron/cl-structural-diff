@@ -28,7 +28,7 @@ the library's packages and the harness's.")
     (diff-fallback-to conditions)
     ;; The harness: random numbers.
     (make-rng "rng: known answers of SplitMix64"
-              "rng: only the seed modulo 2^64 counts")
+              "rng: the seed counts modulo 2^64, all 64 bits of it")
     (rng-next "rng: known answers of SplitMix64")
     (rng-below "rng-below: stays in range and reaches every value"
                "rng-below: the smallest and the largest limit"

@@ -13,4 +13,4 @@
 
 # Output of tests/tools/coverage.lisp and tests/tools/deliberate-breaks.lisp
 coverage/
-deliberate-breaks.out
+.breaks/
