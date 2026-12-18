@@ -18,13 +18,18 @@
 ;;;; and the same label.  The matcher pairs them in four steps.
 ;;;;
 ;;;;   1. The roots are paired.  When they can't be, nothing is paired, and
-;;;;      the edit script replaces the whole tree.
+;;;;      the edit script replaces the whole tree.  When the caller gives a
+;;;;      KEY, a function of a node, the children of the two roots that it
+;;;;      gives the same key are paired next, and each such pair is
+;;;;      matched inside, by steps 3 and 4, once step 2 is done.  A front
+;;;;      end supplies the key: the core doesn't know what one means.
 ;;;;   2. Identical subtrees.  Every subtree of the target of at least
 ;;;;      MIN-SIZE nodes, the largest first, is paired with an equal subtree
 ;;;;      of the base wherever it sits, and so is everything under the two.
-;;;;      When several subtrees of the base would do, the one at the same
-;;;;      path is taken, then a child of the partner of the target's parent,
-;;;;      then the first in the order a reader meets them.  Hash values are
+;;;;      When several subtrees of the base would do, the child of the
+;;;;      partner of the target's parent at the same index is taken, then
+;;;;      any child of that partner, then the one at the same path, then
+;;;;      the first in the order a reader meets them.  Hash values are
 ;;;;      never used to choose, so the result is the same everywhere.
 ;;;;   3. For each pair, from the roots down, the children are aligned as
 ;;;;      two sequences: the longest common subsequence of children that
@@ -174,6 +179,33 @@ under them, child by child."
   (and (null (occ-partner occ))
        (every #'free-p (occ-children occ))))
 
+;;; Keys.
+
+(defun match-keys (base target key)
+  "Pair the children of the root occurrences BASE and TARGET that KEY, a
+function of a node, gives the same key, compared by EQUAL.  A child whose
+key is NIL is left alone.  When a key comes more than once on a side, the
+first of the base is paired with the first of the target, the second with
+the second, and so on.  Two children are paired only when they may be.
+The list of the pairs, as (base . target), in the order of the base."
+  (let ((by-key (make-hash-table :test 'equal))
+        (pairs '()))
+    (loop for y across (occ-children target)
+          for k = (funcall key (occ-node y))
+          do (when k
+               (push y (gethash k by-key))))
+    (maphash (lambda (k list)
+               (setf (gethash k by-key) (nreverse list)))
+             by-key)
+    (loop for x across (occ-children base)
+          for k = (funcall key (occ-node x))
+          do (when k
+               (let ((y (pop (gethash k by-key))))
+                 (when (and y (pairable-p x y))
+                   (pair x y)
+                   (push (cons x y) pairs)))))
+    (nreverse pairs)))
+
 ;;; Step 1: identical subtrees.
 
 (defun match-identical (base target min-size level)
@@ -198,10 +230,14 @@ subtrees of BASE, the largest first."
                                             (not (level-equal-p level (occ-node candidate) node))))
                                       (reverse (gethash (node-hash node) by-hash))))
                (parent (occ-parent occ))
-               (best (or (find (occ-path occ) candidates :key #'occ-path :test #'equal)
-                         (and parent
-                              (occ-partner parent)
-                              (find (occ-partner parent) candidates :key #'occ-parent))
+               (home (and parent (occ-partner parent)))
+               (best (or (and home
+                              (find-if (lambda (candidate)
+                                         (and (eq (occ-parent candidate) home)
+                                              (= (occ-index candidate) (occ-index occ))))
+                                       candidates))
+                         (and home (find home candidates :key #'occ-parent))
+                         (find (occ-path occ) candidates :key #'occ-path :test #'equal)
                          (first candidates))))
           (when best
             (pair-subtrees best occ)))))))
@@ -497,15 +533,19 @@ TARGET-GAP, lists in order."
                               unless (occ-partner (aref ys j)) collect (aref ys j))
                         context))))
 
-(defun match-trees (base target &key (min-size 2) (threshold 1/2) (budget 64) (level 1))
+(defun match-trees (base target &key (min-size 2) (threshold 1/2) (budget 64) (level 1) key)
   "Match the trees whose roots are the nodes BASE and TARGET.  Two values:
 the occurrence of the root of each, with partners set on the occurrences
-that were paired."
+that were paired.  KEY, when not NIL, is a function of a node that gives
+the children of the roots their keys."
   (let ((base-root (occurrences base))
         (target-root (occurrences target))
         (context (list :threshold threshold :budget budget :level level)))
     (when (pairable-p base-root target-root)
       (pair base-root target-root)
-      (match-identical base-root target-root min-size level)
+      (let ((keyed (and key (match-keys base-root target-root key))))
+        (match-identical base-root target-root min-size level)
+        (loop for (x . y) in keyed
+              do (match-pair x y context)))
       (match-pair base-root target-root context))
     (values base-root target-root)))

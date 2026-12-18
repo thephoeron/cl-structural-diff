@@ -275,3 +275,143 @@ after its :before trivia."
                       (setf (second cell) offset)))))
          (put-node description)))
      (nreverse ranges))))
+
+;;; Pairs of texts.
+
+(defun description-at (description path)
+  "The description at PATH, a list of child indexes, under DESCRIPTION."
+  (dolist (index path description)
+    (setf description (nth index (third description)))))
+
+(defun update-at (description path function)
+  "DESCRIPTION with the description at PATH replaced by what FUNCTION makes
+of it."
+  (if (null path)
+      (funcall function description)
+      (list* (first description) (second description)
+             (loop for child in (third description)
+                   for index from 0
+                   collect (if (= index (first path))
+                               (update-at child (rest path) function)
+                               child))
+             (cdddr description))))
+
+(defun with-children (description path function)
+  "DESCRIPTION with the children of the description at PATH replaced by
+what FUNCTION makes of them."
+  (update-at description path
+             (lambda (node)
+               (list* (first node) (second node) (funcall function (third node))
+                      (cdddr node)))))
+
+(defun container-paths-of (description)
+  "The paths of the descriptions under DESCRIPTION, its own included, that
+hold their children as a plain sequence: the root, lists and vectors."
+  (let ((paths '()))
+    (labels ((walk (node path)
+               (when (member (first node) '(:source :list :vector))
+                 (push path paths))
+               (loop for child in (third node)
+                     for index from 0
+                     do (walk child (append path (list index))))))
+      (walk description '()))
+    (nreverse paths)))
+
+(defun with-before (node before)
+  "The description NODE with the trivia BEFORE."
+  (list* (first node) (second node) (third node) before (nthcdr 4 node)))
+
+(defun spaced (node)
+  "NODE, a description, with its trivia before it starting with white space
+and without a byte order mark."
+  (let ((before (remove :byte-order-mark (fourth node) :key #'first)))
+    (with-before node (if (eq (first (first before)) :whitespace)
+                          before
+                          (cons (list :whitespace " ") before)))))
+
+(defun insert-child (rng description path node)
+  "DESCRIPTION with NODE put among the children of the description at PATH,
+before the opaque child if there is one, kept apart from its neighbours."
+  (let* ((container (description-at description path))
+         (children (third container))
+         (limit (or (position :opaque children :key #'first) (length children)))
+         (index (rng-below rng (1+ limit))))
+    (when (and (zerop index) children
+               (find :byte-order-mark (fourth (first children)) :key #'first))
+      (setf index (min 1 limit)))
+    (let ((placed (if (zerop index)
+                      (with-before node (remove :byte-order-mark (fourth node) :key #'first))
+                      (spaced node))))
+      (setf description
+            (with-children description path
+                           (lambda (children)
+                             (append (subseq children 0 index)
+                                     (list placed)
+                                     (let ((rest (nthcdr index children)))
+                                       (if rest
+                                           (cons (spaced (first rest)) (rest rest))
+                                           rest))))))
+      ;; Nothing may run on from the new last child into the trivia that
+      ;; closes its parent.
+      (let ((end (sixth (description-at description path))))
+        (if (and (= index (length children)) end (not (eq (first (first end)) :whitespace)))
+            (update-at description path
+                       (lambda (node)
+                         (append (subseq node 0 5) (list (cons (list :whitespace " ") end)))))
+            description)))))
+
+(defun mutate (rng description standard)
+  "DESCRIPTION changed by one random edit: a child deleted, inserted,
+moved or replaced, or the trivia before a child changed."
+  (let* ((paths (container-paths-of description))
+         (path (nth (rng-below rng (length paths)) paths))
+         (children (third (description-at description path)))
+         (count (length children))
+         (index (and (plusp count) (rng-below rng count)))
+         (child (and index (nth index children))))
+    (flet ((without (description)
+             (with-children description path
+                            (lambda (children)
+                              (append (subseq children 0 index) (nthcdr (1+ index) children))))))
+      (case (if child (rng-below rng 5) 1)
+        (0 (without description))
+        (1 (insert-child rng description path
+                         (random-node rng (1+ (rng-below rng 6)) '() standard)))
+        (2 (if (eq (first child) :opaque)
+               description
+               (let* ((rest (without description))
+                      (paths (container-paths-of rest)))
+                 (insert-child rng rest (nth (rng-below rng (length paths)) paths) child))))
+        (3 (with-children description path
+                          (lambda (children)
+                            (loop for c in children
+                                  for i from 0
+                                  collect (if (= i index)
+                                              (random-node rng (1+ (rng-below rng 6)) (fourth child)
+                                                           standard)
+                                              c)))))
+        (t (if (eq (first child) :opaque)
+               description
+               (with-children description path
+                              (lambda (children)
+                                (loop for c in children
+                                      for i from 0
+                                      collect (if (= i index)
+                                                  (with-before
+                                                   c (append (remove :byte-order-mark (fourth c)
+                                                                     :key #'first :test-not #'eq)
+                                                             (random-trivia rng :space (if (zerop i) :or-empty t)
+                                                                                :standard standard)))
+                                                  c))))))))))
+
+(defun random-source-pair (rng size &key standard)
+  "Two descriptions of source, as RANDOM-SOURCE makes them: a random one of
+at most SIZE nodes, and the same after up to four random edits, each a
+child deleted, inserted, moved or replaced, or the trivia before a child
+changed.  The texts SOURCE-TEXT prints from the two are a base and a
+target for the source diff."
+  (let* ((base (random-source rng size :standard standard))
+         (target base))
+    (dotimes (i (rng-below rng 5))
+      (setf target (mutate rng target standard)))
+    (values base target)))
