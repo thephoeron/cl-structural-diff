@@ -28,7 +28,10 @@
 
 (in-package #:cl-structural-diff/rendering)
 
+;;; The keyword constructor is there for #S: a structure prints readably
+;;; only with one (CLHS 2.4.8.13), and CLISP will not print it otherwise.
 (defstruct (marker (:constructor make-marker (kind number parts))
+                   (:constructor make-marker-from-keys)
                    (:copier nil) (:predicate nil))
   "A change in a marker tree.  KIND is :insert, :delete, :replace,
 :move-from, :move-to, :wrap, :unwrap or :instance.  NUMBER is the number

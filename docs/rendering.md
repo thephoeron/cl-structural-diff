@@ -36,8 +36,9 @@ front end does not make.
 ## marker
 
 Structure. A change in a marker tree. Read it with `marker-kind`,
-`marker-number` and `marker-parts`. A marker prints as shown here, unless
-`*print-readably*` is true.
+`marker-number` and `marker-parts`. A marker prints as shown here. When
+`*print-readably*` is true it prints as a structure, `#S(...)`, which reads
+back as a marker with the same kind, number and parts.
 
 | Kind | Prints as | Parts | Meaning |
 | --- | --- | --- | --- |

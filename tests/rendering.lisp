@@ -56,9 +56,13 @@
          (equal (list (render-markers (tree '(a (b))) '())
                       (rendered '(a b) (script-edits (hand-script '(:delete (0) nil nil)))))
                 '((a (b)) "({- A} B)")))
-  (check "printed readably, a marker is a structure"
-         (let ((marker (render-markers (tree "a") (hand-script '(:replace () nil "b")))))
-           (eql (search "#S(" (with-standard-io-syntax (prin1-to-string marker))) 0)))
+  (check "printed readably, a marker is a structure that reads back"
+         (let* ((marker (render-markers (tree "a") (hand-script '(:replace () nil "b"))))
+                (printed (with-standard-io-syntax (prin1-to-string marker)))
+                (back (with-standard-io-syntax (read-from-string printed))))
+           (equal (list (search "#S(" printed)
+                        (marker-kind back) (marker-number back) (marker-parts back))
+                  '(0 :replace nil ("a" "b")))))
   (check "edits that don't fit, and what is not a node or a script, are errors"
          (equal (list (edit-error-reason-of
                        (lambda () (render-markers (tree '(a)) (hand-script '(:delete (3) nil nil)))))

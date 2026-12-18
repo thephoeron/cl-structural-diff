@@ -1869,7 +1869,13 @@
   "src/rendering.lisp"
   "(if *print-readably*"
   "(if nil"
-  ("rendering: printed readably, a marker is a structure"))
+  ("rendering: printed readably, a marker is a structure that reads back"))
+ ("a marker has no keyword constructor, so #S can't read it back"
+  "src/rendering.lisp"
+  "                   (:constructor make-marker-from-keys)
+"
+  ""
+  ("rendering: printed readably, a marker is a structure that reads back"))
  ("render-markers takes only a script"
   "src/rendering.lisp"
   "(let ((edits (edit-list script))"
