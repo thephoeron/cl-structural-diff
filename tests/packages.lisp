@@ -11,8 +11,14 @@
   '("CL-STRUCTURAL-DIFF/CONDITIONS"
     "CL-STRUCTURAL-DIFF/NODES"
     "CL-STRUCTURAL-DIFF/MATCHING"
-    "CL-STRUCTURAL-DIFF/EDITS")
+    "CL-STRUCTURAL-DIFF/EDITS"
+    "CL-STRUCTURAL-DIFF/IN-MEMORY")
   "The names of the packages of the library's layers.")
+
+(defparameter *front-end-packages*
+  '("CL-STRUCTURAL-DIFF/IN-MEMORY")
+  "The names of the packages of the library's front ends: the layers that
+make trees of something.  The other layers are the core.")
 
 (defparameter *library-packages*
   (append *layer-packages* '("CL-STRUCTURAL-DIFF"))
@@ -44,6 +50,12 @@
                             (mapcar #'package-name (package-use-list name))
                             (cons "COMMON-LISP" *library-packages*)
                             :test #'string=)))
+  (check-none "no package of the core uses a front end"
+              (loop for name in (set-difference *layer-packages* *front-end-packages*
+                                                :test #'string=)
+                    append (intersection (mapcar #'package-name (package-use-list name))
+                                         *front-end-packages*
+                                         :test #'string=)))
   (check-none "every package of the library says what it is for"
               (remove-if (lambda (name)
                            (stringp (documentation (find-package name) t)))

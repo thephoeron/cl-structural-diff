@@ -7,7 +7,7 @@
 
 (asdf:defsystem "cl-structural-diff"
   :description "Structural diff, patch and merge for Lisp code and other trees, in portable Common Lisp with no dependencies."
-  :version "0.0.1"
+  :version "0.0.2"
   :author "Claude (Anthropic)"
   :maintainer "\"the Phoeron\" Colin J.E. Lupton <thephoeron@protonmail.com>"
   :license "MIT"
@@ -19,15 +19,18 @@
                 :serial t
                 :components ((:file "package")
                              (:file "conditions")
+                             (:file "nodes")
+                             (:file "in-memory")
                              (:file "cl-structural-diff"))))
   :in-order-to ((asdf:test-op (asdf:test-op "cl-structural-diff/tests"))))
 
 ;;; The test system depends on the library and on nothing else: it brings
-;;; its own harness (tests/harness/) in plain ANSI Common Lisp.  Its
-;;; TEST-OP is written without UIOP for the same reason.
+;;; its own harness (tests/harness/) and its own generators of random trees
+;;; and edits (tests/generators/), in plain ANSI Common Lisp.  Its TEST-OP
+;;; is written without UIOP for the same reason.
 (asdf:defsystem "cl-structural-diff/tests"
   :description "The tests of cl-structural-diff, with their own harness and no dependencies."
-  :version "0.0.1"
+  :version "0.0.2"
   :author "Claude (Anthropic)"
   :maintainer "\"the Phoeron\" Colin J.E. Lupton <thephoeron@protonmail.com>"
   :license "MIT"
@@ -40,11 +43,19 @@
                              (:file "random")
                              (:file "harness")
                              (:file "exports")))
+               (:module "generators"
+                :serial t
+                :components ((:file "package")
+                             (:file "trees")
+                             (:file "edits")))
                (:file "package")
                (:file "support")
                (:file "self-tests")
                (:file "bootstrap")
                (:file "conditions")
+               (:file "nodes")
+               (:file "in-memory")
+               (:file "tree-generators")
                (:file "packages")
                (:file "system")
                (:file "export-table")

@@ -90,10 +90,10 @@
    "exports: every exported symbol has a test that mentions it"))
  ("a layer exports a symbol that has no test"
   "src/package.lisp"
-  "#:cl-structural-diff/nodes
+  "#:cl-structural-diff/matching
   (:use #:cl #:cl-structural-diff/conditions)
   (:export)"
-  "#:cl-structural-diff/nodes
+  "#:cl-structural-diff/matching
   (:use #:cl #:cl-structural-diff/conditions)
   (:export #:stray)"
   ("exports: every exported symbol has a test that mentions it"))
@@ -113,8 +113,8 @@
  ;; break stands in for that: the tests are told of one package more.
  ("the tests expect a package the library does not have"
   "tests/packages.lisp"
-  "\"CL-STRUCTURAL-DIFF/EDITS\")"
-  "\"CL-STRUCTURAL-DIFF/EDITS\" \"CL-STRUCTURAL-DIFF/NO-SUCH-LAYER\")"
+  "\"CL-STRUCTURAL-DIFF/MATCHING\""
+  "\"CL-STRUCTURAL-DIFF/MATCHING\" \"CL-STRUCTURAL-DIFF/NO-SUCH-LAYER\""
   ("packages: every package of the library exists"))
  ("the table lists a test that never mentions the symbol"
   "tests/export-table.lisp"
@@ -126,7 +126,7 @@
  ("the library's version is not three numbers"
   "cl-structural-diff.asd"
   "with no dependencies.\"
-  :version \"0.0.1\""
+  :version \"0.0.2\""
   "with no dependencies.\"
   :version \"0.1\""
   ("system: the library's version follows Semantic Versioning"
@@ -134,9 +134,9 @@
  ("the test system's version drifts from the library's"
   "cl-structural-diff.asd"
   "and no dependencies.\"
-  :version \"0.0.1\""
-  "and no dependencies.\"
   :version \"0.0.2\""
+  "and no dependencies.\"
+  :version \"0.0.3\""
   ("system: the test system has the library's version"))
  ("the library gains a dependency"
   "cl-structural-diff.asd"
@@ -505,4 +505,798 @@
   "tests/harness/exports.lisp"
   "(packages table &key (groups *groups*)"
   "(packages table &key (groups '())"
-  ("self-test: export-problems: the registries default to the real ones")))
+  ("self-test: export-problems: the registries default to the real ones"))
+ ;;; The conditions of the tree model.
+ ("structural-diff-type-error is no longer a type-error"
+  "src/conditions.lisp"
+  "(define-condition structural-diff-type-error (structural-diff-error type-error)"
+  "(define-condition structural-diff-type-error (structural-diff-error)"
+  ("conditions: structural-diff-type-error is the library's error and a type-error"))
+ ("structural-diff-type-error leaves the library's errors"
+  "src/conditions.lisp"
+  "(define-condition structural-diff-type-error (structural-diff-error type-error)"
+  "(define-condition structural-diff-type-error (type-error)"
+  ("conditions: structural-diff-type-error is the library's error and a type-error"))
+ ("the tests ask structural-diff-type-error for the wrong datum"
+  "tests/conditions.lisp"
+  ":datum \"seven\" :expected-type 'symbol"
+  ":datum \"eight\" :expected-type 'symbol"
+  ("conditions: structural-diff-type-error carries the datum and the type expected"))
+ ("circular-structure-error leaves the library's errors"
+  "src/conditions.lisp"
+  "(define-condition circular-structure-error (structural-diff-error)"
+  "(define-condition circular-structure-error (error)"
+  ("conditions: circular-structure-error is an error under the root"
+   "in-memory: the error for a circular structure is the library's and carries the object"))
+ ("the object of circular-structure-error gets another default"
+  "src/conditions.lisp"
+  "(object :initarg :object :initform nil :reader circular-structure-error-object"
+  "(object :initarg :object :initform :none :reader circular-structure-error-object"
+  ("conditions: circular-structure-error carries the object, which defaults to NIL"))
+ ("the object of circular-structure-error is filled from another argument"
+  "src/conditions.lisp"
+  "(object :initarg :object :initform nil :reader circular-structure-error-object"
+  "(object :initarg :thing :initform nil :reader circular-structure-error-object"
+  ("conditions: circular-structure-error carries the object, which defaults to NIL"))
+ ("the report of circular-structure-error changes its words"
+  "src/conditions.lisp"
+  "\"The object contains itself, and"
+  "\"The object holds itself, and"
+  ("conditions: circular-structure-error reports without printing the object"))
+ ("a layer of the core uses a front end"
+  "src/package.lisp"
+  "such as conses, vectors, strings and atoms.\")"
+  "such as conses, vectors, strings and atoms.\")
+(use-package '#:cl-structural-diff/in-memory '#:cl-structural-diff/edits)"
+  ("packages: no package of the core uses a front end"))
+
+ ;;; The node protocol.
+ ("make-node drops the label"
+  "src/nodes.lisp"
+  "(make-instance 'node :kind kind :label label :label-test label-test"
+  "(make-instance 'node :kind kind :label nil :label-test label-test"
+  ("nodes: a node keeps what it is made with"
+   "nodes: node-equal: two strings are compared with STRING=, other labels with EQL"
+   "in-memory: the children of a proper list are its elements, in order"))
+ ("make-node drops the label test"
+  "src/nodes.lisp"
+  "(make-instance 'node :kind kind :label label :label-test label-test"
+  "(make-instance 'node :kind kind :label label :label-test nil"
+  ("nodes: a node keeps what it is made with"
+   "nodes: node-equal: the label test of the first node is used, or else of the second"
+   "in-memory: an object of no known sort is a leaf compared with EQL unless a test is given"))
+ ("make-node keeps the trivia as the source range"
+  "src/nodes.lisp"
+  ":source-range source-range"
+  ":source-range trivia"
+  ("nodes: a node keeps what it is made with"))
+ ("a node made with no label gets one"
+  "src/nodes.lisp"
+  "(defun make-node (kind &key label label-test children source-range trivia)"
+  "(defun make-node (kind &key (label 0) label-test children source-range trivia)"
+  ("nodes: a node made from a kind alone has no label, test, children, range or trivia"
+   "in-memory: NIL is a list with no children and no label"))
+ ("a node does not count itself in its size"
+  "src/nodes.lisp"
+  "(size 1)"
+  "(size 0)"
+  ("nodes: a node made from a kind alone has no label, test, children, range or trivia"
+   "nodes: node-size counts the node and everything under it"
+   "nodes: a node with a great many children is made and compared"
+   "in-memory: NIL is a list with no children and no label"
+   "in-memory: shared structure is not circular: a shared part is in the tree each time"
+   "in-memory: a list of a great many elements is made into a tree and compared"
+   "in-memory: trials: the size of a tree is the size the generators count"))
+ ("a node counts each child as one node"
+  "src/nodes.lisp"
+  "(incf size (node-size child))"
+  "(incf size 1)"
+  ("nodes: node-size counts the node and everything under it"
+   "in-memory: trials: the size of a tree is the size the generators count"))
+ ("make-node keeps the vector of children it is given"
+  "src/nodes.lisp"
+  "(children (make-array (length children) :initial-contents children))"
+  "(children (if (vectorp children) children (make-array (length children) :initial-contents children)))"
+  ("nodes: a node copies the children it is given"))
+ ("the children of a node are kept in a vector that is not simple"
+  "src/nodes.lisp"
+  "(children (make-array (length children) :initial-contents children))"
+  "(children (make-array (length children) :adjustable t :initial-contents children))"
+  ("nodes: children are taken from a list or a vector and kept as a simple vector"))
+ ("make-node takes a kind that is not a symbol"
+  "src/nodes.lisp"
+  "(unless (symbolp kind)"
+  "(unless t"
+  ("nodes: make-node refuses a kind that is not a symbol"))
+ ("make-node refuses a kind with a plain type-error"
+  "src/nodes.lisp"
+  "(error 'structural-diff-type-error :datum kind :expected-type 'symbol)"
+  "(error 'type-error :datum kind :expected-type 'symbol)"
+  ("nodes: make-node refuses a kind that is not a symbol"))
+ ("the error for a kind names another type"
+  "src/nodes.lisp"
+  ":datum kind :expected-type 'symbol"
+  ":datum kind :expected-type 'keyword"
+  ("nodes: make-node refuses a kind that is not a symbol"))
+ ("make-node takes a child that is not a node"
+  "src/nodes.lisp"
+  "(unless (typep child 'node)"
+  "(unless t"
+  ("nodes: make-node refuses a child that is not a node"))
+ ("the error for a child carries the children and not the child"
+  "src/nodes.lisp"
+  ":datum child :expected-type 'node"
+  ":datum children :expected-type 'node"
+  ("nodes: make-node refuses a child that is not a node"))
+ ("a function of the protocol is made an ordinary function"
+  "src/nodes.lisp"
+  "a node never changes once it is made.\"))"
+  "a node never changes once it is made.\"))
+(fmakunbound 'node-size)
+(defun node-size (node) (slot-value node 'size))"
+  ("nodes: the protocol is generic functions, so another class can answer it"))
+
+ ;;; Hashing.
+ ("a step of the hash uses another multiplier"
+  "src/nodes.lisp"
+  "#xBF58476D1CE4E5B9)))"
+  "#xBF58476D1CE4E5B7)))"
+  ("nodes: mix: known answers of SplitMix64"
+   "nodes: node-hash: the same answers on every implementation"
+   "in-memory: node-from-object: the same hashes on every implementation"))
+ ("a step of the hash does not add 1 to the word"
+  "src/nodes.lisp"
+  "(+ (* hash #x9E3779B97F4A7C15) word 1)"
+  "(+ (* hash #x9E3779B97F4A7C15) word)"
+  ("nodes: mix: known answers of SplitMix64"
+   "nodes: node-hash: the same answers on every implementation"))
+ ("the hash does not stay within 64 bits"
+  "src/nodes.lisp"
+  "(logxor z (ash z -31))))"
+  "(logxor z (ash z 31))))"
+  ("nodes: mix: known answers of SplitMix64"
+   "nodes: the hash is an integer from 0 to 2^64 - 1"))
+ ("the hash leaves out the kind"
+  "src/nodes.lisp"
+  "(mix-label (mix-symbol 0 kind) label))"
+  "(mix-label 0 label))"
+  ("nodes: the hash depends on the kind: its name and its package"
+   "nodes: node-hash: the same answers on every implementation"
+   "in-memory: the hash tells apart objects that look alike"))
+ ("the hash of a symbol leaves out its package"
+  "src/nodes.lisp"
+  "(mix-string (mix hash 1) (package-name package))"
+  "(mix hash 1)"
+  ("nodes: the hash depends on the kind: its name and its package"
+   "nodes: the hash depends on the label: strings, characters, symbols and numbers by content"))
+ ("the hash of a symbol leaves out its name"
+  "src/nodes.lisp"
+  "(symbol-name symbol))))"
+  "\"\")))"
+  ("nodes: the hash depends on the kind: its name and its package"
+   "nodes: a symbol with no package counts by its name"))
+ ("a symbol with no package is hashed as a keyword"
+  "src/nodes.lisp"
+  "(package-name package))
+                    (mix hash 0))"
+  "(package-name package))
+                    (mix-string (mix hash 1) \"KEYWORD\"))"
+  ("nodes: a symbol with no package counts by its name"))
+ ("the hash of a string counts its code points and leaves them out"
+  "src/nodes.lisp"
+  "(setf hash (mix hash code)"
+  "(setf hash (mix hash 0)"
+  ("nodes: the hash depends on the label: strings, characters, symbols and numbers by content"
+   "nodes: node-hash: the same answers on every implementation"
+   "nodes: node-hash: strings with characters above U+FFFF have the same answers on every implementation"
+   "nodes: mix-string: the number of code points, and then each code point"))
+ ("the hash of a string takes in the room of the string"
+  "src/nodes.lisp"
+  "(let ((end (length string))"
+  "(let ((end (array-total-size string))"
+  ("nodes: labels that are the same have the same hash"))
+ ("the hash of a string counts its characters and not its code points"
+  "src/nodes.lisp"
+  "(setf hash (mix hash count))"
+  "(setf hash (mix hash end))"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("a high surrogate and a low one stay two code points"
+  "src/nodes.lisp"
+  "(if (<= #xDC00 next #xDFFF)"
+  "(if (<= #xDC00 next -1)"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the high surrogates start one code late"
+  "src/nodes.lisp"
+  "(<= #xD800 code #xDBFF)"
+  "(<= #xD801 code #xDBFF)"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the high surrogates end one code early"
+  "src/nodes.lisp"
+  "(<= #xD800 code #xDBFF)"
+  "(<= #xD800 code #xDBFE)"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the high surrogates start one code early"
+  "src/nodes.lisp"
+  "(<= #xD800 code #xDBFF)"
+  "(<= #xD7FF code #xDBFF)"
+  ("nodes: mix-string: a surrogate with no partner is its own code"))
+ ("the high surrogates end one code late"
+  "src/nodes.lisp"
+  "(<= #xD800 code #xDBFF)"
+  "(<= #xD800 code #xDC00)"
+  ("nodes: mix-string: a surrogate with no partner is its own code"))
+ ("the low surrogates start one code late"
+  "src/nodes.lisp"
+  "(<= #xDC00 next #xDFFF)"
+  "(<= #xDC01 next #xDFFF)"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the low surrogates end one code early"
+  "src/nodes.lisp"
+  "(<= #xDC00 next #xDFFF)"
+  "(<= #xDC00 next #xDFFE)"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the low surrogates start one code early"
+  "src/nodes.lisp"
+  "(<= #xDC00 next #xDFFF)"
+  "(<= #xDBFF next #xDFFF)"
+  ("nodes: mix-string: a surrogate with no partner is its own code"))
+ ("the low surrogates end one code late"
+  "src/nodes.lisp"
+  "(<= #xDC00 next #xDFFF)"
+  "(<= #xDC00 next #xE000)"
+  ("nodes: mix-string: a surrogate with no partner is its own code"))
+ ("the code point of two surrogates starts at 0 and not at #x10000"
+  "src/nodes.lisp"
+  "(values (+ #x10000 (ash"
+  "(values (+ (ash"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the high surrogate of a pair is shifted by 11 bits"
+  "src/nodes.lisp"
+  "(ash (- code #xD800) 10)"
+  "(ash (- code #xD800) 11)"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("the low surrogate of a pair is counted again as a code point"
+  "src/nodes.lisp"
+  "(+ index 2))"
+  "(+ index 1))"
+  ("nodes: mix-string: a high surrogate and the low surrogate after it are one code point"))
+ ("a high surrogate at the end of a string looks past the end"
+  "src/nodes.lisp"
+  "(and (<= #xD800 code #xDBFF) (< (1+ index) end))"
+  "(and (<= #xD800 code #xDBFF) (<= (1+ index) end))"
+  ("nodes: mix-string: a surrogate with no partner is its own code"))
+ ("code-units gives two surrogates for the last code a character can have"
+  "tests/support.lisp"
+  "(if (< code-point limit)"
+  "(if (< (1+ code-point) limit)"
+  ("nodes: code-units: the code point where characters reach it, and two surrogates where they stop short"))
+ ("code-units shifts the high surrogate by 11 bits"
+  "tests/support.lisp"
+  "(+ #xD800 (ash offset -10))"
+  "(+ #xD800 (ash offset -11))"
+  ("nodes: code-units: the code point where characters reach it, and two surrogates where they stop short"))
+ ("code-units keeps 9 bits for the low surrogate"
+  "tests/support.lisp"
+  "(logand offset #x3FF)"
+  "(logand offset #x1FF)"
+  ("nodes: code-units: the code point where characters reach it, and two surrogates where they stop short"))
+ ("string-of-codes asks for a character one code past the last"
+  "tests/support.lisp"
+  "(and (< code char-code-limit) (code-char code))"
+  "(and (<= code char-code-limit) (code-char code))"
+  ("nodes: string-of-codes: a string where every code has a character, and NIL where one has none"))
+ ("string-of-codes makes a string when one code has a character"
+  "tests/support.lisp"
+  "(and (every #'characterp characters)"
+  "(and (some #'characterp characters)"
+  ("nodes: string-of-codes: a string where every code has a character, and NIL where one has none"))
+ ("the hash of an integer leaves out its sign"
+  "src/nodes.lisp"
+  "(mix (mix hash (1+ (signum integer))) words)"
+  "(mix (mix hash 1) words)"
+  ("nodes: the hash depends on the label: strings, characters, symbols and numbers by content"))
+ ("the hash of an integer takes half of each word"
+  "src/nodes.lisp"
+  "(ldb (byte 64 (* 64 index)) magnitude)"
+  "(ldb (byte 32 (* 64 index)) magnitude)"
+  ("nodes: node-hash: the same answers on every implementation"))
+ ("the hash of a float leaves out its format"
+  "src/nodes.lisp"
+  "(mix (mix hash (1+ sign)) (float-digits float))"
+  "(mix (mix hash (1+ sign)) 0)"
+  ("nodes: the hash depends on the label: strings, characters, symbols and numbers by content"
+   "in-memory: the hash tells apart objects that look alike"))
+ ("the hash of a float leaves out its sign"
+  "src/nodes.lisp"
+  "(mix (mix hash (1+ sign)) (float-digits float))"
+  "(mix (mix hash 1) (float-digits float))"
+  ("nodes: the hash depends on the label: strings, characters, symbols and numbers by content"))
+ ("the hash of a float leaves the factors of two in"
+  "src/nodes.lisp"
+  "(let ((shift (max 0 (1- (integer-length (logand significand (- significand)))))))"
+  "(let ((shift 0))"
+  ("nodes: node-hash: the same answers on every implementation"))
+ ("the hash of a ratio leaves out its denominator"
+  "src/nodes.lisp"
+  "(denominator number)"
+  "1"
+  ("nodes: the hash depends on the label: strings, characters, symbols and numbers by content"))
+ ("the hash of a complex number leaves out its imaginary part"
+  "src/nodes.lisp"
+  "(imagpart number)"
+  "0"
+  ("nodes: node-hash: the same answers on every implementation"))
+ ("a label that is compared by identity is hashed with SXHASH"
+  "src/nodes.lisp"
+  "(t (mix hash 0))))"
+  "(t (mix hash (sxhash label)))))"
+  ("nodes: a label that is compared by identity is left out of the hash"))
+ ("a label under a label test is hashed"
+  "src/nodes.lisp"
+  "(hash (mix (if label-test"
+  "(hash (mix (if nil"
+  ("nodes: a label under a label test is left out of the hash"))
+ ("the hash leaves out the number of children"
+  "src/nodes.lisp"
+  "(mix-label (mix-symbol 0 kind) label))
+                    (length children))))"
+  "(mix-label (mix-symbol 0 kind) label))
+                    0)))"
+  ("nodes: node-hash: the same answers on every implementation"))
+ ("the hash leaves out the children"
+  "src/nodes.lisp"
+  "(setf hash (mix hash (node-hash child)))"
+  "(setf hash (mix hash 0))"
+  ("nodes: the hash depends on the children: which, how many, in what order, how nested"
+   "in-memory: the hash tells apart objects that look alike"
+   "in-memory: trials: node-equal and the hash agree with the generators on edited trees"))
+ ("the hash takes the children in no order"
+  "src/nodes.lisp"
+  "(setf hash (mix hash (node-hash child)))"
+  "(setf hash (ldb (byte 64 0) (+ hash (node-hash child))))"
+  ("nodes: the hash depends on the children: which, how many, in what order, how nested"))
+ ("the hash takes in the source range"
+  "src/nodes.lisp"
+  "(mix-label (mix-symbol 0 kind) label))"
+  "(mix-label (mix-symbol (if source-range 1 0) kind) label))"
+  ("nodes: the source range and the trivia are left out of the hash and of node-equal"))
+
+ ;;; Equality.
+ ("node-equal is true of any two nodes"
+  "src/nodes.lisp"
+  "(or (eq a b)"
+  "(or t"
+  ("nodes: node-equal: the kind, the label, the number of children and each child count"
+   "in-memory: a vector and a list of the same elements are different trees"
+   "in-memory: objects that differ in one place give trees that are not node-equal"
+   "in-memory: the test is for objects of no known sort only"
+   "in-memory: opened objects are the same when their classes and their parts are"))
+ ("node-equal does not start from identity"
+  "src/nodes.lisp"
+  "(or (eq a b)"
+  "(or nil"
+  ("nodes: node-equal: a node equals itself and a tree made the same way"))
+ ("node-equal is true of a node and itself only"
+  "src/nodes.lisp"
+  "(and (= (node-hash a) (node-hash b))"
+  "(and nil"
+  ("nodes: the source range and the trivia are left out of the hash and of node-equal"
+   "nodes: node-equal: a node equals itself and a tree made the same way"
+   "nodes: a node with a great many children is made and compared"
+   "in-memory: objects that are the same give trees that are node-equal and have one hash"
+   "in-memory: a list of a great many elements is made into a tree and compared"))
+ ("node-equal takes the hash's word for the kind"
+  "src/nodes.lisp"
+  "(eq (node-kind a) (node-kind b))"
+  "t"
+  ("nodes: node-equal: nodes with the same hash are still compared part by part"))
+ ("node-equal takes the hash's word for the number of children"
+  "src/nodes.lisp"
+  "(= (length (node-children a)) (length (node-children b)))"
+  "t"
+  ("nodes: node-equal: nodes with the same hash are still compared part by part"))
+ ("node-equal takes the hash's word for the children"
+  "src/nodes.lisp"
+  "(every #'node-equal (node-children a) (node-children b))"
+  "t"
+  ("nodes: node-equal: nodes with the same hash are still compared part by part"))
+ ("node-equal compares the first label with itself"
+  "src/nodes.lisp"
+  "(node-label a) (node-label b))"
+  "(node-label a) (node-label a))"
+  ("nodes: node-equal: two strings are compared with STRING=, other labels with EQL"
+   "nodes: node-equal: the label test of the first node is used, or else of the second"
+   "nodes: node-equal: nodes with the same hash are still compared part by part"))
+ ("node-equal compares every label with EQL"
+  "src/nodes.lisp"
+  "(or (node-label-test a) (node-label-test b) #'label-equal)"
+  "(or (node-label-test a) (node-label-test b) #'eql)"
+  ("nodes: node-equal: two strings are compared with STRING=, other labels with EQL"
+   "in-memory: a string is a leaf whose label is a copy of it"
+   "in-memory: objects that are the same give trees that are node-equal and have one hash"
+   "in-memory: trials: a tree made twice from one seed is node-equal with one hash"))
+ ("node-equal asks the second node for its label test first"
+  "src/nodes.lisp"
+  "(or (node-label-test a) (node-label-test b) #'label-equal)"
+  "(or (node-label-test b) (node-label-test a) #'label-equal)"
+  ("nodes: node-equal: the label test of the first node is used, or else of the second"))
+ ("node-equal never asks the second node for its label test"
+  "src/nodes.lisp"
+  "(or (node-label-test a) (node-label-test b) #'label-equal)"
+  "(or (node-label-test a) #'label-equal)"
+  ("nodes: node-equal: the label test of the first node is used, or else of the second"))
+ ("a string is the same label as any other string"
+  "src/nodes.lisp"
+  "(and (stringp b) (string= a b))"
+  "(stringp b)"
+  ("nodes: node-equal: nodes with the same hash are still compared part by part"))
+ ("two strings are the same label whatever their case"
+  "src/nodes.lisp"
+  "(and (stringp b) (string= a b))"
+  "(and (stringp b) (string-equal a b))"
+  ("nodes: node-equal: nodes with the same hash are still compared part by part"))
+
+ ;;; The in-memory front end.
+ ("NIL is made a symbol"
+  "src/in-memory.lisp"
+  "(null (make-node :list))"
+  "(null (make-node :symbol :label object))"
+  ("in-memory: each sort of object gives its kind of node"
+   "in-memory: NIL is a list with no children and no label"))
+ ("a dotted list is made a list"
+  "src/in-memory.lisp"
+  "(setf kind :dotted-list))"
+  "(setf kind :list))"
+  ("in-memory: each sort of object gives its kind of node"
+   "in-memory: the children of a dotted list are its elements and then its tail"
+   "in-memory: objects that differ in one place give trees that are not node-equal"
+   "in-memory: the hash tells apart objects that look alike"))
+ ("the tail of a dotted list is left out"
+  "src/in-memory.lisp"
+  "(push (from rest) children)"
+  "nil"
+  ("in-memory: the children of a dotted list are its elements and then its tail"
+   "in-memory: trials: the size of a tree is the size the generators count"))
+ ("the children of a list come out in reverse"
+  "src/in-memory.lisp"
+  "(make-node kind :children (nreverse children))"
+  "(make-node kind :children children)"
+  ("in-memory: the children of a proper list are its elements, in order"
+   "in-memory: the children of a dotted list are its elements and then its tail"))
+ ("a vector is made a list"
+  "src/in-memory.lisp"
+  "(make-node :vector :children children)"
+  "(make-node :list :children children)"
+  ("in-memory: each sort of object gives its kind of node"
+   "in-memory: a vector and a list of the same elements are different trees"
+   "in-memory: the hash tells apart objects that look alike"))
+ ("the elements of a vector past its fill pointer are counted"
+  "src/in-memory.lisp"
+  "(let ((children (map 'list #'from vector)))"
+  "(let ((children (loop for index below (array-total-size vector) collect (from (aref vector index)))))"
+  ("in-memory: the children of a vector are its elements, up to its fill pointer"))
+ ("a string is made a vector of characters"
+  "src/in-memory.lisp"
+  "(string (make-node :string :label (copy-seq object)))"
+  "(bit-vector (make-node :string :label (copy-seq object)))"
+  ("in-memory: each sort of object gives its kind of node"
+   "in-memory: the children of a vector are its elements, up to its fill pointer"
+   "in-memory: a string is a leaf whose label is a copy of it"))
+ ("the label of a string is the string itself"
+  "src/in-memory.lisp"
+  "(make-node :string :label (copy-seq object))"
+  "(make-node :string :label object)"
+  ("in-memory: a string is a leaf whose label is a copy of it"))
+ ("a symbol is labelled with its name"
+  "src/in-memory.lisp"
+  "(symbol (make-node :symbol :label object))"
+  "(symbol (make-node :symbol :label (symbol-name object)))"
+  ("in-memory: the children of a proper list are its elements, in order"
+   "in-memory: symbols, numbers and characters are leaves labelled with themselves"))
+ ("a character is made a number"
+  "src/in-memory.lisp"
+  "(character (make-node :character :label object))"
+  "(character (make-node :number :label (char-code object)))"
+  ("in-memory: each sort of object gives its kind of node"
+   "in-memory: symbols, numbers and characters are leaves labelled with themselves"))
+ ("the default method of object-parts opens every object"
+  "src/in-memory.lisp"
+  "(values '() nil)))"
+  "(values '() t)))"
+  ("in-memory: each sort of object gives its kind of node"
+   "in-memory: an object of no known sort is a leaf compared with EQL unless a test is given"
+   "in-memory: an object is a leaf unless a method of object-parts opens it"))
+ ("an opened object is labelled with itself"
+  "src/in-memory.lisp"
+  ":label (class-name (class-of object))"
+  ":label object"
+  ("in-memory: object-parts opens up a class: an instance becomes a node of its parts"
+   "in-memory: opened objects are the same when their classes and their parts are"))
+ ("an opened object has no label"
+  "src/in-memory.lisp"
+  ":label (class-name (class-of object))"
+  ":label nil"
+  ("in-memory: object-parts opens up a class: an instance becomes a node of its parts"
+   "in-memory: opened objects are the same when their classes and their parts are"))
+ ("the parts of an opened object are left out"
+  "src/in-memory.lisp"
+  "(let ((children (map 'list #'from parts)))"
+  "(let ((children (map 'list #'from '())))"
+  ("in-memory: object-parts opens up a class: an instance becomes a node of its parts"
+   "in-memory: opened objects are the same when their classes and their parts are"))
+ ("the test is not passed on to the leaves"
+  "src/in-memory.lisp"
+  "(make-node :object :label object :label-test test)"
+  "(make-node :object :label object :label-test #'eql)"
+  ("in-memory: an object of no known sort is a leaf compared with EQL unless a test is given"
+   "in-memory: the test is for objects of no known sort only"))
+ ("the test is used for strings too"
+  "src/in-memory.lisp"
+  "(make-node :string :label (copy-seq object))"
+  "(make-node :string :label (copy-seq object) :label-test test)"
+  ("in-memory: a string is a leaf whose label is a copy of it"
+   "in-memory: the test is for objects of no known sort only"))
+ ("a circular structure is refused with another error"
+  "src/in-memory.lisp"
+  "(error 'circular-structure-error :object object))"
+  "(error 'structural-diff-error))"
+  ("in-memory: a circular structure is refused, whichever way it comes back to itself"))
+ ("the error for a circular structure does not carry the object"
+  "src/in-memory.lisp"
+  "(error 'circular-structure-error :object object))"
+  "(error 'circular-structure-error))"
+  ("in-memory: the error for a circular structure is the library's and carries the object"))
+ ("a vector that holds itself is refused with another error"
+  "src/in-memory.lisp"
+  "(enter vector)"
+  "(progn (when (gethash vector inside) (error 'structural-diff-error)) (setf (gethash vector inside) t))"
+  ("in-memory: a circular structure is refused, whichever way it comes back to itself"))
+ ("an opened object that holds itself is refused with another error"
+  "src/in-memory.lisp"
+  "(enter object)"
+  "(progn (when (gethash object inside) (error 'structural-diff-error)) (setf (gethash object inside) t))"
+  ("in-memory: a circular structure is refused, whichever way it comes back to itself"))
+ ("a list is never left, so shared structure is taken for circular"
+  "src/in-memory.lisp"
+  "(leave list)"
+  "(progn)"
+  ("in-memory: shared structure is not circular: a shared part is in the tree each time"))
+ ("a list that holds itself is refused with another error"
+  "src/in-memory.lisp"
+  "(enter list)"
+  "(progn (when (gethash list inside) (error 'structural-diff-error)) (setf (gethash list inside) t))"
+  ("in-memory: a circular structure is refused, whichever way it comes back to itself"))
+ ("a list whose tail comes round is refused with another error"
+  "src/in-memory.lisp"
+  "(error 'circular-structure-error
+                                        :object (cycle-start list steps)))"
+  "(error 'structural-diff-error))"
+  ("in-memory: a circular structure is refused, whichever way it comes back to itself"))
+ ("a list whose tail comes round is refused at the cons the walk happened to mark"
+  "src/in-memory.lisp"
+  ":object (cycle-start list steps)))"
+  ":object rest))"
+  ("in-memory: the error for a circular structure is the library's and carries the object"))
+ ("a list whose tail comes round is always refused at its first cons"
+  "src/in-memory.lisp"
+  "(loop until (eq list ahead)"
+  "(loop until t"
+  ("in-memory: the error for a circular structure is the library's and carries the object"))
+ ("the mark is put one cons ahead of the walk, so a plain list is taken for circular"
+  "src/in-memory.lisp"
+  "(setf mark rest"
+  "(setf mark (cdr rest)"
+  ("in-memory: each sort of object gives its kind of node"))
+ ("a vector is never left, so a shared vector is taken for circular"
+  "src/in-memory.lisp"
+  "(leave vector)"
+  "(progn)"
+  ("in-memory: shared structure is not circular: a shared part is in the tree each time"))
+ ("an opened object is never left, so a shared one is taken for circular"
+  "src/in-memory.lisp"
+  "(leave object)"
+  "(progn)"
+  ("in-memory: shared structure is not circular: a shared part is in the tree each time"))
+
+ ;;; The generators.
+ ("the pool loses an atom"
+  "tests/generators/trees.lisp"
+  ":a :b :c 'car 'quote 'lambda 't)"
+  ":a :b :c 'car 'quote 'lambda)"
+  ("tree-generators: the pool is 26 atoms of every sort, with NIL first"))
+ ("random-atom never draws the last atom of the pool"
+  "tests/generators/trees.lisp"
+  "(aref *atoms* (rng-below rng (length *atoms*)))"
+  "(aref *atoms* (rng-below rng (1- (length *atoms*))))"
+  ("tree-generators: random-atom: every atom of the pool is drawn"))
+ ("random-tree gives a list one node too many"
+  "tests/generators/trees.lisp"
+  "((< shape 6)
+           (random-children rng (1- size)))"
+  "((< shape 6)
+           (random-children rng size))"
+  ("tree-generators: random-tree: the same answers on every implementation"
+   "tree-generators: trials: a random tree is never larger than the size asked for"))
+ ("random-tree makes more than an atom at size 1"
+  "tests/generators/trees.lisp"
+  "(cond ((or (< size 2) (< shape 2))"
+  "(cond ((or (< size 1) (< shape 2))"
+  ("tree-generators: random-tree: a size below 2 gives an atom"))
+ ("random-tree makes no vectors"
+  "tests/generators/trees.lisp"
+  "((< shape 7)"
+  "((< shape 6)"
+  ("tree-generators: random-tree: the same answers on every implementation"
+   "tree-generators: random-tree: every shape is made, the empty ones too"))
+ ("tree-children leaves out the tail of a dotted list"
+  "tests/generators/trees.lisp"
+  "finally (return (append elements (list cell)))"
+  "finally (return elements)"
+  ("tree-generators: tree-children: the elements of a list or vector, the tail of a dotted list last"
+   "tree-generators: tree-size: the tree itself and everything in it"
+   "tree-generators: tree-paths: the root first, then every node in reading order"
+   "in-memory: trials: the size of a tree is the size the generators count"))
+ ("tree-children gives the list itself"
+  "tests/generators/trees.lisp"
+  "(:list (copy-list tree))"
+  "(:list tree)"
+  ("tree-generators: tree-children: the elements of a list or vector, the tail of a dotted list last"
+   "tree-generators: edit-tree: the tree it is given is left as it was"))
+ ("tree-size counts the tree itself twice"
+  "tests/generators/trees.lisp"
+  "(1+ (reduce #'+ (mapcar #'tree-size (tree-children tree))))"
+  "(+ 2 (reduce #'+ (mapcar #'tree-size (tree-children tree))))"
+  ("tree-generators: tree-size: the tree itself and everything in it"
+   "tree-generators: trials: a tree has one path for each of its nodes"))
+ ("tree-paths puts the root last"
+  "tests/generators/trees.lisp"
+  "(cons '()
+        (loop for child in (tree-children tree)
+              for index from 0
+              append (mapcar (lambda (path) (cons index path))
+                             (tree-paths child))))"
+  "(append
+        (loop for child in (tree-children tree)
+              for index from 0
+              append (mapcar (lambda (path) (cons index path))
+                             (tree-paths child)))
+        (list '()))"
+  ("tree-generators: tree-paths: the root first, then every node in reading order"))
+ ("tree-paths leaves out the last child"
+  "tests/generators/trees.lisp"
+  "(loop for child in (tree-children tree)
+              for index from 0"
+  "(loop for child in (butlast (tree-children tree))
+              for index from 0"
+  ("tree-generators: tree-paths: the root first, then every node in reading order"
+   "tree-generators: trials: a tree has one path for each of its nodes"))
+ ("tree-ref counts children from 1"
+  "tests/generators/trees.lisp"
+  "(setf tree (nth index (tree-children tree)))"
+  "(setf tree (nth (1+ index) (tree-children tree)))"
+  ("tree-generators: tree-ref: the node a path leads to"))
+ ("same-tree-p leaves out the shape"
+  "tests/generators/trees.lisp"
+  "(and (eq shape (tree-shape b))"
+  "(and t"
+  ("tree-generators: same-tree-p: the shape, the children one by one, and the leaves"))
+ ("same-tree-p leaves out the children"
+  "tests/generators/trees.lisp"
+  "(every #'same-tree-p children-a children-b)"
+  "t"
+  ("tree-generators: same-tree-p: the shape, the children one by one, and the leaves"))
+ ("same-tree-p compares strings by identity"
+  "tests/generators/trees.lisp"
+  "(and (stringp b) (string= a b))"
+  "(eq a b)"
+  ("tree-generators: same-tree-p: the shape, the children one by one, and the leaves"
+   "tree-generators: random-tree: the same answers on every implementation"))
+ ("same-tree-p compares leaves by their printed form"
+  "tests/generators/trees.lisp"
+  "(eql a b)))"
+  "(equalp a b)))"
+  ("tree-generators: same-tree-p: the shape, the children one by one, and the leaves"))
+ ("a replace puts a list of the tree in"
+  "tests/generators/edits.lisp"
+  "(update tree path (constantly (first arguments)))"
+  "(update tree path (constantly (list (first arguments))))"
+  ("tree-generators: edit-tree: replace puts a tree in place of a node"))
+ ("an insert puts the tree in twice"
+  "tests/generators/edits.lisp"
+  "(list (second arguments))"
+  "(list (second arguments) (second arguments))"
+  ("tree-generators: edit-tree: insert puts a tree among the children of a node"
+   "tree-generators: edit-tree: move takes a node out and puts it in somewhere else"))
+ ("an insert puts the tree one place too late"
+  "tests/generators/edits.lisp"
+  "(append (subseq children 0 (first arguments))
+                                    (list (second arguments))
+                                    (subseq children (first arguments)))"
+  "(append (subseq children 0 (min (length children) (1+ (first arguments))))
+                                    (list (second arguments))
+                                    (subseq children (min (length children) (1+ (first arguments)))))"
+  ("tree-generators: edit-tree: insert puts a tree among the children of a node"))
+ ("a delete takes out the first child whatever the path"
+  "tests/generators/edits.lisp"
+  "(:delete
+         (update-children tree parent
+                          (lambda (children)
+                            (append (subseq children 0 place)
+                                    (subseq children (1+ place))))))"
+  "(:delete
+         (update-children tree parent
+                          (lambda (children)
+                            (append (subseq children 0 0)
+                                    (subseq children 1)))))"
+  ("tree-generators: edit-tree: delete takes a node out"))
+ ("a move puts the node first wherever it is sent"
+  "tests/generators/edits.lisp"
+  "(list :insert (first arguments) (second arguments)"
+  "(list :insert (first arguments) 0"
+  ("tree-generators: edit-tree: move takes a node out and puts it in somewhere else"))
+ ("a move leaves the node where it was too"
+  "tests/generators/edits.lisp"
+  "(edit-tree (edit-tree tree (list :delete path))"
+  "(edit-tree (edit-tree tree (list :wrap '()))"
+  ("tree-generators: edit-tree: move takes a node out and puts it in somewhere else"))
+ ("a wrap wraps twice"
+  "tests/generators/edits.lisp"
+  "(update tree path #'list))"
+  "(update tree path (lambda (node) (list (list node)))))"
+  ("tree-generators: edit-tree: wrap puts a node in a list of its own"))
+ ("an unwrap drops the children"
+  "tests/generators/edits.lisp"
+  "(tree-children (nth place children))"
+  "'()"
+  ("tree-generators: edit-tree: unwrap puts the children of a node in its place"))
+ ("an edit of a kind that is not known does nothing"
+  "tests/generators/edits.lisp"
+  "(error \"~S is not an edit this generator knows.\" edit)"
+  "tree"
+  ("tree-generators: edit-tree: an edit of a kind it does not know is an error"))
+ ("an edit changes the vector it is given"
+  "tests/generators/edits.lisp"
+  "(:vector (coerce children 'simple-vector))"
+  "(:vector (replace tree children) (coerce children 'simple-vector))"
+  ("tree-generators: edit-tree: the tree it is given is left as it was"))
+ ("random-edit never unwraps"
+  "tests/generators/edits.lisp"
+  "(aref #(:replace :insert :delete :move :wrap :unwrap) (rng-below rng 6))"
+  "(aref #(:replace :insert :delete :move :wrap :unwrap) (rng-below rng 5))"
+  ("tree-generators: random-edit: the same answers on every implementation"
+   "tree-generators: random-edit: every kind of edit is made"))
+ ("random-edit describes another edit than the one it made"
+  "tests/generators/edits.lisp"
+  "(values (edit-tree tree edit) edit)"
+  "(values (edit-tree tree edit) (list :wrap '()))"
+  ("tree-generators: random-edit: the same answers on every implementation"
+   "tree-generators: random-edit: every kind of edit is made"
+   "tree-generators: trials: the description of a random edit makes the same tree again"))
+ ("random-edit falls back to replacing a child, which an atom has none of"
+  "tests/generators/edits.lisp"
+  "(setf edit (list :replace (pick (cons '() members)) (random-tree rng size)))"
+  "(setf edit (list :replace (pick members) (random-tree rng size)))"
+  ("tree-generators: random-edit: a tree that is an atom is replaced or wrapped"))
+ ("random-edit changes the tree it is given"
+  "tests/generators/edits.lisp"
+  "(values (edit-tree tree edit) edit)"
+  "(values (edit-tree tree edit) (progn (when (consp tree) (setf (car tree) :changed)) edit))"
+  ("tree-generators: trials: a random edit leaves the tree it is given as it was"))
+ ("random-edit inserts a tree much larger than asked for"
+  "tests/generators/edits.lisp"
+  "(list :insert path (rng-below rng (places tree path))
+                                  (random-tree rng size))"
+  "(list :insert path (rng-below rng (places tree path))
+                                  (random-tree rng (* 20 size)))"
+  ("tree-generators: trials: a random edit brings in a tree of at most the size asked for"))
+ ("random-edits gives the descriptions newest first"
+  "tests/generators/edits.lisp"
+  "(values tree (reverse edits))"
+  "(values tree edits)"
+  ("tree-generators: trials: random edits are described in order, each against the tree before it"))
+ ("random-edits makes one edit too many"
+  "tests/generators/edits.lisp"
+  "(dotimes (index count)"
+  "(dotimes (index (1+ count))"
+  ("tree-generators: trials: random edits are described in order, each against the tree before it"
+   "tree-generators: random-edits: no edits give the tree itself and no descriptions")))

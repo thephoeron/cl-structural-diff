@@ -13,11 +13,28 @@ extends the same core to free text, Markdown, LaTeX, other Lisp dialects
 and other languages, with a fallback to more primitive diffs wherever a
 structural one fails.
 
-**Status: version 0.0.1, milestone 1 of the build plan. There is nothing to
-diff with yet.** What exists is the skeleton and the test harness: the
-system definitions, the packages, the condition hierarchy, a test suite
-with no dependencies, the coverage and deliberate-break scripts, and
-continuous integration. The tree model comes next, in milestone 2.
+**Status: version 0.0.2, milestone 2 of the build plan. There is nothing to
+diff with yet.** What exists is the skeleton, the test harness and the
+tree model: the node protocol, a front end that makes trees from Lisp
+objects in memory, a content hash that does not depend on the
+implementation (within the limits [docs/nodes.md](docs/nodes.md) gives),
+and the equality of trees. Under them are the system
+definitions, the packages, the condition hierarchy, a test suite with no
+dependencies and its generators of random trees and edits, the coverage
+and deliberate-break scripts, and continuous integration. Matching and
+edit scripts come next, in milestone 3.
+
+```lisp
+(use-package '#:cl-structural-diff)
+
+(defparameter *old* (node-from-object '(defun twice (n) (* 2 n))))
+(defparameter *new* (node-from-object '(defun twice (n) (* n 2))))
+
+(node-size *old*)            ; => 9
+(node-equal *old* *new*)     ; => NIL
+(node-equal *old* (node-from-object (list 'defun 'twice (list 'n) (list '* 2 'n))))
+;; => T
+```
 
 - [PITCH.md](PITCH.md): the approved pitch, with the design, scope,
   portability approach and assumptions.
@@ -25,8 +42,8 @@ continuous integration. The tree model comes next, in milestone 2.
   features and tasks.
 - [SURVEY.md](SURVEY.md): the novelty survey (metadata only) of prior art
   in Common Lisp and other languages.
-- [docs/](docs/index.md): the documentation, one page per layer, and a
-  page on the tests.
+- [docs/](docs/index.md): the documentation, one page per layer and per
+  front end, and a page on the tests.
 
 ## Loading
 
@@ -43,7 +60,8 @@ It is not in Quicklisp or Ultralisp.
 
 The test suite is independent, with no dependencies: it doesn't use a test
 framework or any other library, because cl-falsify is to depend on this
-library. It brings its own small harness in plain ANSI Common Lisp.
+library. It brings its own small harness and its own generators of random
+trees and edits, in plain ANSI Common Lisp.
 
 ```lisp
 (asdf:test-system "cl-structural-diff")
@@ -73,20 +91,22 @@ write a test.
 Continuous integration runs the test suite on GitHub Actions, on Ubuntu
 24.04, on seven implementations, each from its most recent binary release.
 Only SBCL has to pass for a run to pass; every implementation shows its own
-result. These are the results of the run of 2026-12-18:
+result. These are the results of the run of 2026-12-18 for version 0.0.2:
 
 | Implementation | Version | Result |
 | --- | --- | --- |
-| SBCL | 2.6.11 (sbcl.org binary) | passed, 71 of 71 checks |
-| Clozure CL | 1.14 (GitHub release) | passed, 71 of 71 checks |
-| ECL | 21.2.1 (Ubuntu 24.04 package) | passed, 71 of 71 checks |
-| ABCL | 1.9.2 (abcl.org binary) | passed, 71 of 71 checks |
-| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | passed, 71 of 71 checks |
-| CLISP | 2.49.93+ (Ubuntu 24.04 package) | passed, 71 of 71 checks |
-| CMUCL | 21f (common-lisp.net binary) | passed, 71 of 71 checks |
+| SBCL | 2.6.11 (sbcl.org binary) | passed, 160 of 160 checks |
+| Clozure CL | 1.14 (GitHub release) | passed, 160 of 160 checks |
+| ECL | 21.2.1 (Ubuntu 24.04 package) | passed, 160 of 160 checks |
+| ABCL | 1.9.2 (abcl.org binary) | passed, 160 of 160 checks |
+| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | passed, 160 of 160 checks |
+| CLISP | 2.49.93+ (Ubuntu 24.04 package) | passed, 160 of 160 checks |
+| CMUCL | 21f (common-lisp.net binary) | passed, 160 of 160 checks |
 
 Branch coverage and the deliberate breaks are measured on SBCL only, and by
-hand: they are not part of continuous integration yet.
+hand: they are not part of continuous integration yet. For version 0.0.2,
+on SBCL 2.6.11, sb-cover reported 164 of 164 branches taken, and the tests
+caught 217 of 217 deliberate breaks.
 
 ## About this library
 
