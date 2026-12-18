@@ -185,7 +185,10 @@ kept as they are given.  An error of type STRUCTURAL-DIFF-TYPE-ERROR is
 signalled when KIND is not a symbol and when a child is not a node."
   (unless (symbolp kind)
     (error 'structural-diff-type-error :datum kind :expected-type 'symbol))
-  (let* ((children (map 'simple-vector #'identity children))
+  ;; The copy is made with MAKE-ARRAY and not with MAP or COERCE, which
+  ;; were seen to take time that grows with the square of the length of a
+  ;; list on ABCL 1.9.2.
+  (let* ((children (make-array (length children) :initial-contents children))
          (size 1)
          (hash (mix (if label-test
                         (mix (mix-symbol 0 kind) 0)

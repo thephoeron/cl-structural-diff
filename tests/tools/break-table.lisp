@@ -595,13 +595,13 @@
    "in-memory: trials: the size of a tree is the size the generators count"))
  ("make-node keeps the vector of children it is given"
   "src/nodes.lisp"
-  "(children (map 'simple-vector #'identity children))"
-  "(children (if (vectorp children) children (map 'simple-vector #'identity children)))"
+  "(children (make-array (length children) :initial-contents children))"
+  "(children (if (vectorp children) children (make-array (length children) :initial-contents children)))"
   ("nodes: a node copies the children it is given"))
  ("the children of a node are kept in a vector that is not simple"
   "src/nodes.lisp"
-  "(children (map 'simple-vector #'identity children))"
-  "(children (make-array (length children) :adjustable t :initial-contents (map 'list #'identity children)))"
+  "(children (make-array (length children) :initial-contents children))"
+  "(children (make-array (length children) :adjustable t :initial-contents children))"
   ("nodes: children are taken from a list or a vector and kept as a simple vector"))
  ("make-node takes a kind that is not a symbol"
   "src/nodes.lisp"
@@ -842,8 +842,8 @@
  ;;; The in-memory front end.
  ("NIL is made a symbol"
   "src/in-memory.lisp"
-  "(list (from-list object))"
-  "(cons (from-list object))"
+  "(null (make-node :list))"
+  "(null (make-node :symbol :label object))"
   ("in-memory: each sort of object gives its kind of node"
    "in-memory: NIL is a list with no children and no label"))
  ("a dotted list is made a list"
@@ -959,11 +959,37 @@
   "(enter object)"
   "(progn (when (gethash object inside) (error 'structural-diff-error)) (setf (gethash object inside) t))"
   ("in-memory: a circular structure is refused, whichever way it comes back to itself"))
- ("a cons is never left, so shared structure is taken for circular"
+ ("a list is never left, so shared structure is taken for circular"
   "src/in-memory.lisp"
-  "do (leave cell))"
-  "do (progn cell))"
+  "(leave list)"
+  "(progn)"
   ("in-memory: shared structure is not circular: a shared part is in the tree each time"))
+ ("a list that holds itself is refused with another error"
+  "src/in-memory.lisp"
+  "(enter list)"
+  "(progn (when (gethash list inside) (error 'structural-diff-error)) (setf (gethash list inside) t))"
+  ("in-memory: a circular structure is refused, whichever way it comes back to itself"))
+ ("a list whose tail comes round is refused with another error"
+  "src/in-memory.lisp"
+  "(error 'circular-structure-error
+                                        :object (cycle-start list steps)))"
+  "(error 'structural-diff-error))"
+  ("in-memory: a circular structure is refused, whichever way it comes back to itself"))
+ ("a list whose tail comes round is refused at the cons the walk happened to mark"
+  "src/in-memory.lisp"
+  ":object (cycle-start list steps)))"
+  ":object rest))"
+  ("in-memory: the error for a circular structure is the library's and carries the object"))
+ ("a list whose tail comes round is always refused at its first cons"
+  "src/in-memory.lisp"
+  "(loop until (eq list ahead)"
+  "(loop until t"
+  ("in-memory: the error for a circular structure is the library's and carries the object"))
+ ("the mark is put one cons ahead of the walk, so a plain list is taken for circular"
+  "src/in-memory.lisp"
+  "(setf mark rest"
+  "(setf mark (cdr rest)"
+  ("in-memory: each sort of object gives its kind of node"))
  ("a vector is never left, so a shared vector is taken for circular"
   "src/in-memory.lisp"
   "(leave vector)"

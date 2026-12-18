@@ -31,10 +31,20 @@
 ;;;; so on.
 ;;;;
 ;;;; A circular structure can't be made into a tree and is an error.  The
-;;;; walk keeps the conses, vectors and opened objects it is inside of in a
-;;;; table, and reaching one of them again is what circular means.  Reaching
-;;;; an object a second time from outside it is only sharing, which is
-;;;; fine: the tree then holds that part twice.
+;;;; walk keeps the lists, vectors and opened objects it is inside of in a
+;;;; table, and reaching one of them again is what circular means.  A list
+;;;; is in the table by its first cons only.  A list whose own tail comes
+;;;; back to one of its conses is found without the table, by a mark that
+;;;; the walk leaves behind at longer and longer intervals (Brent's way of
+;;;; finding a cycle).  Reaching an object a second time from outside it is
+;;;; only sharing, which is fine: the tree then holds that part twice.
+;;;;
+;;;; The table never holds every cons of a list, because a table of the
+;;;; conses of one long list was seen to take time that grows with the
+;;;; square of its length on ABCL 1.9.2.  With the first cons only, an
+;;;; element that holds a later cons of its own list is still found: the
+;;;; walk from that cons comes to the same element again and to the same
+;;;; cons a second time, which is then in the table.
 
 (in-package #:cl-structural-diff/in-memory)
 
@@ -65,22 +75,46 @@ type CIRCULAR-STRUCTURE-ERROR is signalled if OBJECT contains itself."
                (setf (gethash object inside) t))
              (leave (object)
                (remhash object inside))
+             (cycle-start (list length)
+               ;; The tail of LIST runs into a cycle of LENGTH conses.  Two
+               ;; walkers LENGTH conses apart meet at the cons where the
+               ;; cycle starts, which is the first cons the tail comes
+               ;; back to.
+               (let ((ahead (nthcdr length list)))
+                 (loop until (eq list ahead)
+                       do (setf list (cdr list)
+                                ahead (cdr ahead)))
+                 list))
              (from-list (list)
-               ;; Each cons of the list is entered when the walk comes to
-               ;; it, so a part of an element may share a later cons of the
-               ;; list.  They are all left together at the end.
+               ;; LIST is a cons.  The list is in the table by that cons.  MARK is a
+               ;; cons the walk has passed, and STEPS counts the conses
+               ;; since: coming to MARK again means the tail has come round
+               ;; in STEPS conses.  MARK moves up to the walk each time
+               ;; STEPS reaches LIMIT, and LIMIT doubles, so a cycle of any
+               ;; length is found in a number of steps in proportion to
+               ;; the conses there are.
+               (enter list)
                (let ((children '())
                      (kind :list)
-                     (rest list))
+                     (rest list)
+                     (mark list)
+                     (steps 0)
+                     (limit 1))
                  (loop while (consp rest)
-                       do (enter rest)
-                          (push (from (car rest)) children)
-                          (setf rest (cdr rest)))
+                       do (push (from (car rest)) children)
+                          (setf rest (cdr rest))
+                          (incf steps)
+                          (cond ((eq rest mark)
+                                 (error 'circular-structure-error
+                                        :object (cycle-start list steps)))
+                                ((= steps limit)
+                                 (setf mark rest
+                                       steps 0
+                                       limit (* 2 limit)))))
                  (when rest
                    (push (from rest) children)
                    (setf kind :dotted-list))
-                 (loop for cell on list
-                       do (leave cell))
+                 (leave list)
                  (make-node kind :children (nreverse children))))
              (from-vector (vector)
                (enter vector)
@@ -99,7 +133,8 @@ type CIRCULAR-STRUCTURE-ERROR is signalled if OBJECT contains itself."
                         (make-node :object :label object :label-test test)))))
              (from (object)
                (typecase object
-                 (list (from-list object))
+                 (null (make-node :list))
+                 (cons (from-list object))
                  (symbol (make-node :symbol :label object))
                  (number (make-node :number :label object))
                  (character (make-node :character :label object))

@@ -96,8 +96,9 @@ number and a character can't change.
 ### Long and deep objects
 
 A list is walked along its conses in a loop, and so is a vector, so a very
-long one does not use up the stack. The tests make trees from lists of
-100000 elements. The walk does recurse on nesting, once for each list
+long one does not use up the stack, and the time a tree takes to make
+grows in proportion to the number of its nodes. The tests make trees from
+lists of 100000 elements. The walk does recurse on nesting, once for each list
 inside a list, vector inside a vector, and so on, so an object nested many
 thousands deep can use up the stack.
 
@@ -106,8 +107,10 @@ thousands deep can use up the stack.
 A circular structure can't be made into a tree. `node-from-object` signals
 an error of type
 [`circular-structure-error`](conditions.md#circular-structure-error) when
-it reaches a cons, a vector or an opened object again from inside that
-same object.
+it reaches a list, a vector or an opened object again from inside that
+same object, and when the tail of a list comes back to one of the list's
+own conses. The error carries the object that was reached again: for a
+tail that comes round, the first cons it comes back to.
 
 ```lisp
 (defparameter *ring* (list 1 2 3))

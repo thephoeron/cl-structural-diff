@@ -180,7 +180,16 @@
                (through-tail (list 1 2))
                (deep (list 1 (list 2 (list 3 nil))))
                (bag (make-instance 'probe-bag :items (vector 1 nil)))
-               (point (make-instance 'probe-point :x 1 :y nil)))
+               (point (make-instance 'probe-point :x 1 :y nil))
+               (middle-tail (list 1 2 3 4 5))
+               (long-ring (loop for index below 100 collect index))
+               (own-cons (list 1 2 nil)))
+           ;; The tail of MIDDLE-TAIL comes back to its third cons, and the
+           ;; tail of LONG-RING to its thirty-eighth.  The last element of
+           ;; OWN-CONS is the second cons of OWN-CONS itself.
+           (setf (cdr (last middle-tail)) (cddr middle-tail))
+           (setf (cdr (last long-ring)) (nthcdr 37 long-ring))
+           (setf (third own-cons) (cdr own-cons))
            (setf (cdr (last own-tail)) own-tail)
            (setf (second own-element) own-element)
            (setf (aref own-vector 2) own-vector)
@@ -193,27 +202,45 @@
            (setf (slot-value point 'y) (list point))
            (equal (mapcar #'circular-p
                           (list own-tail own-element own-vector through-vector through-tail
-                                deep bag point (list 0 own-tail) '(1 2 3)))
-                  '(t t t t t t t t t nil))))
+                                deep bag point (list 0 own-tail)
+                                middle-tail long-ring own-cons '(1 2 3)))
+                  '(t t t t t t t t t t t t nil))))
   (check "the error for a circular structure is the library's and carries the object"
-         (let ((ring (list 1 2)))
+         (let ((ring (list 1 2))
+               (middle-tail (list 1 2 3 4 5))
+               (long-ring (loop for index below 100 collect index))
+               (own-cons (list 1 2 nil)))
            (setf (cdr (last ring)) ring)
-           (equal (list (signals-p 'structural-diff-error (lambda () (node-from-object ring)))
-                        (handler-case (node-from-object (list 0 ring))
-                          (circular-structure-error (condition)
-                            (eq (circular-structure-error-object condition) ring))))
-                  '(t t))))
+           (setf (cdr (last middle-tail)) (cddr middle-tail))
+           (setf (cdr (last long-ring)) (nthcdr 37 long-ring))
+           (setf (third own-cons) (cdr own-cons))
+           (flet ((refused-at (object)
+                    ;; The object the error for OBJECT carries.
+                    (handler-case (node-from-object object)
+                      (circular-structure-error (condition)
+                        (circular-structure-error-object condition)))))
+             ;; A list whose tail comes round is refused at the first cons
+             ;; the tail comes back to, wherever that cons is.
+             (equal (list (signals-p 'structural-diff-error (lambda () (node-from-object ring)))
+                          (eq (refused-at (list 0 ring)) ring)
+                          (eq (refused-at middle-tail) (cddr middle-tail))
+                          (eq (refused-at long-ring) (nthcdr 37 long-ring))
+                          (eq (refused-at own-cons) (cdr own-cons)))
+                    '(t t t t t)))))
   (check "shared structure is not circular: a shared part is in the tree each time"
          (let* ((part (list 1 2))
                 (twice (list part part))
                 (tail-shared (list (cons 0 part) 9))
                 (later-cons (list 'a 'b 'c))
+                (own-rest (list nil 'a 'b))
                 (bag (make-instance 'probe-bag :items (vector part part)))
                 (shared-vector (vector 1))
                 (shared-point (make-instance 'probe-point :x 1 :y 2)))
            ;; The first element of LATER-CONS becomes a list that ends in
            ;; the last cons of LATER-CONS itself.
            (setf (first later-cons) (cons 'x (cddr later-cons)))
+           ;; The first element of OWN-REST is the rest of OWN-REST.
+           (setf (first own-rest) (rest own-rest))
            (setf (second tail-shared) part)
            (equal (list (node-size (node-from-object twice))
                         (node-size (node-from-object tail-shared))
@@ -223,8 +250,10 @@
                         (node-size (node-from-object (list shared-vector shared-vector)))
                         (node-size (node-from-object (list shared-point shared-point)))
                         (node-equal (node-from-object later-cons)
-                                    (node-from-object '((x c) b c))))
-                  '(7 8 6 14 7 5 7 t))))
+                                    (node-from-object '((x c) b c)))
+                        (node-equal (node-from-object own-rest)
+                                    (node-from-object '((a b) a b))))
+                  '(7 8 6 14 7 5 7 t t))))
   (check "a list of a great many elements is made into a tree and compared"
          (let ((one (node-from-object (make-list 100000 :initial-element 7)))
                (other (node-from-object (make-list 100000 :initial-element 7)))
