@@ -1,6 +1,6 @@
 # Pitch: CL-STRUCTURAL-DIFF — structural diff, patch and (later) merge, for Lisp code first and then free text and other languages, with layered semantic comparison
 
-Date: 2026-12-18, revised four times the same day · Status: **approved by Colin on 2026-12-18 (repository thephoeron/cl-structural-diff); pitch only, written on request. Revision 1 (Colin's request): renamed from CL-SEXP-DIFF to cl-structural-diff, and the roadmap extended to free text, other Lisp dialects and other popular languages through one syntax definition language with an escape hatch into Lisp code. Revision 2 (Colin's direction): the full ladder of semantic levels in the roadmap of every syntax; free text, Markdown and LaTeX kept to the structure plainly there; a fallback chain to more primitive diffs. Revision 3 (Colin's decisions): a library of its own, our own reader, and an independent test suite with full coverage and no dependencies. Revision 4 (Colin's request): HTML and CSS output added to the roadmap, after v0.2 and before the syntax definition language, and a meaningful rendering of every semantic level on every output target (section 4). Novelty survey done and extended: prior art found, so not novel by name, partly novel in function. The closest is `egao1980/diff-backend-lisp-source` with `diff-protocol` (MIT, GitHub only, latest commits this month), which diffs and merges Common Lisp source at the level of top-level forms. It does not align the inside of a changed form, treats a reindent as a change, and has no layer above text equality. Also found: GrammaTech `resolve` (AGPL, 2022), `mw-diff-sexp` (2005), `stdiff` (2014), `vivid-diff` (in Quicklisp, for test output). The pitch is kept, per Colin's rule, and narrowed to what none of them does. For the added scope the survey found no CL library that diffs or merges Markdown, LaTeX or other Lisp dialects structurally, one old prose diff (`monkeylib-prose-diff`), and `resolve` again for other languages.**
+Date: 2026-12-18, revised five times the same day · Status: **approved by Colin on 2026-12-18 (repository thephoeron/cl-structural-diff); pitch only, written on request. Revision 1 (Colin's request): renamed from CL-SEXP-DIFF to cl-structural-diff, and the roadmap extended to free text, other Lisp dialects and other popular languages through one syntax definition language with an escape hatch into Lisp code. Revision 2 (Colin's direction): the full ladder of semantic levels in the roadmap of every syntax; free text, Markdown and LaTeX kept to the structure plainly there; a fallback chain to more primitive diffs. Revision 3 (Colin's decisions): a library of its own, our own reader, and an independent test suite with full coverage and no dependencies. Revision 4 (Colin's request): HTML and CSS output added to the roadmap, after v0.2 and before the syntax definition language, and a meaningful rendering of every semantic level on every output target (section 4). Revision 5 (Colin's decision): v0.1 includes three-way merge and all output formats, HTML and CSS among them; the additional languages and semantic levels 2 to 5 are left to later versions (sections 4, 6 and 7). Novelty survey done and extended: prior art found, so not novel by name, partly novel in function. The closest is `egao1980/diff-backend-lisp-source` with `diff-protocol` (MIT, GitHub only, latest commits this month), which diffs and merges Common Lisp source at the level of top-level forms. It does not align the inside of a changed form, treats a reindent as a change, and has no layer above text equality. Also found: GrammaTech `resolve` (AGPL, 2022), `mw-diff-sexp` (2005), `stdiff` (2014), `vivid-diff` (in Quicklisp, for test output). The pitch is kept, per Colin's rule, and narrowed to what none of them does. For the added scope the survey found no CL library that diffs or merges Markdown, LaTeX or other Lisp dialects structurally, one old prose diff (`monkeylib-prose-diff`), and `resolve` again for other languages.**
 Author: Claude (written on request, not by the scheduled run) · Orchestrator: "the Phoeron" Colin J.E. Lupton <thephoeron@protonmail.com>
 
 ## How this idea was chosen
@@ -14,6 +14,8 @@ Colin chose it. On 2026-12-18 he set the day's pitch (CL-SWIM) aside and asked f
 **Revision 2.** After reading revision 1 Colin wrote: "I want the full ladder for all syntaxes, included in the roadmap for each one. As for Free text, Markdown, and LaTeX, let's keep it as simple as possible, to blocks by block type, sentences, phrases, words, formatting, etc. We will use the structure and semantics that are plainly there, and not get hung up on the complications. We can fall back to more primitive diffs when a good structural or semantic diff fails." Sections 7 and 8, the assumptions and the plan carry the change. v0.1 and v0.2 are still unchanged.
 
 **Revision 3, and approval.** After reading revision 2 Colin wrote: "Standalone and our own reader. But since we want to use this library as a dependency for a significant cl-falsify feature, let’s implement full coverage self-tests for the test suite. With those, the pitch is approved." Two minutes later he clarified: "I meant the test suite should be independent, dependency-free." Section 9 is new and carries the test requirement. The assumptions, the plan and the fold-in verdict record the two decisions.
+
+**Revision 5.** After the first milestone was built, and asked what v0.1 should include, Colin wrote: "I want v0.1 to include merge and all output formats. We can leave the additional languages and semantic ladder levels to future versions in the roadmap." Until then v0.1 stopped at the git external diff, merge was v0.2 together with semantic level 2, and HTML and CSS came after that. Sections 4, 6 and 7, the out-of-scope list, the assumptions and the build plan carry the change. I had recommended merge as v0.2 (section 6). He decided otherwise, and that reasoning is kept there for the record. (Revision 4 is recorded in section 4.)
 
 **Against the decision criteria** (`method/criteria.md`: novelty, gap filled, usefulness, fit), for the record and not as a ranking:
 
@@ -99,13 +101,15 @@ A diff is a list of edits: insert, delete, replace, move. Each is addressed by a
 - A text view for source: the original text with changed ranges marked, inline or side by side, with optional ANSI colour.
 - Ranges as data (line and column), for editors.
 - A small command that git can call as an external diff.
-- **Added in revision 4:** HTML with CSS, on the roadmap after v0.2 and before the syntax definition language. A diff as a whole page or as a fragment to embed, inline or side by side, with a default stylesheet and documented class names so that the output can be restyled. All compared text is escaped.
+- **Added in revision 4, and part of v0.1 since revision 5:** HTML with CSS. A diff as a whole page or as a fragment to embed, inline or side by side, with a default stylesheet and documented class names so that the output can be restyled. All compared text is escaped.
 
 **Revision 4: every level on every output target.** Colin asked for HTML and CSS output "before the milestones for additional syntax definitions", and for "meaningful renderings of semantic diffs at each ladder level too, for all output targets". Three readings of mine, all open to correction:
 
 - **"All output targets" is four:** the marker tree, the text view (plain or with ANSI colour; the git command prints it), the ranges as data, and HTML with CSS. I don't count conflict markers written into a merged file, or an HTML switch on the git command.
 - **"Meaningful" means a level's finding is shown as what it is.** A rename shows as one rename and not as a scatter of replacements. What a level set aside as equal can be shown on request, as a kind of its own, and never mixed in with real changes. Every rendering names the definition and the level it compared at.
-- **Each level gets its rendering when the level is built.** Levels 1 and 2 for Common Lisp are the only ones that exist at the place Colin chose for HTML and CSS. Levels 3 to 5, and every other syntax, come later. So his ordering and "each ladder level" can't both be met inside one milestone. The plan meets them with two rules: a level isn't finished for a syntax until every output target shows it, and an output target isn't finished until it shows every level built by then.
+- **Each level gets its rendering when the level is built.** As revision 4 stood, levels 1 and 2 for Common Lisp were the only ones that existed at the place Colin chose for HTML and CSS, and levels 3 to 5, and every other syntax, came later. So his ordering and "each ladder level" can't both be met inside one milestone. The plan meets them with two rules: a level isn't finished for a syntax until every output target shows it, and an output target isn't finished until it shows every level built by then.
+
+**Revision 5: all output formats in v0.1.** Colin decided that v0.1 includes "all output formats". I read that as the same four targets, so the HTML and CSS milestone moves into v0.1. Level 1 for Common Lisp is then the only level v0.1 has to show. Level 2 gets its rendering like levels 3 to 5, when it is built. The two rules stand unchanged.
 
 What each level shows, on every target:
 
@@ -130,9 +134,11 @@ All four are built from one description of a diff, so a new level or a new targe
 
 Applying a script to a source tree and writing it back changes only the touched ranges. Untouched code keeps its formatting and comments byte for byte.
 
-### 6. Three-way merge: the second milestone, not part of v0.1
+### 6. Three-way merge: part of v0.1, by Colin's decision
 
-**Recommendation: design v0.1 so that merge is possible, and build merge as v0.2.** Reasons:
+**Decided by Colin in revision 5: v0.1 includes merge.** I had recommended building merge as v0.2, and what follows is that reasoning as it stood, kept for the record. Two of its points still bear on the order of work inside v0.1. Merge is only as good as matching, so the merge milestone comes after the source diff and the git external diff, when the matcher has met real diffs. And the choice between the two merge designs below now has to be made before v0.1, not after it.
+
+**Recommendation as it stood: design v0.1 so that merge is possible, and build merge as v0.2.** Reasons:
 
 - **Merge is only as good as matching.** Mergiraf's architecture page says, as I read it, that a false match between the two sides can badly distort a merge, and that it matches more strictly there for that reason. The matcher should be exercised by real diffs before a merge trusts it.
 - **Merge brings its own machinery**: conflicts as data, conflict rendering in source that keeps formatting, a text fallback for parts that won't parse or exceed the budget, and a git merge driver. Each is real work, and none is needed to diff.
@@ -140,7 +146,7 @@ Applying a script to a source tree and writing it back changes only the touched 
 - **The first in-house user doesn't need it.** Change isolation needs diff, apply and subsets.
 - **Nothing is lost by waiting**, as long as v0.1 keeps edits independent and addressed against the base tree. Two scripts from one base then merge by taking the edits that don't overlap and reporting the ones that do.
 
-For v0.2 I lean toward a recursive three-way merge of child sequences over matched nodes, with conflicts offered through restarts and a text fallback. The alternative is Spork's encoding (arXiv 2202.05329, which Mergiraf follows). That choice can wait for the merge milestone. I'm fairly confident in "second milestone" and less sure which merge design is better.
+For the merge I lean toward a recursive three-way merge of child sequences over matched nodes, with conflicts offered through restarts and a text fallback. The alternative is Spork's encoding (arXiv 2202.05329, which Mergiraf follows). That choice can wait for the merge milestone, which since revision 5 is inside v0.1. I was fairly confident in "second milestone", which Colin has now decided against, and I'm less sure which merge design is better.
 
 ### 7. Semantic diff: a ladder of levels on the roadmap
 
@@ -149,9 +155,9 @@ Colin didn't define "semantic diff", and the term is used in at least three ways
 | Level | Treats as equal | Needs | Proposed |
 | --- | --- | --- | --- |
 | 1. Layout | whitespace, line breaks, optionally comments | nothing | v0.1, the default |
-| 2. Reader | `'x` and `(quote x)`, `#'f` and `(function f)`, `FOO` and `foo`, `#x10` and `16`; `#+`/`#-` resolved against a named feature set; `cl:car` and `car` where the package context says so | standard readtable assumed; package context from `in-package` and `defpackage` forms read as data | v0.2 |
-| 3. Binding | consistent renaming of local variables and local functions, reported as one "rename x to y in this scope" | tables of which positions bind and which are evaluated, for standard operators, extensible by the user | v0.3 |
-| 4. Definition | a summary per definition (lambda list changed, docstring changed, body changed); a top-level rename with its call sites in the file reported as one change | levels 1 to 3 | v0.3 or v0.4 |
+| 2. Reader | `'x` and `(quote x)`, `#'f` and `(function f)`, `FOO` and `foo`, `#x10` and `16`; `#+`/`#-` resolved against a named feature set; `cl:car` and `car` where the package context says so | standard readtable assumed; package context from `in-package` and `defpackage` forms read as data | after v0.1 |
+| 3. Binding | consistent renaming of local variables and local functions, reported as one "rename x to y in this scope" | tables of which positions bind and which are evaluated, for standard operators, extensible by the user | after v0.1 |
+| 4. Definition | a summary per definition (lambda list changed, docstring changed, body changed); a top-level rename with its call sites in the file reported as one change | levels 1 to 3 | after v0.1 |
 | 5. Expansion | forms whose macroexpansions are equal up to gensym names | **loading the code**, an implementation's `macroexpand-all`; so a separate optional system | later, opt-in |
 | 6. Behaviour | forms that compute the same thing | undecidable in general | out of scope |
 
@@ -160,6 +166,8 @@ The rule I'd hold to: **levels 1 to 4 never evaluate code and never call two thi
 Level 6 has a practical stand-in that already exists in-house: a cl-falsify property that the old and new function agree on generated inputs. That is a test recipe, not a diff feature.
 
 So the recommendation is: **put the hook for levels in v0.1, ship level 1 with it, and schedule 2, 3 and 4 as the roadmap. Level 5 is an optional system. Level 6 is declined.** Level 2 with a feature set gives something no tool found offers: the diff as one implementation's reader sees it.
+
+**Revision 5: the levels come after v0.1.** Colin left "semantic ladder levels" to future versions. I read that as levels 2 to 5. Level 1 stays in v0.1 with the hook, because the source diff rests on it: without it a reindented form would show as a change, which is the first thing this pitch promises not to do. Level 2, which I had placed in v0.2, joins levels 3 to 5 on the roadmap, and no version after v0.1 has a number now. If he meant level 1 as well, that is a larger change and his to say.
 
 **Revision 2: the ladder for every syntax.** Colin asked for "the full ladder for all syntaxes, included in the roadmap for each one". Two readings of mine, both open to correction:
 
@@ -311,15 +319,15 @@ So I think the decision is right, for a reason slightly different from a load cy
 
 ### Out of scope for v0.1 (stated plainly)
 
-- Three-way merge and the git merge driver (v0.2).
-- Semantic levels 2 to 5.
+- Semantic levels 2 to 5, left to later versions by Colin's decision in revision 5. Level 1 is in.
 - Everything in section 8: the definition language, free text, other Lisp dialects and other languages. v0.1 only keeps the front-end protocol free of Lisp-specific assumptions so they can be added.
 - Custom readtables. A form the reader can't parse is kept as text and diffed as text. The escape hatch of section 8 is the later answer.
 - Composing or rebasing scripts.
 - Circular structure in the in-memory front end.
-- HTML and CSS output. Since revision 4 it is on the roadmap after v0.2 (section 4).
 - Editor plugins.
 - Directory and repository diffs. Git does that and calls us per file.
+
+Until revision 5 this list also held three-way merge with the git merge driver, and HTML and CSS output. By Colin's decision both are part of v0.1 now.
 
 ## Who benefits
 
@@ -347,24 +355,29 @@ So I think the decision is right, for a reason slightly different from a load cy
 The first, fourth and fifth were the three choices open after the first version. Each says whether the wider scope changes my recommendation. Colin answered the fourth in revision 2, and the first and fifth in revision 3. None of the three is open now.
 
 1. **Decided by Colin in revision 3: a library of its own** ("Standalone"), not a contribution to `diff-backend-lisp-source`. What follows is the reasoning as it stood, kept for the record. Adding alignment inside a form to that project is a legitimate alternative and less work. I recommend a standalone library because that one depends on its author's wider ecosystem and on Eclector, is on GitHub only, and its change model would need to grow for levels 2 to 5. An adapter that presents our scripts as diff-protocol values could come later. This is a judgment call and yours to make. **With the wider scope:** the recommendation stands and is firmer, because a Lisp-source back end can't hold prose or other languages. But the library now sits closer to `diff-protocol` itself, which is a general protocol with an engine per format. That makes the adapter worth more and worth planning earlier, and it makes a conversation with that author more useful than before.
-2. **For v0.1 and v0.2, "Lisp code" means Common Lisp source read with the standard readtable.** Section 8 widens it afterwards.
-3. **Diff first, merge second**, as argued above. The added syntaxes follow the same order inside each item: diff, then merge.
+2. **For v0.1, "Lisp code" means Common Lisp source read with the standard readtable.** Section 8 widens it afterwards.
+3. **Diff first, merge second**, as argued above. Since revision 5 both are in v0.1, in that order. The added syntaxes follow the same order inside each item: diff, then merge.
 4. **My reading of "semantic diff"** as the ladder above is what you meant, or near enough to correct. **With the wider scope:** the reading stands, but the ladder becomes per syntax. Level 1 is general, since each definition declares its trivia. Levels 2 to 4 need tables for each language. In revision 1 I recommended the full ladder for Common Lisp only and level 1 elsewhere. **Answered by Colin in revision 2: the full ladder for all syntaxes, in the roadmap of each.** That recommendation is withdrawn. Two things remain my reading and yours to correct: that this accepts the ladder as the meaning of "semantic diff", and that "full" means levels 1 to 5 and not level 6.
 5. **Decided by Colin in revision 3: our own reader.** The reasoning as it stood: the first version said: our own small one unless a look at `rewrite-cl` shows it covers the syntax. I read `rewrite-cl`'s README and searched its parser, but did not test its coverage. Eclector is the most complete reader and the heaviest dependency. **With the wider scope the recommendation changes to our own reader, without the "unless".** B1 re-expresses the Common Lisp reader as the first syntax definition, and a third-party reader can't be re-expressed that way. Eclector could still be an optional front end for code with custom readtables. I'm fairly confident of this, not certain.
 6. MIT License, portable CL and a public repo, as in your standing preferences. **Tests do not use cl-falsify** (revision 3, Colin's decision for this library; section 9). This is the one place the pitch departs from the routine's rule to use cl-falsify as the test framework.
 7. **The name is `cl-structural-diff`, chosen by Colin.** No library of that name turned up on Quickdocs, in the Quicklisp index or in GitHub code search. GitHub's repository search by name failed, so a repository of that name can't be ruled out.
 8. **The definition language has an escape hatch into Lisp code**, chosen by Colin. **Free text, Markdown and LaTeX use only the structure plainly there**, by Colin's direction in revision 2, which replaces "LaTeX is best effort".
 9. **"Other popular languages" names no languages yet.** Which ones, and whether through native definitions, the tree-sitter bridge or both, is yours to decide when B4 is planned.
-10. **The new items come after v0.2.** You called them additional roadmap items, so I left v0.1 and v0.2 as they were.
+10. **The new items come after v0.1.** You called them additional roadmap items, and in revision 5 you left the additional languages to future versions. Until revision 5 this read "after v0.2".
 11. **A level with no meaning for a syntax is listed as not applying, and no meaning is invented for it.** That is the case for plain prose at levels 3 and 5, and for most data formats at the same two. If you see a meaning I missed, such as tracking defined terms in prose, it can be added as a table later.
 12. **"Phrases" means spans between punctuation marks**, not grammatical phrases.
 13. **"Simple" means our own short rules**, with no aim at conformance to UAX #29, CommonMark or TeX.
 14. **"Fails" means the five conditions of the fallback chain**, and every result says which definition and level produced it.
 15. **Simplicity governs structure, not claims of equality.** Whitespace or spelling that a definition doesn't understand counts as a real change.
 16. **Revision 4: "all output targets" means the four listed in section 4.** My reading.
-17. **Revision 4: HTML and CSS come after v0.2 and before the definition language.** Colin said "before the milestones for additional syntax definitions". The definition language comes before every added syntax, so this place meets his words however they are read. A place between the definition language and the first added syntax would meet them too.
-18. **Revision 4: v0.1 and v0.2 stay as approved.** What they render is brought up to the rules of section 4 in the HTML and CSS milestone. If the rules should hold from v0.1, that work moves earlier. Yours to say.
+17. **Revision 4, superseded by revision 5 (HTML and CSS are in v0.1): HTML and CSS come after v0.2 and before the definition language.** Colin said "before the milestones for additional syntax definitions". The definition language comes before every added syntax, so this place meets his words however they are read. A place between the definition language and the first added syntax would meet them too.
+18. **Revision 4, superseded by revision 5 (the rules of section 4 hold from v0.1): v0.1 and v0.2 stay as approved.** What they render is brought up to the rules of section 4 in the HTML and CSS milestone. If the rules should hold from v0.1, that work moves earlier. Yours to say.
 19. **Revision 4: "meaningful" is as section 4 defines it**, and each level gets its rendering on every output target when the level is built.
+20. **Revision 5: "merge" means the whole merge milestone**: the engine, conflicts written into source with markers, and the git merge driver. My reading.
+21. **Revision 5: "all output formats" means the four output targets of section 4.** My reading. Whether a merge and its conflicts should show on each of them too is open, and I haven't added it.
+22. **Revision 5: "semantic ladder levels" means levels 2 to 5.** Level 1 stays in v0.1 (section 7). My reading, and the one I'm least sure of.
+23. **Revision 5: "additional languages" means every syntax other than Common Lisp**, so all of section 8, with the definition language and free text. My reading.
+24. **Revision 5: no version after v0.1 has a number.** Level 2 for Common Lisp, which was v0.2, joins the Common Lisp depth track with levels 3 to 5.
 
 ## Implementation plan
 

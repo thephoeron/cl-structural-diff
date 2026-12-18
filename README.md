@@ -5,11 +5,13 @@ Lisp, at the start of its build. It will compare trees instead of lines: a
 reindented form is no change, a wrapped form shows as a wrap, and a moved
 definition shows as a move. It starts with Lisp code, read losslessly and
 never evaluated, and works on in-memory s-expressions too. Edit scripts are
-plain data that can be applied, inverted and applied in part. The roadmap
-adds three-way merge, layered semantic comparison, and one syntax
-definition language that extends the same core to free text, Markdown,
-LaTeX, other Lisp dialects and other languages, with a fallback to more
-primitive diffs wherever a structural one fails.
+plain data that can be applied, inverted and applied in part. Version 0.1
+is to include three-way merge and every output format: a marker tree, a
+text view, ranges as data, and HTML with CSS. The roadmap after it adds
+layered semantic comparison, and one syntax definition language that
+extends the same core to free text, Markdown, LaTeX, other Lisp dialects
+and other languages, with a fallback to more primitive diffs wherever a
+structural one fails.
 
 **Status: version 0.0.1, milestone 1 of the build plan. There is nothing to
 diff with yet.** What exists is the skeleton and the test harness: the
