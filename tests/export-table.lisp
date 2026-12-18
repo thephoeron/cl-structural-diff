@@ -50,7 +50,7 @@ the library's packages, the harness's and the generators'.")
     (tree-paths tree-generators)
     (tree-ref tree-generators)
     (same-tree-p tree-generators in-memory)
-    (edit-tree tree-generators)
+    (edited-tree tree-generators)
     (random-edit tree-generators)
     (random-edits tree-generators in-memory)
     ;; The harness: random numbers.

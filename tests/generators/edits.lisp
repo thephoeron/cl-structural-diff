@@ -21,7 +21,7 @@
 ;;;; taken out.  In a list of edits, each is applied to the result of the
 ;;;; one before.
 ;;;;
-;;;; EDIT-TREE applies a description, and RANDOM-EDIT picks one that fits a
+;;;; EDITED-TREE applies a description, and RANDOM-EDIT picks one that fits a
 ;;;; tree and applies it.  No edit changes the tree it is given: the result
 ;;;; is a new tree that may share the parts that stayed.  Children are only
 ;;;; added to and taken from proper lists and vectors, never dotted lists,
@@ -54,7 +54,7 @@ FUNCTION returns for the list of its children."
           (lambda (parent)
             (rebuild parent (funcall function (tree-children parent))))))
 
-(defun edit-tree (tree edit)
+(defun edited-tree (tree edit)
   "The tree that the edit described by EDIT makes of TREE.  TREE is not
 changed.  An edit of a kind that is not known is an error."
   (destructuring-bind (kind path &rest arguments) edit
@@ -75,7 +75,7 @@ changed.  An edit of a kind that is not known is an error."
                             (append (subseq children 0 place)
                                     (subseq children (1+ place))))))
         (:move
-         (edit-tree (edit-tree tree (list :delete path))
+         (edited-tree (edited-tree tree (list :delete path))
                     (list :insert (first arguments) (second arguments)
                           (tree-ref tree path))))
         (:wrap
@@ -107,7 +107,7 @@ a vector.  They come in the order of TREE-PATHS."
 
 (defun random-edit (rng tree size)
   "Apply one random edit to TREE.  Two values: the new tree, and the
-description of the edit, which EDIT-TREE applies to TREE to the same
+description of the edit, which EDITED-TREE applies to TREE to the same
 effect.  A tree that an edit brings in has at most SIZE nodes.  The kind
 of edit is drawn first; when TREE has no place for an edit of that kind, a
 node is replaced instead.  TREE is not changed."
@@ -133,7 +133,7 @@ node is replaced instead.  TREE is not changed."
                     (:move
                      (and members
                           (let* ((path (pick members))
-                                 (without (edit-tree tree (list :delete path)))
+                                 (without (edited-tree tree (list :delete path)))
                                  (to (pick (container-paths without))))
                             (list :move path to (rng-below rng (places without to))))))
                     (:wrap
@@ -145,7 +145,7 @@ node is replaced instead.  TREE is not changed."
                      nil))))
         (unless edit
           (setf edit (list :replace (pick (cons '() members)) (random-tree rng size))))
-        (values (edit-tree tree edit) edit)))))
+        (values (edited-tree tree edit) edit)))))
 
 (defun random-edits (rng tree count size)
   "Apply COUNT random edits to TREE, one after the other.  Two values: the

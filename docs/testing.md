@@ -117,7 +117,7 @@ hold the library's answer against it.
 | `(tree-paths tree)` | The path of every node, the root's first. A path is the list of child indexes from the root. |
 | `(tree-ref tree path)` | The node at a path. |
 | `(same-tree-p a b)` | True if two trees are the same: strings by `string=`, other leaves by `eql`. |
-| `(edit-tree tree edit)` | The tree an edit makes of a tree. |
+| `(edited-tree tree edit)` | The tree an edit makes of a tree. |
 | `(random-edit rng tree size)` | One random edit: the new tree, and the description of the edit. |
 | `(random-edits rng tree count size)` | `count` random edits, one after the other: the last tree, and the descriptions in order. |
 

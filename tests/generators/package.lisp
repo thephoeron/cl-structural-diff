@@ -27,7 +27,7 @@
    #:tree-ref
    #:same-tree-p
    ;; Edits.
-   #:edit-tree
+   #:edited-tree
    #:random-edit
    #:random-edits))
 (setf (documentation (find-package '#:cl-structural-diff/generators) t)

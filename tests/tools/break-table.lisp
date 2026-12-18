@@ -1141,7 +1141,7 @@
   "(:list (copy-list tree))"
   "(:list tree)"
   ("tree-generators: tree-children: the elements of a list or vector, the tail of a dotted list last"
-   "tree-generators: edit-tree: the tree it is given is left as it was"))
+   "tree-generators: edited-tree: the tree it is given is left as it was"))
  ("tree-size counts the tree itself twice"
   "tests/generators/trees.lisp"
   "(1+ (reduce #'+ (mapcar #'tree-size (tree-children tree))))"
@@ -1200,13 +1200,13 @@
   "tests/generators/edits.lisp"
   "(update tree path (constantly (first arguments)))"
   "(update tree path (constantly (list (first arguments))))"
-  ("tree-generators: edit-tree: replace puts a tree in place of a node"))
+  ("tree-generators: edited-tree: replace puts a tree in place of a node"))
  ("an insert puts the tree in twice"
   "tests/generators/edits.lisp"
   "(list (second arguments))"
   "(list (second arguments) (second arguments))"
-  ("tree-generators: edit-tree: insert puts a tree among the children of a node"
-   "tree-generators: edit-tree: move takes a node out and puts it in somewhere else"))
+  ("tree-generators: edited-tree: insert puts a tree among the children of a node"
+   "tree-generators: edited-tree: move takes a node out and puts it in somewhere else"))
  ("an insert puts the tree one place too late"
   "tests/generators/edits.lisp"
   "(append (subseq children 0 (first arguments))
@@ -1215,7 +1215,7 @@
   "(append (subseq children 0 (min (length children) (1+ (first arguments))))
                                     (list (second arguments))
                                     (subseq children (min (length children) (1+ (first arguments)))))"
-  ("tree-generators: edit-tree: insert puts a tree among the children of a node"))
+  ("tree-generators: edited-tree: insert puts a tree among the children of a node"))
  ("a delete takes out the first child whatever the path"
   "tests/generators/edits.lisp"
   "(:delete
@@ -1228,37 +1228,37 @@
                           (lambda (children)
                             (append (subseq children 0 0)
                                     (subseq children 1)))))"
-  ("tree-generators: edit-tree: delete takes a node out"))
+  ("tree-generators: edited-tree: delete takes a node out"))
  ("a move puts the node first wherever it is sent"
   "tests/generators/edits.lisp"
   "(list :insert (first arguments) (second arguments)"
   "(list :insert (first arguments) 0"
-  ("tree-generators: edit-tree: move takes a node out and puts it in somewhere else"))
+  ("tree-generators: edited-tree: move takes a node out and puts it in somewhere else"))
  ("a move leaves the node where it was too"
   "tests/generators/edits.lisp"
-  "(edit-tree (edit-tree tree (list :delete path))"
-  "(edit-tree (edit-tree tree (list :wrap '()))"
-  ("tree-generators: edit-tree: move takes a node out and puts it in somewhere else"))
+  "(edited-tree (edited-tree tree (list :delete path))"
+  "(edited-tree (edited-tree tree (list :wrap '()))"
+  ("tree-generators: edited-tree: move takes a node out and puts it in somewhere else"))
  ("a wrap wraps twice"
   "tests/generators/edits.lisp"
   "(update tree path #'list))"
   "(update tree path (lambda (node) (list (list node)))))"
-  ("tree-generators: edit-tree: wrap puts a node in a list of its own"))
+  ("tree-generators: edited-tree: wrap puts a node in a list of its own"))
  ("an unwrap drops the children"
   "tests/generators/edits.lisp"
   "(tree-children (nth place children))"
   "'()"
-  ("tree-generators: edit-tree: unwrap puts the children of a node in its place"))
+  ("tree-generators: edited-tree: unwrap puts the children of a node in its place"))
  ("an edit of a kind that is not known does nothing"
   "tests/generators/edits.lisp"
   "(error \"~S is not an edit this generator knows.\" edit)"
   "tree"
-  ("tree-generators: edit-tree: an edit of a kind it does not know is an error"))
+  ("tree-generators: edited-tree: an edit of a kind it does not know is an error"))
  ("an edit changes the vector it is given"
   "tests/generators/edits.lisp"
   "(:vector (coerce children 'simple-vector))"
   "(:vector (replace tree children) (coerce children 'simple-vector))"
-  ("tree-generators: edit-tree: the tree it is given is left as it was"))
+  ("tree-generators: edited-tree: the tree it is given is left as it was"))
  ("random-edit never unwraps"
   "tests/generators/edits.lisp"
   "(aref #(:replace :insert :delete :move :wrap :unwrap) (rng-below rng 6))"
@@ -1267,8 +1267,8 @@
    "tree-generators: random-edit: every kind of edit is made"))
  ("random-edit describes another edit than the one it made"
   "tests/generators/edits.lisp"
-  "(values (edit-tree tree edit) edit)"
-  "(values (edit-tree tree edit) (list :wrap '()))"
+  "(values (edited-tree tree edit) edit)"
+  "(values (edited-tree tree edit) (list :wrap '()))"
   ("tree-generators: random-edit: the same answers on every implementation"
    "tree-generators: random-edit: every kind of edit is made"
    "tree-generators: trials: the description of a random edit makes the same tree again"))
@@ -1279,8 +1279,8 @@
   ("tree-generators: random-edit: a tree that is an atom is replaced or wrapped"))
  ("random-edit changes the tree it is given"
   "tests/generators/edits.lisp"
-  "(values (edit-tree tree edit) edit)"
-  "(values (edit-tree tree edit) (progn (when (consp tree) (setf (car tree) :changed)) edit))"
+  "(values (edited-tree tree edit) edit)"
+  "(values (edited-tree tree edit) (progn (when (consp tree) (setf (car tree) :changed)) edit))"
   ("tree-generators: trials: a random edit leaves the tree it is given as it was"))
  ("random-edit inserts a tree much larger than asked for"
   "tests/generators/edits.lisp"
