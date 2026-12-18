@@ -18,6 +18,7 @@
 ;;;;       structural-diff-type-error  (a TYPE-ERROR too)
 ;;;;       circular-structure-error
 ;;;;       edit-error
+;;;;       source-encoding-error
 ;;;;     diff-fallback
 
 (in-package #:cl-structural-diff/conditions)
@@ -94,3 +95,13 @@ isn't known."))
 comparison than the one asked for.  It is not an error and not a warning:
 signalled with SIGNAL, it returns unless a handler transfers control.
 DIFF-FALLBACK is a working name, and its slots may change before 0.1.0."))
+
+(define-condition source-encoding-error (structural-diff-error)
+  ((offset :initarg :offset :initform nil :reader source-encoding-error-offset
+           :documentation "The offset, in octets from the start of the file, of the first
+octet that does not start a well-formed UTF-8 sequence."))
+  (:report (lambda (condition stream)
+             (format stream "The source is not well-formed UTF-8 at octet ~D."
+                     (source-encoding-error-offset condition))))
+  (:documentation "Signalled when a file of source is not well-formed UTF-8, the encoding
+the source front end reads.  The offset says where, in octets."))

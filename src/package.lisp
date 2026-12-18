@@ -7,7 +7,7 @@
 
 ;;;; The packages of cl-structural-diff: one for the conditions every layer
 ;;;; signals, one for each layer of the core (nodes, matching, edits), one
-;;;; for each front end (in-memory, so far), one for rendering, and the
+;;;; for each front end (in-memory and source), one for rendering, and the
 ;;;; top-level package CL-STRUCTURAL-DIFF, which exports every symbol the
 ;;;; others export (see src/cl-structural-diff.lisp).  Each layer package
 ;;;; uses only CL and the conditions package, and imports just the symbols
@@ -38,7 +38,9 @@
            #:diff-fallback
            #:diff-fallback-reason
            #:diff-fallback-from
-           #:diff-fallback-to))
+           #:diff-fallback-to
+           #:source-encoding-error
+           #:source-encoding-error-offset))
 (setf (documentation (find-package '#:cl-structural-diff/conditions) t)
       "The condition hierarchy of cl-structural-diff, shared by every layer.")
 
@@ -55,7 +57,7 @@
            #:node-hash
            #:node-size
            #:node-equal)
-  (:intern #:label-equal))
+  (:intern #:label-equal #:code-point-at))
 (setf (documentation (find-package '#:cl-structural-diff/nodes) t)
       "The tree model: the node protocol, content hashing and the equality of
 trees.  Nothing in it is specific to Lisp data or to Lisp source.")
@@ -127,6 +129,24 @@ SEXP-TO-SCRIPT print one and read it back.")
       "The in-memory front end: it makes trees of nodes from Lisp objects,
 such as conses, vectors, strings and atoms, and objects back from trees.")
 
+(defpackage #:cl-structural-diff/source
+  (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/nodes)
+  (:import-from #:cl-structural-diff/nodes #:code-point-at)
+  (:export #:read-source
+           #:read-source-file
+           #:write-source
+           #:round-trip-p
+           #:source-range-start
+           #:source-range-end
+           #:source-range-start-line
+           #:source-range-start-column
+           #:source-range-end-line
+           #:source-range-end-column))
+(setf (documentation (find-package '#:cl-structural-diff/source) t)
+      "The source front end: it reads Common Lisp source text into a tree of
+nodes that keeps every character, comments and white space included, and
+writes the tree back to the same text.")
+
 (defpackage #:cl-structural-diff/rendering
   (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/edits)
   (:import-from #:cl-structural-diff/edits
@@ -153,6 +173,7 @@ as a Lisp object with each change in a marker.")
         #:cl-structural-diff/matching
         #:cl-structural-diff/edits
         #:cl-structural-diff/in-memory
+        #:cl-structural-diff/source
         #:cl-structural-diff/rendering)
   (:export))
 (setf (documentation (find-package '#:cl-structural-diff) t)
