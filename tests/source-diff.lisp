@@ -532,7 +532,9 @@ z\" w)") :context nil)
                         (format nil "@@ -1,2 +1,1 @@~%(a)[- ; c~%; d-]~%")))))
   (check "lines end at a line feed, a carriage return or both, inline and side by side"
          (flet ((lines (end &rest texts)
-                  (format nil "~{~A~}" (loop for text in texts collect text collect end))))
+                  ;; Not FORMAT's ~A: CLISP 2.49.93 writes a line feed of its
+                  ;; own before a string that holds a carriage return.
+                  (apply #'concatenate 'string (loop for text in texts collect text collect end))))
            (let* ((crlf (format nil "~C~C" #\Return #\Linefeed))
                   (cr (string #\Return))
                   (both (list (lines crlf "a" "b" "c" "d") (lines crlf "a" "b" "X" "d")))
@@ -543,9 +545,11 @@ z\" w)") :context nil)
                               (render-source-diff (first pair) script :style :side-by-side :width 21
                                                                       :context 0)))))
                (equal (list (views both) (views alone))
-                      (list (list (format nil "@@ -2,3 +2,3 @@~%~A" (lines crlf "b" "[-c-]{+X+}" "d"))
+                      (list (list (concatenate 'string (format nil "@@ -2,3 +2,3 @@~%")
+                                               (lines crlf "b" "[-c-]{+X+}" "d"))
                                   (format nil "@@ -3 +3 @@~%[-c-]     | {+X+}    ~%"))
-                            (list (format nil "@@ -2,3 +2,3 @@~%~A" (lines cr "b" "[-c-]{+X+}" "d"))
+                            (list (concatenate 'string (format nil "@@ -2,3 +2,3 @@~%")
+                                               (lines cr "b" "[-c-]{+X+}" "d"))
                                   (format nil "@@ -3 +3 @@~%[-c-]     | {+X+}    ~%"))))))))
   (check "a dot that stays shows once, and one that moves is deleted and inserted"
          (equal (list (render-source-diff "(a . b)" (diff-source "(a . b)" "(a . c)") :context nil)
