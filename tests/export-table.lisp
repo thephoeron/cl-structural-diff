@@ -14,9 +14,9 @@
 (in-package #:cl-structural-diff/tests)
 
 (defparameter *tested-packages*
-  (append *library-packages* '("CL-STRUCTURAL-DIFF/HARNESS"))
+  (append *library-packages* '("CL-STRUCTURAL-DIFF/HARNESS" "CL-STRUCTURAL-DIFF/GENERATORS"))
   "The names of the packages whose external symbols must each have a test:
-the library's packages and the harness's.")
+the library's packages, the harness's and the generators'.")
 
 (defparameter *export-table*
   '(;; The library.
@@ -26,6 +26,33 @@ the library's packages and the harness's.")
     (diff-fallback-reason conditions)
     (diff-fallback-from conditions)
     (diff-fallback-to conditions)
+    (structural-diff-type-error conditions nodes)
+    (circular-structure-error conditions in-memory)
+    (circular-structure-error-object conditions in-memory)
+    (node nodes)
+    (make-node nodes)
+    (node-kind nodes in-memory)
+    (node-label nodes in-memory)
+    (node-label-test nodes in-memory)
+    (node-children nodes in-memory)
+    (node-source-range nodes)
+    (node-trivia nodes)
+    (node-hash nodes in-memory)
+    (node-size nodes in-memory)
+    (node-equal nodes in-memory)
+    (node-from-object in-memory)
+    (object-parts in-memory)
+    ;; The generators.
+    (random-atom tree-generators)
+    (random-tree tree-generators in-memory)
+    (tree-children tree-generators)
+    (tree-size tree-generators in-memory)
+    (tree-paths tree-generators)
+    (tree-ref tree-generators)
+    (same-tree-p tree-generators in-memory)
+    (edit-tree tree-generators)
+    (random-edit tree-generators)
+    (random-edits tree-generators in-memory)
     ;; The harness: random numbers.
     (make-rng "rng: known answers of SplitMix64"
               "rng: the seed counts modulo 2^64, all 64 bits of it")
@@ -87,8 +114,8 @@ the library's packages and the harness's.")
     (mentions-p "mentions-p: walks conses and nothing else")
     (export-problems exports
                      "export-problems: the registries default to the real ones"))
-  "For every exported symbol of the library and of the harness, the tests
-that test it.")
+  "For every exported symbol of the library, of the harness and of the
+generators, the tests that test it.")
 
 (define-group exports
   (check-none "every exported symbol has a test that mentions it"

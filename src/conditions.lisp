@@ -15,6 +15,8 @@
 ;;;;
 ;;;;   structural-diff-condition
 ;;;;     structural-diff-error
+;;;;       structural-diff-type-error  (a TYPE-ERROR too)
+;;;;       circular-structure-error
 ;;;;     diff-fallback
 
 (in-package #:cl-structural-diff/conditions)
@@ -27,6 +29,27 @@
   ()
   (:documentation "The root of the errors cl-structural-diff signals: the call can't go
 on as asked."))
+
+(define-condition structural-diff-type-error (structural-diff-error type-error)
+  ()
+  (:documentation "Signalled when an argument to a function of the library is not of the
+type the function needs.  It is a TYPE-ERROR too, so TYPE-ERROR-DATUM gives
+the argument and TYPE-ERROR-EXPECTED-TYPE the type it should have had."))
+
+(define-condition circular-structure-error (structural-diff-error)
+  ((object :initarg :object :initform nil :reader circular-structure-error-object
+           :documentation "The cons, vector or opened object that was reached again from
+inside itself."))
+  (:report (lambda (condition stream)
+             (declare (ignore condition))
+             ;; The object is left out of the report: printing a circular
+             ;; object does not end unless *PRINT-CIRCLE* is true.
+             (write-string "The object contains itself, and a circular structure can't be made into a tree."
+                           stream)))
+  (:documentation "Signalled when an object that is to be made into a tree contains
+itself.  A tree can't hold a circular structure, so it is out of scope.
+An object that is only shared, reached twice and never from inside itself,
+is not an error."))
 
 (define-condition diff-fallback (structural-diff-condition)
   ((reason :initarg :reason :initform nil :reader diff-fallback-reason

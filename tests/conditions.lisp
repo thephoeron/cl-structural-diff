@@ -52,4 +52,34 @@
          (equal (with-standard-io-syntax
                   (princ-to-string (make-condition 'diff-fallback :reason :over-budget
                                                                   :from :structural :to :lines)))
-                "Fell back from :STRUCTURAL to :LINES because of :OVER-BUDGET.")))
+                "Fell back from :STRUCTURAL to :LINES because of :OVER-BUDGET."))
+  (check "structural-diff-type-error is the library's error and a type-error"
+         (equal (list (subtypep 'structural-diff-type-error 'structural-diff-error)
+                      (subtypep 'structural-diff-type-error 'type-error)
+                      (signals-p 'type-error
+                                 (lambda ()
+                                   (error 'structural-diff-type-error :datum 1 :expected-type 'symbol))))
+                '(t t t)))
+  (check "structural-diff-type-error carries the datum and the type expected"
+         (let ((condition (make-condition 'structural-diff-type-error
+                                          :datum "seven" :expected-type 'symbol)))
+           (equal (list (type-error-datum condition) (type-error-expected-type condition))
+                  '("seven" symbol))))
+  (check "circular-structure-error is an error under the root"
+         (equal (list (subtypep 'circular-structure-error 'structural-diff-error)
+                      (subtypep 'circular-structure-error 'type-error)
+                      (signals-p 'structural-diff-condition
+                                 (lambda () (error 'circular-structure-error))))
+                '(t nil t)))
+  (check "circular-structure-error carries the object, which defaults to NIL"
+         (equal (list (circular-structure-error-object
+                       (make-condition 'circular-structure-error :object 'ring))
+                      (circular-structure-error-object
+                       (make-condition 'circular-structure-error)))
+                '(ring nil)))
+  ;; The object is circular, so the report must not try to print it.
+  (check "circular-structure-error reports without printing the object"
+         (let ((ring (list 1 2)))
+           (setf (cdr (last ring)) ring)
+           (equal (princ-to-string (make-condition 'circular-structure-error :object ring))
+                  "The object contains itself, and a circular structure can't be made into a tree."))))

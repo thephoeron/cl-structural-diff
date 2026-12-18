@@ -13,11 +13,27 @@ extends the same core to free text, Markdown, LaTeX, other Lisp dialects
 and other languages, with a fallback to more primitive diffs wherever a
 structural one fails.
 
-**Status: version 0.0.1, milestone 1 of the build plan. There is nothing to
-diff with yet.** What exists is the skeleton and the test harness: the
-system definitions, the packages, the condition hierarchy, a test suite
-with no dependencies, the coverage and deliberate-break scripts, and
-continuous integration. The tree model comes next, in milestone 2.
+**Status: version 0.0.2, milestone 2 of the build plan. There is nothing to
+diff with yet.** What exists is the skeleton, the test harness and the
+tree model: the node protocol, a front end that makes trees from Lisp
+objects in memory, a content hash that is the same on every
+implementation, and the equality of trees. Under them are the system
+definitions, the packages, the condition hierarchy, a test suite with no
+dependencies and its generators of random trees and edits, the coverage
+and deliberate-break scripts, and continuous integration. Matching and
+edit scripts come next, in milestone 3.
+
+```lisp
+(use-package '#:cl-structural-diff)
+
+(defparameter *old* (node-from-object '(defun twice (n) (* 2 n))))
+(defparameter *new* (node-from-object '(defun twice (n) (* n 2))))
+
+(node-size *old*)            ; => 9
+(node-equal *old* *new*)     ; => NIL
+(node-equal *old* (node-from-object (list 'defun 'twice (list 'n) (list '* 2 'n))))
+;; => T
+```
 
 - [PITCH.md](PITCH.md): the approved pitch, with the design, scope,
   portability approach and assumptions.
@@ -25,8 +41,8 @@ continuous integration. The tree model comes next, in milestone 2.
   features and tasks.
 - [SURVEY.md](SURVEY.md): the novelty survey (metadata only) of prior art
   in Common Lisp and other languages.
-- [docs/](docs/index.md): the documentation, one page per layer, and a
-  page on the tests.
+- [docs/](docs/index.md): the documentation, one page per layer and per
+  front end, and a page on the tests.
 
 ## Loading
 
@@ -43,7 +59,8 @@ It is not in Quicklisp or Ultralisp.
 
 The test suite is independent, with no dependencies: it doesn't use a test
 framework or any other library, because cl-falsify is to depend on this
-library. It brings its own small harness in plain ANSI Common Lisp.
+library. It brings its own small harness and its own generators of random
+trees and edits, in plain ANSI Common Lisp.
 
 ```lisp
 (asdf:test-system "cl-structural-diff")

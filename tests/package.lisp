@@ -8,15 +8,25 @@
 (in-package #:cl-user)
 
 (defpackage #:cl-structural-diff/tests
-  (:use #:cl #:cl-structural-diff/harness #:cl-structural-diff)
+  (:use #:cl
+        #:cl-structural-diff/harness
+        #:cl-structural-diff/generators
+        #:cl-structural-diff)
   ;; The few lines that judge a self-test are internal to the harness.  The
   ;; group BOOTSTRAP tests them directly.
   (:import-from #:cl-structural-diff/harness #:self-test-result)
+  ;; One step of the hash is internal to the nodes.  The group NODES holds
+  ;; it against the published answers of the generator it is taken from.
+  (:import-from #:cl-structural-diff/nodes #:mix)
+  ;; The pool of atoms is internal to the generators.  The group
+  ;; TREE-GENERATORS checks that every one of them is drawn.
+  (:import-from #:cl-structural-diff/generators #:*atoms*)
   (:export #:test-all
            #:*export-table*
            #:*tested-packages*))
 (setf (documentation (find-package '#:cl-structural-diff/tests) t)
-      "The tests of cl-structural-diff and of its own test harness.")
+      "The tests of cl-structural-diff, of its own test harness and of its
+generators.")
 
 ;;; A package with a known set of external symbols, for the tests of the
 ;;; export check.  DELTA is internal on purpose.

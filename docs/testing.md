@@ -4,8 +4,9 @@ The test suite is independent and has no dependencies. The system
 `cl-structural-diff/tests` depends on `cl-structural-diff` and on nothing
 else: no test framework, no other library. It brings its own small harness
 in plain ANSI Common Lisp, in the package `cl-structural-diff/harness`
-under `tests/harness/`. The harness does not use the library it helps to
-test.
+under `tests/harness/`, and its own generators of random trees and edits,
+in the package `cl-structural-diff/generators` under `tests/generators/`.
+Neither uses the library it helps to test.
 
 ## Running the tests
 
@@ -41,7 +42,7 @@ This is part of a real run on SBCL, after the tests were told to expect a
 package the library doesn't have:
 
 ```
-ok   conditions: the slots of diff-fallback default to NIL
+ok   tree-generators: random-edits: no edits give the tree itself and no descriptions
 FAIL packages: every package of the library exists
        form: (REMOVE-IF (FUNCTION FIND-PACKAGE) CL-STRUCTURAL-DIFF/TESTS::*LIBRARY-PACKAGES*)
        CL-STRUCTURAL-DIFF/NO-SUCH-LAYER
@@ -50,13 +51,13 @@ FAIL packages: the top-level package exports every symbol the layers export
        package-does-not-exist: The name "CL-STRUCTURAL-DIFF/NO-SUCH-LAYER" does not designate any package.
        outside any trial
 ...
-67 checks: 64 passed, 3 failed.
+149 checks: 146 passed, 3 failed.
 Seed 20261218.
 ```
 
 The second failure shows an error that escaped its group: it is one failed
 check, and the group's later checks did not run, which is why the count is
-67 and not 71.
+149 and not 154.
 
 ## Writing tests
 
@@ -90,6 +91,62 @@ The random number generator is SplitMix64 in integer arithmetic
 every implementation. The seed of a check's trials comes from the run's
 seed, the group's name and the check's text.
 
+## Generators
+
+The package `cl-structural-diff/generators` makes random trees and random
+edits to them, for seeded trials. Its trees are plain s-expressions, not
+nodes: it does not use the library. It has its own idea of what the
+children of a tree are and of when two trees are the same, so a test can
+hold the library's answer against it.
+
+```lisp
+(check-trials "node-equal agrees with the generators on edited trees"
+    (rng size :count 100 :max-size 20)
+  (let* ((tree (random-tree rng size))
+         (edited (random-edits rng tree 3 4)))
+    (eq (same-tree-p tree edited)
+        (node-equal (node-from-object tree) (node-from-object edited)))))
+```
+
+| Function | What it gives |
+| --- | --- |
+| `(random-atom rng)` | One of a fixed pool of 26 atoms: `nil`, integers small and large, ratios, floats, characters, strings and symbols. |
+| `(random-tree rng size)` | A random tree of at most `size` nodes: an atom, a proper list, a vector, or a dotted list whose tail is an atom other than `nil`. |
+| `(tree-children tree)` | The children of a tree, as a new list. The tail of a dotted list is its last child. A string is a leaf. |
+| `(tree-size tree)` | The number of nodes of a tree. |
+| `(tree-paths tree)` | The path of every node, the root's first. A path is the list of child indexes from the root. |
+| `(tree-ref tree path)` | The node at a path. |
+| `(same-tree-p a b)` | True if two trees are the same: strings by `string=`, other leaves by `eql`. |
+| `(edit-tree tree edit)` | The tree an edit makes of a tree. |
+| `(random-edit rng tree size)` | One random edit: the new tree, and the description of the edit. |
+| `(random-edits rng tree count size)` | `count` random edits, one after the other: the last tree, and the descriptions in order. |
+
+An edit is described by plain data:
+
+| Description | Effect |
+| --- | --- |
+| `(:replace path tree)` | The node at `path` becomes `tree`. |
+| `(:insert path index tree)` | `tree` becomes child `index` of the node at `path`. |
+| `(:delete path)` | The node at `path` goes. |
+| `(:move path to index)` | The node at `path` is taken out, and then becomes child `index` of the node at `to`. |
+| `(:wrap path)` | The node at `path` becomes a list of itself. |
+| `(:unwrap path)` | The children of the node at `path` take its place. |
+
+Every path is a path in the tree the edit is applied to, except the `to`
+of a move, which is a path in that tree with the moved node taken out. In
+a list of edits, each is applied to the result of the one before. No edit
+changes the tree it is given. Children are added to and taken from proper
+lists and vectors only, so a dotted list keeps its tail.
+
+These descriptions are the generators' own. They are not the library's
+edit scripts, which come in milestone 3, and they need not have the same
+form.
+
+The generators are tested like the library: the group `tree-generators`
+pins the trees and the edits that fixed seeds give, so a change to a
+generator shows as a failure and a failing trial can be replayed on any
+implementation.
+
 ## The harness tests itself first
 
 The harness's own tests are self-tests (`define-self-test`): a name and a
@@ -100,8 +157,9 @@ judged by themselves, so the group `bootstrap` tests those.
 
 ## Every exported symbol has a test
 
-`tests/export-table.lisp` lists, for every exported symbol of the library
-and of the harness, the groups and self-tests that test it. The group
+`tests/export-table.lisp` lists, for every exported symbol of the library,
+of the harness and of the generators, the groups and self-tests that test
+it. The group
 `exports` walks the packages' external symbols against the table. It fails
 when an exported symbol has no entry, when an entry names no test or a test
 that doesn't exist, when a named test never mentions the symbol, and when
