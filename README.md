@@ -16,8 +16,9 @@ structural one fails.
 **Status: version 0.0.2, milestone 2 of the build plan. There is nothing to
 diff with yet.** What exists is the skeleton, the test harness and the
 tree model: the node protocol, a front end that makes trees from Lisp
-objects in memory, a content hash that is the same on every
-implementation, and the equality of trees. Under them are the system
+objects in memory, a content hash that does not depend on the
+implementation (within the limits [docs/nodes.md](docs/nodes.md) gives),
+and the equality of trees. Under them are the system
 definitions, the packages, the condition hierarchy, a test suite with no
 dependencies and its generators of random trees and edits, the coverage
 and deliberate-break scripts, and continuous integration. Matching and
