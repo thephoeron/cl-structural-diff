@@ -24,17 +24,29 @@ other test library, because cl-falsify is to depend on this library. The
 suite brings its own small harness in plain ANSI Common Lisp (M1). Every
 feature's tests follow the pitch's section 9: every exported symbol tested,
 branch coverage measured on SBCL with sb-cover, and each test shown able to
-fail. How "full coverage" is measured is the pitch's proposal, not yet
-confirmed (D1).
+fail. How "full coverage" is measured is the pitch's proposal, which Colin
+accepted with the plan for M1 (D1).
 
 Every syntax added in M11 to M13 passes the definition tests of F10.6, the
-merge properties of F8.5 and the checks of F9.5 on every output target.
+merge properties of F7.4 and the checks of F8.5 on every output target.
 Every level of every syntax is tested both ways: text changed only by that
 level's rewrites compares as equal at that level and as changed one level
 down, and the smallest change the level must not hide still shows.
 
+**What v0.1 includes.** By Colin's decision of 2026-12-18 (D3), v0.1
+includes three-way merge and all output formats. The additional languages
+and the semantic ladder levels are left to later versions on the roadmap.
+In this plan v0.1 is M1 to M9: everything up to the git external diff (M1
+to M6), three-way merge with its git merge driver (M7), all four output
+targets (M8) and the release (M9). Semantic levels 2 to 5 for Common Lisp
+(M14) and every other syntax (M10 to M13) come after v0.1, and no version
+after v0.1 has a number yet. Level 1 (layout) stays in v0.1. It is the
+default comparison of the source diff, and without it a reindented form
+would show as a change. That, and the other readings of his words, are the
+plan's own and are listed in D12.
+
 **Output targets and levels.** By Colin's request of 2026-12-18 the plan
-adds HTML with CSS as an output target (M9), and every semantic level is to
+has HTML with CSS as an output target (M8), and every semantic level is to
 show in a meaningful way on every output target. The plan counts four
 output targets (its own reading, D11): the marker tree, the text view
 (plain or with ANSI colour, which is also what the git command prints), the
@@ -45,15 +57,14 @@ of what each level shows. Two rules carry it through the plan:
   then shows what the level found. So every feature from M10 on that adds
   one of levels 2 to 5 has a task for it. Level 1 of a new syntax needs
   none: it shows through the names its definition declares (F10.2), and
-  the checks of F9.5 cover it.
+  the checks of F8.5 cover it.
 - An output target is finished only when it shows every level built by
-  then. M9 does this for levels 1 and 2, the only levels that exist when it
-  starts.
+  then. M8 does this for level 1, the only level in v0.1.
 
-Levels 3 to 5, and every syntax other than Common Lisp, are built after M9.
-They reach HTML and the other targets through the first rule, not through
-M9. M1 to M8 (v0.1 and v0.2) are unchanged: what they render is brought up
-to these rules in F9.2 (D11).
+Levels 2 to 5, and every syntax other than Common Lisp, are built after
+v0.1. They reach HTML and the other targets through the first rule, not
+through M8. M1 to M6 are unchanged: what they render is brought up to
+these rules in F8.2.
 
 **Decided already** (Colin, 2026-12-18): the name `cl-structural-diff`; a
 library of its own, not a contribution to another project; a reader of our
@@ -62,38 +73,51 @@ full ladder of semantic levels 1 to 5 in the roadmap of every syntax; free
 text, Markdown and LaTeX kept to the structure plainly there, with a fallback
 to more primitive diffs; a dependency-free test suite; HTML with CSS output,
 placed before the milestones for additional syntax definitions; a meaningful
-rendering of every semantic level on every output target.
+rendering of every semantic level on every output target; what "full
+coverage" means (D1); ASDF's bundled UIOP not counted as a dependency (D2);
+v0.1 to include merge and all output formats (D3).
 
 **No sizes or dates.** The pitch gives no version numbers or durations after
-v0.2, because they can't be estimated honestly before v0.1 exists. Its rough
+v0.1, because they can't be estimated honestly before v0.1 exists. Its rough
 size guesses are in the notes on M10 to M13. Across syntaxes it guesses that
 levels 2 and 4 are small, and that level 3 is small for Markdown and LaTeX
 labels, moderate for each Lisp dialect and large for each mainstream
 language.
 
-## Open decisions
+## Decisions made
 
-These are Colin's to make. None of them is decided by this plan. Each comes
-from the pitch, which states its lean.
+Colin made these on 2026-12-18. They keep their numbers.
 
-- **D1, what "full coverage" means** (before M1): the pitch proposes four
+- **D1, what "full coverage" means**: as the pitch proposes, in four
   parts: every exported symbol has a test; branch coverage on SBCL with
   sb-cover, every branch reached or listed with a reason; deliberate-break
   checks that can be rerun; and the harness and generators covered like
-  any other code.
-- **D2, whether ASDF's bundled UIOP counts as a dependency** (before M1):
-  the pitch counts ASDF and UIOP as the build tool and would use UIOP only
-  in the runner script, for the exit status.
-- **D3, what v0.1 includes** (before M2): the pitch's scope is M1 to M7,
-  with merge and semantic levels 2 to 5 left out of v0.1.
-- **D4, the merge design** (before M8): the pitch leans to a recursive
-  three-way merge of child sequences over matched nodes, with conflicts
-  offered through restarts and a text fallback. The alternative is the
-  encoding Spork and Mergiraf use.
-- **D5, which track comes first after v0.2** (before M10): breadth (M10 to
+  any other code. Colin approved the plan for M1 that stated it, and M1 was
+  built to it.
+- **D2, whether ASDF's bundled UIOP counts as a dependency**: it does not.
+  ASDF and UIOP count as the build tool, and UIOP is used only in the
+  runner script, for the exit status. Approved with D1.
+- **D3, what v0.1 includes**: in Colin's words, "I want v0.1 to include
+  merge and all output formats. We can leave the additional languages and
+  semantic ladder levels to future versions in the roadmap." Until then the
+  pitch's scope was M1 to M7 as they stood, without merge or HTML. The plan
+  now takes v0.1 as M1 to M9. How it reads his words is in D12.
+
+## Open decisions
+
+These are Colin's to make. None of them is decided by this plan. Each comes
+from the pitch, which states its lean, except D11 and D12, which list the
+plan's own readings of his words.
+
+- **D4, the merge design** (before M7, so now before v0.1): the pitch
+  leans to a recursive three-way merge of child sequences over matched
+  nodes, with conflicts offered through restarts and a text fallback. The
+  alternative is the encoding Spork and Mergiraf use.
+- **D5, which track comes first after v0.1** (before M10): breadth (M10 to
   M13) or depth for Common Lisp (M14). The pitch would take M10 and then
   plain text with comments, and wants M10 before level 3 so that binding
-  tables are declared once.
+  tables are declared once. Level 2 for Common Lisp (F14.1) needs nothing
+  from M10, so it could come before either track.
 - **D6, character classes** (before M11): a small character-class table of
   the library's own, or a dependency on `cl-unicode`, so that text segments
   the same way on every Lisp.
@@ -103,23 +127,35 @@ from the pitch, which states its lean.
   languages, and whether through native definitions, an optional
   tree-sitter bridge, or both. The pitch states one objection to this
   milestone: mature tools exist for popular languages outside Common Lisp.
-- **D9, level 3's strict default** (before M14): the pitch makes no claim
+- **D9, level 3's strict default** (before F14.2): the pitch makes no claim
   about operators it doesn't know, and asks for a measurement on real code
   before level 3 is promised.
 - **D10, an adapter to diff-protocol** (any time after M3): the pitch
   suggests presenting edit scripts as diff-protocol values, and talking to
   that project's author.
-- **D11, the readings behind M9** (before M9). Colin asked for HTML and CSS
-  output before the milestones for additional syntax definitions, and for
-  meaningful renderings at each ladder level for all output targets. Four
-  things here are the plan's reading and not his words. "All output
-  targets" is taken as the four named above. Conflicts written into a
-  merged file (F8.2) and an HTML switch on the git command are not counted.
-  M9 stands before the definition language (M10), which is before every
-  added syntax; it could stand between M10 and M11 instead. v0.1 and v0.2
-  stay as approved, with levels 1 and 2 brought up to the rules in F9.2; if
-  the rules should hold from v0.1, the tasks of F9.2 move into M5 and M8.
-  And if D5 puts M14 first, whether M9 still comes before it is open.
+- **D11, the readings behind M8** (before M8). Colin asked for HTML and CSS
+  output, for meaningful renderings at each ladder level for all output
+  targets, and then for all output formats in v0.1. Three things here are
+  the plan's reading and not his words. "All output targets" and "all
+  output formats" are taken as the four named above. Conflicts written into
+  a merged file (F7.2) and an HTML switch on the git commands are not
+  counted; with merge now in v0.1, whether a merge and its conflicts
+  should show on every output target as well is open. And M8 still builds
+  the one description of a diff (F8.1) after the first renderers of M3 and
+  M5 and then moves them onto it; building it in M3 would write them once,
+  and would change M3 and M5.
+- **D12, the readings behind v0.1's scope** (before M7). Colin's words are
+  in D3. Five things are the plan's reading. "Merge" is taken as all of
+  M7: the engine, conflicts written into source, and the git merge driver.
+  "Semantic ladder levels" is taken as levels 2 to 5; level 1 (layout)
+  stays in v0.1 with the hook for levels (F3.3), because the source diff
+  rests on it. "Additional languages" is taken as every syntax other than
+  Common Lisp, so M10 to M13 whole, with the definition language and free
+  text. Level 2 for Common Lisp, which was part of v0.2, becomes the first
+  feature of M14, and no version after v0.1 is numbered. And the
+  milestones are renumbered in build order: merge is M7, the output
+  targets M8 and the release M9, where they were M8, M9 and M7. M1 to M6
+  and M10 to M13 keep their numbers and features.
 
 ## M1. Skeleton and test harness
 
@@ -293,29 +329,12 @@ from the pitch, which states its lean.
   files.
 - Document the git configuration that uses it.
 
-## M7. v0.1
+## M7. Three-way merge
 
-### F7.1 Documentation
+Part of v0.1 by Colin's decision (D3). The merge design is D4, which is due
+before this milestone starts.
 
-- Write the README sections: what it is, a quick start, and what it does
-  not do.
-- Write a guide to the tree model, edit scripts and rendering.
-- Write the API reference with a docstring for every exported symbol.
-
-### F7.2 Coverage evidence
-
-- Bring the suite to the standard of F1.3: every exported symbol tested,
-  every branch reached or listed, and every deliberate break caught.
-- Publish the coverage report and the list of breaks with the release.
-
-### F7.3 Release readiness
-
-- Check every result on the seven Lisps and record it in the README.
-- Write the release notes and changelog for 0.1.0. Colin makes the tag.
-
-## M8. v0.2: three-way merge and level 2
-
-### F8.1 Merge engine
+### F7.1 Merge engine
 
 - Merge two edit scripts made from one base: take the edits that don't
   overlap and report the ones that do, by the design chosen in D4.
@@ -323,42 +342,30 @@ from the pitch, which states its lean.
 - Fall back to text for parts that won't parse or that pass the node
   budget.
 
-### F8.2 Conflicts in source
+### F7.2 Conflicts in source
 
 - Write a conflict into the source file with markers, keeping the
   formatting of everything around it.
 
-### F8.3 Git merge driver
+### F7.3 Git merge driver
 
 - Add a command that git can call as a merge driver, and document the
   configuration.
 
-### F8.4 Semantic level 2 for Common Lisp
-
-- Treat equivalent spellings as equal, such as `'x` and `(quote x)`, `#'f`
-  and `(function f)`, letter case of symbols, and number spellings.
-- Resolve `#+` and `#-` against a named feature set.
-- Track the package context from `in-package` and `defpackage` forms, read
-  as data.
-
-### F8.5 Merge properties
+### F7.4 Merge properties
 
 - Run as seeded trials: merging a change against an unchanged side gives
   the change; merging two identical changes gives one; edits that don't
   overlap merge without conflict.
-- Check level 2: text changed only by its rewrites compares as equal at
-  level 2 and as changed at level 1, and the smallest change it must not
-  hide still shows.
 
-## M9. HTML and CSS output, and every level on every output target
+## M8. HTML and CSS output, and level 1 on every output target
 
-Colin placed this before the milestones for additional syntax definitions.
-Levels 1 and 2 for Common Lisp are the only levels that exist when it
-starts. Every later level and syntax brings its own rendering in its own
-feature, by the rules in the introduction. The readings behind this
-milestone are in D11.
+Part of v0.1 by Colin's decision (D3): all output formats. Level 1 for
+Common Lisp is the only level in v0.1. Every later level and syntax brings
+its own rendering in its own feature, by the rules in the introduction. The
+readings behind this milestone are in D11.
 
-### F9.1 One description of a diff for every output target
+### F8.1 One description of a diff for every output target
 
 - Describe a diff once, from the edit script and its records: each change
   with its kind, its level, its group (the two ends of a move, the
@@ -368,38 +375,35 @@ milestone are in D11.
 - Move the marker tree, the text view and the ranges onto this description,
   so that a later level or target is added in one place.
 
-### F9.2 Levels 1 and 2 on the marker tree, the text view and the ranges
+### F8.2 Level 1 on the marker tree, the text view and the ranges
 
 - Name the definition and the level compared at, at the head of every
   rendering.
 - Show a move, a wrap and an unwrap as such, with the two ends of a move
   tied together.
 - Level 1: show layout-only differences on request, as a kind of their own.
-- Level 2: show spellings treated as equal on request, as a kind of their
-  own, name the feature set in use, and show the branch of `#+` or `#-`
-  that it leaves out as inactive.
 - Render source diffs as marker trees too, with trivia left out unless
   asked for, so the marker tree can show every level.
 - Give every range its kind, level and group.
 
-### F9.3 HTML output
+### F8.3 HTML output
 
-- Render a diff as HTML from the description of F9.1, as a whole page or as
+- Render a diff as HTML from the description of F8.1, as a whole page or as
   a fragment to embed, inline or side by side.
 - Mark every change as an element that carries its kind, level and record,
   and link the members of a group to each other.
-- Show levels 1 and 2 by the rules of F9.2.
+- Show level 1 by the rules of F8.2.
 - Escape all compared text, so that nothing in a compared file can act as
   markup or script in the page.
 
-### F9.4 The stylesheet
+### F8.4 The stylesheet
 
 - Ship a default stylesheet, embedded in a whole page or written as a file
   of its own.
 - Document the class names as part of the API, so that a user can restyle
   the output without changing the library.
 
-### F9.5 Checks on every output target
+### F8.5 Checks on every output target
 
 - Provide, for any definition and level, the check that a difference the
   level found shows on every output target as that level's kind, and never
@@ -408,10 +412,33 @@ milestone are in D11.
 - Check that the HTML is well formed, that compared text is escaped, and
   that the output is the same on every implementation.
 
-### F9.6 Documentation
+### F8.6 Documentation
 
 - Add the output targets, the HTML and CSS, and the table of what each
   level shows to the guide and the API reference.
+
+## M9. v0.1
+
+The release of M1 to M8: diff, patch, three-way merge and all four output
+targets for Common Lisp, at level 1.
+
+### F9.1 Documentation
+
+- Write the README sections: what it is, a quick start, and what it does
+  not do.
+- Write a guide to the tree model, edit scripts, merge and rendering.
+- Write the API reference with a docstring for every exported symbol.
+
+### F9.2 Coverage evidence
+
+- Bring the suite to the standard of F1.3: every exported symbol tested,
+  every branch reached or listed, and every deliberate break caught.
+- Publish the coverage report and the list of breaks with the release.
+
+### F9.3 Release readiness
+
+- Check every result on the seven Lisps and record it in the README.
+- Write the release notes and changelog for 0.1.0. Colin makes the tag.
 
 ## M10. Roadmap B1: the syntax definition language
 
@@ -459,7 +486,7 @@ suggests.
   another definition and a strict mode that makes any fallback an error.
 - In a merge, use the same definition for both sides of a region.
 - Show the record and every fallback on every output target, through the
-  description of F9.1.
+  description of F8.1.
 
 ### F10.5 Common Lisp as the first definition
 
@@ -618,12 +645,27 @@ written natively, and level 3 large for each.
 - Show each level added for the language on every output target, as the
   pitch's section 4 says for that level.
 
-## M14. Roadmap, depth: Common Lisp levels 3 to 5
+## M14. Roadmap, depth: Common Lisp levels 2 to 5
 
 Levels 1 to 4 never evaluate code and never call two things equal without
-saying under which assumption.
+saying under which assumption. Level 2 was part of v0.2 until Colin's
+decision D3 left the semantic levels to versions after v0.1.
 
-### F14.1 Level 3, binding
+### F14.1 Level 2, reader
+
+- Treat equivalent spellings as equal, such as `'x` and `(quote x)`, `#'f`
+  and `(function f)`, letter case of symbols, and number spellings.
+- Resolve `#+` and `#-` against a named feature set.
+- Track the package context from `in-package` and `defpackage` forms, read
+  as data.
+- Check level 2: text changed only by its rewrites compares as equal at
+  level 2 and as changed at level 1, and the smallest change it must not
+  hide still shows.
+- Show on every output target, on request, spellings treated as equal as a
+  kind of their own, name the feature set in use, and show the branch of
+  `#+` or `#-` that it leaves out as inactive.
+
+### F14.2 Level 3, binding
 
 - Measure on real code how often the strict default can make a claim (D9).
 - Add tables of which positions bind and which are evaluated, for the
@@ -634,14 +676,14 @@ saying under which assumption.
   every occurrence tied to it, and the old and new names given once. Where
   the level makes no claim, show the plain changes with the reason.
 
-### F14.2 Level 4, a summary per definition
+### F14.3 Level 4, a summary per definition
 
 - Report per definition what changed: lambda list, docstring or body.
 - Report a top-level rename with its call sites in the file as one change.
 - Show each summary on every output target as one line per definition,
   leading to the changes under it.
 
-### F14.3 Level 5, expansion, as an optional system
+### F14.4 Level 5, expansion, as an optional system
 
 - Add a separate optional system that compares macroexpansions up to
   gensym names. It loads the code, so it is opt-in and built only when
