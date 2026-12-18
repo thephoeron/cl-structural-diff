@@ -95,18 +95,18 @@ result. These are the results of the run of 2026-12-18 for version 0.0.2:
 
 | Implementation | Version | Result |
 | --- | --- | --- |
-| SBCL | 2.6.11 (sbcl.org binary) | passed, 154 of 154 checks |
-| Clozure CL | 1.14 (GitHub release) | passed, 154 of 154 checks |
-| ECL | 21.2.1 (Ubuntu 24.04 package) | passed, 154 of 154 checks |
-| ABCL | 1.9.2 (abcl.org binary) | passed, 154 of 154 checks |
-| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | passed, 154 of 154 checks |
-| CLISP | 2.49.93+ (Ubuntu 24.04 package) | passed, 154 of 154 checks |
-| CMUCL | 21f (common-lisp.net binary) | passed, 154 of 154 checks |
+| SBCL | 2.6.11 (sbcl.org binary) | passed, 160 of 160 checks |
+| Clozure CL | 1.14 (GitHub release) | passed, 160 of 160 checks |
+| ECL | 21.2.1 (Ubuntu 24.04 package) | passed, 160 of 160 checks |
+| ABCL | 1.9.2 (abcl.org binary) | passed, 160 of 160 checks |
+| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | passed, 160 of 160 checks |
+| CLISP | 2.49.93+ (Ubuntu 24.04 package) | passed, 160 of 160 checks |
+| CMUCL | 21f (common-lisp.net binary) | passed, 160 of 160 checks |
 
 Branch coverage and the deliberate breaks are measured on SBCL only, and by
 hand: they are not part of continuous integration yet. For version 0.0.2,
-on SBCL 2.6.11, sb-cover reported 148 of 148 branches taken, and the tests
-caught 198 of 198 deliberate breaks.
+on SBCL 2.6.11, sb-cover reported 164 of 164 branches taken, and the tests
+caught 217 of 217 deliberate breaks.
 
 ## About this library
 
