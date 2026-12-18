@@ -1,0 +1,26 @@
+;;;; tests/package.lisp
+
+;;;; Copyright (c) 2026 the cl-structural-diff authors: Claude (Anthropic),
+;;;; author, and "the Phoeron" Colin J.E. Lupton, maintainer.
+;;;; Released under the MIT License. See cl-structural-diff/LICENSE for more
+;;;; information.
+
+(in-package #:cl-user)
+
+(defpackage #:cl-structural-diff/tests
+  (:use #:cl #:cl-structural-diff/harness #:cl-structural-diff)
+  ;; The few lines that judge a self-test are internal to the harness.  The
+  ;; group BOOTSTRAP tests them directly.
+  (:import-from #:cl-structural-diff/harness #:self-test-result)
+  (:export #:test-all
+           #:*export-table*
+           #:*tested-packages*))
+(setf (documentation (find-package '#:cl-structural-diff/tests) t)
+      "The tests of cl-structural-diff and of its own test harness.")
+
+;;; A package with a known set of external symbols, for the tests of the
+;;; export check.  DELTA is internal on purpose.
+(defpackage #:cl-structural-diff/tests/probe
+  (:use)
+  (:export #:gamma #:alpha #:beta)
+  (:intern #:delta))
