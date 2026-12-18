@@ -301,8 +301,10 @@
                 (list (list string (list 1)))
                 (back (object-from-node (node-from-object list))))
            (equal (list (equal back list) (eq back list) (eq (second back) (second list))
-                       (eq (first back) string))
-                 '(t nil nil nil))))
+                       (eq (first back) string)
+                       (let ((node (node-from-object "abc")))
+                         (eq (object-from-node node) (node-label node))))
+                 '(t nil nil nil nil))))
   (check "a leaf of kind :object comes back as the object itself"
          (let ((object (make-instance 'probe-closed)))
            (eq (object-from-node (node-from-object object)) object)))

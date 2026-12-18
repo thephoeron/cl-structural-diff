@@ -24,8 +24,10 @@
                 '((:move (2) (:at () 0) nil nil)
                   (:move (1) (:at () 0) nil nil))))
   (check "of equal subtrees of the base, the one at the same path is taken first"
-         (equal (regions-of (diff (tree '((a b) c (a b))) (tree '((a b) (a b)))))
-                '(((0) (0)) ((2) (1)))))
+         (equal (list (regions-of (diff (tree '((a b) c (a b))) (tree '((a b) (a b)))))
+                      (regions-of (diff (tree '((a b) (x (a b)))) (tree '(y (z (a b)))))))
+                '((((0) (0)) ((2) (1)))
+                  (((1 1) (1 1))))))
   (check "then a child of the partner of the parent"
          (equal (regions-of (diff (tree '((q (a b)) (a b))) (tree '(z w (a b)))))
                 '(((1) (2)))))
@@ -33,8 +35,10 @@
          (equal (regions-of (diff (tree '((q (a b)) (r (a b)))) (tree '((s w (a b))))))
                 '(((0 1) (0 2)))))
   (check "the largest subtree is matched first"
-         (equal (regions-of (diff (tree '((a b) ((a b) c))) (tree '(((a b) c) (a b)))))
-                '(((1) (0)) ((0) (1)))))
+         (equal (list (regions-of (diff (tree '((a b) ((a b) c))) (tree '(((a b) c) (a b)))))
+                      (diff-brief '(((a b) c)) '((a b) ((a b) c))))
+                '((((1) (0)) ((0) (1)))
+                  ((:insert () (:at () 0) (a b) nil)))))
   (check "a subtree smaller than MIN-SIZE is not matched across the tree"
          (equal (list (diff-brief '((a b) x (c)) '(x (c (a b))))
                       (diff-brief '((a b) x (c)) '(x (c (a b))) :min-size 4))
@@ -55,9 +59,12 @@
          (equal (diff-brief (list "a" (copy-seq "b")) (list (copy-seq "a") "b")) '()))
   ;; Aligning children.
   (check "children that line up stay, and the rest are inserted, deleted or replaced"
-         (equal (diff-brief '(a b c d) '(a x c d e))
-                '((:replace (1) nil x nil)
-                  (:insert () (:at () 4) e nil))))
+         (equal (list (diff-brief '(a b c d) '(a x c d e))
+                      (diff-brief '(() x) '(x (y))))
+                '(((:replace (1) nil x nil)
+                   (:insert () (:at () 4) e nil))
+                  ((:delete (0) nil nil nil)
+                   (:insert () (:at () 2) (y) nil)))))
   (check "equal children that don't line up are moved"
          (equal (diff-brief '(1 2 3) '(3 1 2))
                 '((:move (2) (:at () 0) nil nil))))
@@ -71,15 +78,20 @@
                   ((:delete (1) nil nil nil) (:delete (2) nil nil nil)))))
   ;; The gaps.
   (check "a new node around a run of nodes is a wrap"
-         (equal (diff-brief '(x a b y) '(x (a b) y))
-                '((:insert () (:at () 1) () :wrap)
-                  (:move (1) (:in 0 () 0) nil :wrap)
-                  (:move (2) (:in 0 () 0) nil :wrap))))
+         ;; With no budget, too: a wrap is found before the gap is matched.
+         (equal (list (diff-brief '(x a b y) '(x (a b) y))
+                      (diff-brief '(x a b y) '(x (a b) y) :budget 0))
+                (let ((wrap '((:insert () (:at () 1) () :wrap)
+                              (:move (1) (:in 0 () 0) nil :wrap)
+                              (:move (2) (:in 0 () 0) nil :wrap))))
+                  (list wrap wrap))))
   (check "a node taken away from around its children is an unwrap"
-         (equal (diff-brief '(a (b c) d) '(a b c d))
-                '((:move (1 0) (:at () 1) nil :unwrap)
-                  (:move (1 1) (:at () 1) nil :unwrap)
-                  (:delete (1) nil nil :unwrap))))
+         (equal (list (diff-brief '(a (b c) d) '(a b c d))
+                      (diff-brief '(a (b c) d) '(a b c d) :budget 0))
+                (let ((unwrap '((:move (1 0) (:at () 1) nil :unwrap)
+                                (:move (1 1) (:at () 1) nil :unwrap)
+                                (:delete (1) nil nil :unwrap))))
+                  (list unwrap unwrap))))
   (check "children that land in another order, or apart, are no unwrap"
          (equal (list (diff-brief '(a (b c) d) '(a c b d) :min-size 1)
                       (diff-brief '(a (b c) d) '(a b x c d)))
@@ -176,12 +188,15 @@
   (check "a level with no method is a type error, in equivalent-p and diff"
          (equal (list (type-error-datum-of (lambda () (equivalent-p (tree 'a) (tree 'a) :level 2)))
                       (type-error-datum-of (lambda () (level-equal-p :none (tree 'a) (tree 'a))))
-                      (type-error-datum-of (lambda () (diff (tree 'a) (tree 'a) :level 2))))
-                '(2 :none 2)))
+                      (type-error-datum-of (lambda () (diff (tree 'a) (tree 'a) :level 2)))
+                      ;; Even when the roots would never be compared.
+                      (type-error-datum-of (lambda () (diff (tree 'a) (tree "b") :level 2))))
+                '(2 :none 2 2)))
   (check "a level is a method on level-equal-p, and diff and equivalent-p use it"
          (let ((script (diff (tree '(a (b) c)) (tree '(x (y) z)) :level :probe-kind)))
            (equal (list (equivalent-p (tree '(a b)) (tree '(c)) :level :probe-kind)
                         (equivalent-p (tree '(a b)) (tree "c") :level :probe-kind)
                         (regions-of script)
+                        (length (script-edits script))
                         (provenance-level (region-provenance (first (script-regions script)))))
-                  '(t nil ((() ())) :probe-kind)))))
+                  '(t nil ((() ())) 0 :probe-kind)))))

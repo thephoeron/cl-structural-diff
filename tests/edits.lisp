@@ -315,6 +315,12 @@
   (check "the source range and the trivia of a node are printed when they are there"
          (equal (node-to-sexp (make-node :symbol :label 'a :source-range '(3 4) :trivia '(" ")))
                 '(:node :symbol a () :source-range (3 4) :trivia (" "))))
+  (check "the printed script reads back under standard I/O syntax"
+         (let ((sexp (script-to-sexp (diff (tree '(a "b" #\c 1/2)) (tree '(a "d" #\c 1/2 :k))))))
+           (equal (with-standard-io-syntax
+                    (let ((*package* (find-package '#:cl-structural-diff/tests)))
+                      (read-from-string (prin1-to-string sexp))))
+                  sexp)))
   (check "a script read back prints the same and applies the same"
          (let* ((base (tree '(defun f (x) (+ x 1))))
                 (target (tree '(defun f (x y) (+ x (* y 2)))))
@@ -323,12 +329,6 @@
            (equal (list (equal (script-to-sexp again) (script-to-sexp script))
                         (node-equal (apply-edits base again) target))
                   '(t t))))
-  (check "the printed script reads back under standard I/O syntax"
-         (let ((sexp (script-to-sexp (diff (tree '(a "b" #\c 1/2)) (tree '(a "d" #\c 1/2 :k))))))
-           (equal (with-standard-io-syntax
-                    (let ((*package* (find-package '#:cl-structural-diff/tests)))
-                      (read-from-string (prin1-to-string sexp))))
-                  sexp)))
   (check "what does not print readably is a type error"
          (let ((symbol (make-symbol "G"))
                (test #'eq))
