@@ -69,6 +69,17 @@
                                 :external-format :utf-8)
     (write-string text out)))
 
+(defun copy-file-octets (from to)
+  "Copy the file FROM to TO octet for octet, so that a file that is not
+UTF-8, such as tests/fixtures/not-utf-8.lisp, is copied as it is."
+  (ensure-directories-exist to)
+  (with-open-file (in from :element-type '(unsigned-byte 8))
+    (with-open-file (out to :direction :output :if-exists :supersede
+                            :element-type '(unsigned-byte 8))
+      (let ((octets (make-array (file-length in) :element-type '(unsigned-byte 8))))
+        (read-sequence octets in)
+        (write-sequence octets out)))))
+
 (defun file-lines (pathname)
   "The lines of the file PATHNAME, or the empty list if there is no such file."
   (with-open-file (in pathname :if-does-not-exist nil)
@@ -116,7 +127,7 @@ in the copy, and return the run, not yet started."
          (run (make-run :number number :entry entry :directory directory
                         :output (under *root* (format nil ".breaks/~3,'0D.out" number)))))
     (dolist (name (source-files))
-      (write-file-string (file-string (under *root* name)) (under directory name)))
+      (copy-file-octets (under *root* name) (under directory name)))
     (when entry
       (destructuring-bind (description file old new &rest rest) entry
         (declare (ignore description rest))

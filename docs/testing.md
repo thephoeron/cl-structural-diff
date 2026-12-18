@@ -4,7 +4,8 @@ The test suite is independent and has no dependencies. The system
 `cl-structural-diff/tests` depends on `cl-structural-diff` and on nothing
 else: no test framework, no other library. It brings its own small harness
 in plain ANSI Common Lisp, in the package `cl-structural-diff/harness`
-under `tests/harness/`, and its own generators of random trees and edits,
+under `tests/harness/`, and its own generators of random trees, edits and
+source text,
 in the package `cl-structural-diff/generators` under `tests/generators/`.
 Neither uses the library it helps to test.
 
@@ -147,6 +148,41 @@ pins the trees and the edits that fixed seeds give, so a change to a
 generator shows as a failure and a failing trial can be replayed on any
 implementation.
 
+### Source text
+
+Two more functions of the same package make random Common Lisp source
+text, for the trials of the [source front end](source.md). Like the
+others, they don't use the library: the reader is held to a description
+of what the text holds, made before the text was printed.
+
+| Function | What it gives |
+| --- | --- |
+| `(random-source rng size &key standard)` | The description of a random text of source with at most `size` nodes outside opaque regions. With `standard`, only the syntax `cl:read` reads with nothing defined and nothing evaluated: lists, vectors, plain symbols, integers, plain strings, `'` and `#'`, with white space and no comments. |
+| `(source-text description)` | Two values: the text a description stands for, and the start and end of every node in code points, the root's first and the others in the order a reader meets them. |
+
+A description is a list `(kind label children before dot end)`: the kind
+and label the reader should give the node, the descriptions of its
+children, and its trivia as three lists of pieces, the form
+[the source front end](source.md#trivia) gives. The text is made so that
+the standard reader reads it as described: tokens are kept apart by white
+space, a line comment is followed by a line end, and a block comment never
+follows a token. Every kind of node and of trivia is drawn, opaque regions
+included, and byte order marks, carriage returns and characters past
+`#xFFFF` among them.
+
+The group `source-properties` holds the reader to the generator: the tree
+read from generated text is the one described, with every range where the
+generator put it, the text round-trips, a change of layout alone gives an
+equal tree, and on standard text the tree has the shape `cl:read` gives.
+The group `source-generators` tests the generator itself, against answers
+worked out by hand.
+
+The group `source-files` reads files: every `.lisp` and `.asd` file of the
+checkout, which must round-trip with nothing opaque, and two files kept
+for the purpose under `tests/fixtures/`, one in UTF-8 with a byte order
+mark, CR LF line ends and characters past `#xFFFF`, and one in Latin-1.
+`.gitattributes` keeps git from changing their line ends.
+
 ## The harness tests itself first
 
 The harness's own tests are self-tests (`define-self-test`): a name and a
@@ -199,6 +235,41 @@ numbers are a measure, not a promise. The promise the tests check is that
 a script, with its moves counted as deletes and inserts, costs no less
 than the distance.
 
+## The round trip over Quicklisp (SBCL)
+
+```sh
+sbcl --non-interactive --no-userinit --load tests/tools/round-trip-corpus.lisp [count [seed]]
+```
+
+This script runs the round trip over real code. It reads the list of
+releases of the latest Quicklisp dist, draws `count` of them (200 by
+default) with the harness's generator seeded with `seed` (20261218 by
+default), downloads each archive into `.corpus/`, checks its MD5 against
+the dist's list, and unpacks it. Then it reads every `.lisp`, `.lsp`, `.cl`
+and `.asd` file with `read-source-file` and writes it back with
+`write-source`. No file is loaded or evaluated, and no third-party code goes
+into the repository: git ignores `.corpus/`. It exits with status 0 only
+when every file that is UTF-8 round-trips. It needs curl, tar and a
+network, and uses SBCL's `run-program` and its contrib module sb-md5, so it
+runs on SBCL only.
+
+The results with the defaults, on SBCL 2.6.11 and the dist of 2026-11-29:
+
+| Measure | Result |
+| --- | --- |
+| Files | 4,335, 45.2 MB, from 200 of 2,436 releases |
+| Round-tripped | 4,330 |
+| Not UTF-8 | 5 |
+| Files with opaque regions | 140 |
+| Opaque regions | 1,363: 1,302 unknown reader macros, 61 unparseable |
+| Files that did not round-trip | 0 |
+
+The opaque regions are code written for a readtable of its own: cxml's
+`#/` and `#"..."`, quickutil's `#>`, MCL's `#_` and `#$`, strings like
+`#?"..."` in the style of cl-interpol, roan's `#6!` and the like. Among the
+unparseable ones are tokens of dots such as `...`, and a `#b"..."` that a
+library redefines.
+
 ## Branch coverage (SBCL)
 
 ```sh
@@ -219,6 +290,11 @@ It covers everything under `src/` and `tests/` except the scripts in
 count every `and`, `or` or `case` clause, so "every branch" claims no more
 than sb-cover measures.
 
+Two branches are listed. Both turn a code point into the two surrogates
+of UTF-16 where the implementation's characters stop at `#xFFFF`, as on
+ABCL and CMUCL. SBCL's reach `#x10FFFF`, so on SBCL those branches are
+taken one way only, and the other way on those two Lisps in CI.
+
 ## Deliberate breaks (SBCL)
 
 ```sh
@@ -228,7 +304,9 @@ sbcl --non-interactive --no-userinit --load tests/tools/deliberate-breaks.lisp
 A test that can't fail proves nothing. `tests/tools/break-table.lisp` is a
 table of small wrong changes to the sources, each with the checks that must
 then fail. The script applies them one at a time, each to a copy of the
-sources under `.breaks/`, and runs the tests on the copy in a fresh SBCL. A
+sources under `.breaks/`, copied octet for octet so that the fixture that
+is not UTF-8 stays as it is, and runs the tests on the copy in a fresh
+SBCL. A
 break is caught when every check it names failed and the run did not end as
 a pass. The script ends with `CL-STRUCTURAL-DIFF-BREAKS-CAUGHT` and status
 0 only when the unbroken sources pass, every break is caught, and every

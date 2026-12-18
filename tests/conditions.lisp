@@ -97,4 +97,14 @@
   (check "edit-error reports the reason and not the edit"
          (equal (princ-to-string (make-condition 'edit-error :edit (list "a long tree")
                                                              :reason :inside-removed))
-                "An edit doesn't fit the tree or is malformed: inside-removed.")))
+                "An edit doesn't fit the tree or is malformed: inside-removed."))
+  (check "source-encoding-error is an error under the root and not a type-error"
+         (equal (list (subtypep 'source-encoding-error 'structural-diff-error)
+                      (subtypep 'source-encoding-error 'type-error)
+                      (signals-p 'structural-diff-condition (lambda () (error 'source-encoding-error))))
+                '(t nil t)))
+  (check "source-encoding-error carries the offset, which defaults to NIL, and reports it"
+         (equal (list (source-encoding-error-offset (make-condition 'source-encoding-error :offset 12))
+                      (source-encoding-error-offset (make-condition 'source-encoding-error))
+                      (princ-to-string (make-condition 'source-encoding-error :offset 12)))
+                '(12 nil "The source is not well-formed UTF-8 at octet 12."))))

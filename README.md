@@ -13,23 +13,32 @@ extends the same core to free text, Markdown, LaTeX, other Lisp dialects
 and other languages, with a fallback to more primitive diffs wherever a
 structural one fails.
 
-**Status: version 0.0.3, milestone 3 of the build plan. It can diff Lisp
-objects in memory, but it can't read source text yet.** What exists:
+**Status: version 0.0.4, milestone 4 of the build plan. It can read Common
+Lisp source into a tree that writes back to the same text, and diff trees,
+but it can't yet show a diff of source as text or patch source.** What
+exists:
 
 - the tree model: the node protocol, a content hash that does not depend
   on the implementation (within the limits [docs/nodes.md](docs/nodes.md)
   gives), and the equality of trees;
 - a front end that makes trees from Lisp objects in memory, and objects
   back from trees;
+- a source front end that reads Common Lisp source into a tree that keeps
+  every comment and space, with a source range on every node, and writes
+  it back to the same text: both branches of `#+` and `#-` are kept, `#.`
+  is never evaluated, nothing is interned, and what can't be read is kept
+  as opaque text;
 - matching, and edit scripts with insert, delete, replace, move, wrap and
   unwrap, which can be applied, inverted, checked for overlap, and printed
   as plain data and read back;
 - the marker tree, which shows a script on its tree;
 - the system definitions, the packages, the condition hierarchy, a test
-  suite with no dependencies and its generators of random trees and edits,
-  the coverage and deliberate-break scripts, and continuous integration.
+  suite with no dependencies and its generators of random trees, edits and
+  source text, the coverage and deliberate-break scripts, a round trip
+  over a sample of Quicklisp, and continuous integration.
 
-The lossless source reader comes next, in milestone 4.
+The source diff comes next, in milestone 5: top-level forms matched by
+key, the text view and source patching.
 
 ```lisp
 (use-package '#:cl-structural-diff)
@@ -46,6 +55,12 @@ The lossless source reader comes next, in milestone 4.
 (render-markers *old* *script*)
 ;; => (DEFUN TWICE (N) (* {+ N} 2 {- N}))
 (node-equal (apply-edits *old* *script*) *new*)
+;; => T
+
+(defparameter *text* (format nil "(defun twice (n)~%  ;; Double it.~%  (* 2 n))~%"))
+(string= (write-source (read-source *text*)) *text*)
+;; => T
+(node-equal (read-source *text*) (read-source "(defun twice (n) (* 2 n))"))
 ;; => T
 ```
 
@@ -74,7 +89,7 @@ It is not in Quicklisp or Ultralisp.
 The test suite is independent, with no dependencies: it doesn't use a test
 framework or any other library, because cl-falsify is to depend on this
 library. It brings its own small harness and its own generators of random
-trees and edits, in plain ANSI Common Lisp.
+trees, edits and source text, in plain ANSI Common Lisp.
 
 ```lisp
 (asdf:test-system "cl-structural-diff")
@@ -96,6 +111,14 @@ sbcl --non-interactive --no-userinit --load tests/tools/coverage.lisp
 sbcl --non-interactive --no-userinit --load tests/tools/deliberate-breaks.lisp
 ```
 
+A third, also for SBCL only, reads a seeded sample of Quicklisp projects
+with the source front end and checks that every file round-trips. It
+downloads the archives, checks their MD5 and never loads them.
+
+```sh
+sbcl --non-interactive --no-userinit --load tests/tools/round-trip-corpus.lisp
+```
+
 [docs/testing.md](docs/testing.md) says what each one checks and how to
 write a test.
 
@@ -104,23 +127,24 @@ write a test.
 Continuous integration runs the test suite on GitHub Actions, on Ubuntu
 24.04, on seven implementations, each from its most recent binary release.
 Only SBCL has to pass for a run to pass; every implementation shows its own
-result. These are the results of the run of 2026-12-18 for version 0.0.3,
-commit 8e9681f:
+result. These are the results of the run of 2026-12-18 for version 0.0.4,
+commit 60f73d5:
 
 | Implementation | Version | Result |
 | --- | --- | --- |
-| SBCL | 2.6.11 (sbcl.org binary) | passed, 272 of 272 checks |
-| Clozure CL | 1.14 (GitHub release) | passed, 272 of 272 checks |
-| ECL | 21.2.1 (Ubuntu 24.04 package) | passed, 272 of 272 checks |
-| ABCL | 1.9.2 (abcl.org binary) | passed, 272 of 272 checks |
-| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | passed, 272 of 272 checks |
-| CLISP | 2.49.93+ (Ubuntu 24.04 package) | passed, 272 of 272 checks |
-| CMUCL | 21f (common-lisp.net binary) | passed, 272 of 272 checks |
+| SBCL | 2.6.11 (sbcl.org binary) | passed, 335 of 335 checks |
+| Clozure CL | 1.14 (GitHub release) | passed, 335 of 335 checks |
+| ECL | 21.2.1 (Ubuntu 24.04 package) | passed, 335 of 335 checks |
+| ABCL | 1.9.2 (abcl.org binary) | passed, 335 of 335 checks |
+| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | passed, 335 of 335 checks |
+| CLISP | 2.49.93+ (Ubuntu 24.04 package) | passed, 335 of 335 checks |
+| CMUCL | 21f (common-lisp.net binary) | passed, 335 of 335 checks |
 
 Branch coverage and the deliberate breaks are measured on SBCL only, and by
-hand: they are not part of continuous integration yet. For version 0.0.3,
-on SBCL 2.6.11, sb-cover reported 618 of 618 branches taken, and the tests
-caught 322 of 322 deliberate breaks.
+hand: they are not part of continuous integration yet. For version 0.0.4,
+on SBCL 2.6.11, sb-cover reported 948 of 950 branches taken, with the 2
+others listed because only Lisps whose characters stop at `#xFFFF` can
+take them, and the tests caught 378 of 378 deliberate breaks.
 
 ## About this library
 

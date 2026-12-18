@@ -122,7 +122,7 @@
  ("the library's version is not three numbers"
   "cl-structural-diff.asd"
   "with no dependencies.\"
-  :version \"0.0.3\""
+  :version \"0.0.4\""
   "with no dependencies.\"
   :version \"0.1\""
   ("system: the library's version follows Semantic Versioning"
@@ -130,9 +130,9 @@
  ("the test system's version drifts from the library's"
   "cl-structural-diff.asd"
   "and no dependencies.\"
-  :version \"0.0.3\""
-  "and no dependencies.\"
   :version \"0.0.4\""
+  "and no dependencies.\"
+  :version \"0.0.5\""
   ("system: the test system has the library's version"))
  ("the library gains a dependency"
   "cl-structural-diff.asd"
@@ -1895,4 +1895,336 @@
   "src/rendering.lisp"
   "(object-from-parts (node-kind node) (node-label node) parts nil)"
   "(if (characterp (node-label node)) (error \"a character\") (object-from-parts (node-kind node) (node-label node) parts nil))"
-  ("rendering: trials: every diff of random trees renders")))
+  ("rendering: trials: every diff of random trees renders"))
+ ;;; The source front end.
+ ("source-encoding-error leaves the errors"
+  "src/conditions.lisp"
+  "(define-condition source-encoding-error (structural-diff-error)"
+  "(define-condition source-encoding-error (structural-diff-condition)"
+  ("conditions: source-encoding-error is an error under the root and not a type-error"
+   "source-files: read-source-file signals source-encoding-error at the first octet that isn't UTF-8"))
+ ("the report of source-encoding-error leaves out the offset"
+  "src/conditions.lisp"
+  "The source is not well-formed UTF-8 at octet ~D."
+  "The source is not well-formed UTF-8.~*"
+  ("conditions: source-encoding-error carries the offset, which defaults to NIL, and reports it"
+   "source-files: read-source-file signals source-encoding-error at the first octet that isn't UTF-8"))
+ ("the top-level forms come in reverse order"
+  "src/source.lisp"
+  "(make-node :source :children (nreverse children)"
+  "(make-node :source :children children"
+  ("source: the root is :source and its children are the top-level forms"))
+ ("the trivia after the last form is lost"
+  "src/source.lisp"
+  "(setf end pieces)
+          (return))"
+  "(setf end nil)
+          (return))"
+  ("source: an empty text, and one of trivia alone, have no forms"
+   "source: trivia after the last form belongs to the root"))
+ ("a list with a consing dot stays a :list"
+  "src/source.lisp"
+  "(setf kind :dotted-list"
+  "(setf kind :list"
+  ("source: lists, dotted lists and vectors keep their elements in order"))
+ ("a leaf's label is upcased"
+  "src/source.lisp"
+  "(make-node kind :label (subseq *text* start end)"
+  "(make-node kind :label (string-upcase (subseq *text* start end))"
+  ("source: a label is the text as written, so case and escapes are kept"
+   "source: a number token keeps its text and is never reprinted"))
+ (",. is read as a comma and a token"
+  "src/source.lisp"
+  "(find (char *text* (1+ start)) \"@.\")"
+  "(find (char *text* (1+ start)) \"@\")"
+  ("source: the prefixes each have their kind, with the label as written"))
+ ("a bit vector is read as a symbol"
+  "src/source.lisp"
+  "(values (leaf :bit-vector start end before) end)"
+  "(values (leaf :symbol start end before) end)"
+  ("source: strings, characters, bit vectors and label references are leaves"))
+ ("only e is an exponent marker"
+  "src/source.lisp"
+  "\"defslDEFSL\""
+  "\"eE\""
+  ("source: number tokens follow the standard's syntax, at base 10"))
+ ("a point with an exponent needs no digit"
+  "src/source.lisp"
+  "(or (null point) (< start point) (< (1+ point) marker))"
+  "t"
+  ("source: tokens that only look like numbers are symbols"))
+ ("a sign and a point make an integer"
+  "src/source.lisp"
+  "(digits-p string start (1- end))"
+  "(<= start (1- end))"
+  ("source: tokens that only look like numbers are symbols"))
+ ("#x reads in base 10"
+  "src/source.lisp"
+  "(#\\x 16)"
+  "(#\\x 10)"
+  ("source: #B, #O, #X and #nR read rationals in their radix, kept as written"))
+ ("#+ is followed by one object"
+  "src/source.lisp"
+  "(read-prefixed :reader-conditional start after 2 before)"
+  "(read-prefixed :reader-conditional start after 1 before)"
+  ("source: #+ and #- keep their feature expression and their form, whatever the features"
+   "source: the prefixes each have their kind, with the label as written"))
+ ("#. evaluates the form after it"
+  "src/source.lisp"
+  "(#\\. (read-prefixed :read-eval start after 1 before))"
+  "(#\\. (ignore-errors (eval (let ((*package* (find-package \"CL-STRUCTURAL-DIFF/TESTS\"))) (read-from-string *text* t nil :start after)))) (read-prefixed :read-eval start after 1 before))"
+  ("source: #. is read and never evaluated"))
+ ("every token is interned"
+  "src/source.lisp"
+  "(let ((text (subseq *text* start end)))"
+  "(let ((text (subseq *text* start end))) (intern (string-upcase text) \"CL-USER\")"
+  ("source: reading interns no symbol and makes no package"))
+ ("a line comment is another kind of piece"
+  "src/source.lisp"
+  "(push (list :comment (subseq *text* from index)) pieces)"
+  "(push (list :line-comment (subseq *text* from index)) pieces)"
+  ("source: trivia before a node is its :before, split into pieces"
+   "source: trivia before a closing parenthesis and before a dot belongs to the list"
+   "source: trivia after the last form belongs to the root"))
+ ("block comments don't nest"
+  "src/source.lisp"
+  "(char= next #\\|))
+               (incf depth)"
+  "(char= next #\\|))
+               (setf depth 1)"
+  ("source: block comments nest, and an unended one is not trivia"))
+ ("a byte order mark is trivia anywhere"
+  "src/source.lisp"
+  "(and (zerop index) (= (char-code char) #xFEFF))"
+  "(= (char-code char) #xFEFF)"
+  ("source: a byte order mark at the start is trivia, and elsewhere it is not"))
+ ("a list's label is its whole text"
+  "src/source.lisp"
+  "(make-node kind :label (and (eq kind :vector) (subseq *text* start label-end))"
+  "(make-node kind :label (subseq *text* start index)"
+  ("source: nodes that differ only in trivia are equal, and trivia is plain data"
+   "source-properties: trials: a change of layout alone gives an equal tree"))
+ ("lines count from 0"
+  "src/source.lisp"
+  "(values (1+ low) (- offset (aref *line-starts* low)))"
+  "(values low (- offset (aref *line-starts* low)))"
+  ("source: a range is the offsets and the lines and columns of both ends"
+   "source: a range leaves out the :before trivia and holds the :end trivia"
+   "source: lines end at LF, at CR LF and at CR alone"
+   "source-properties: trials: every node's range is where the generator put it"))
+ ("a list's range stops before its closing parenthesis"
+  "src/source.lisp"
+  ":source-range (range-between start index)
+                            :trivia (make-trivia :before before :dot dot :end end)"
+  ":source-range (range-between start (1- index))
+                            :trivia (make-trivia :before before :dot dot :end end)"
+  ("source: a range is the offsets and the lines and columns of both ends"
+   "source: a range leaves out the :before trivia and holds the :end trivia"))
+ ("a carriage return alone ends no line"
+  "src/source.lisp"
+  "(and (char= char #\\Return)"
+  "(and nil (char= char #\\Return)"
+  ("source: lines end at LF, at CR LF and at CR alone"))
+ ("a code point past #xFFFF counts as two"
+  "src/source.lisp"
+  "               (incf count)))"
+  "               (incf count (if (> (char-code (char text (1- index))) #xFFFF) 2 1))))"
+  ("source: offsets and columns count code points, so a surrogate pair is one"
+   "source-files: read-source-file reads a UTF-8 file and gives its text too"))
+ ("a surrogate pair counts as two code points"
+  "src/source.lisp"
+  "(let ((next (nth-value 1 (code-point-at text index length))))"
+  "(let ((next (1+ index)))"
+  ("source: a surrogate pair held as two characters counts as one code point"))
+ ("a range may have fewer than six parts"
+  "src/source.lisp"
+  "(and (null tail) (= count 6))"
+  "(and (null tail) (<= count 6))"
+  ("source: the readers of a range take it apart, and reject what is not one"))
+ ("the white space after an opaque region in a list is lost"
+  "src/source.lisp"
+  "(setf end (and (< stop close)"
+  "(setf end (and nil (< stop close)"
+  ("source: an unknown reader macro in a list is opaque to the end of the list"))
+ ("the scan takes #\\x as two characters"
+  "src/source.lisp"
+  "(incf index 3))"
+  "(incf index 2))"
+  ("source: the scan for the end of a list skips strings, |...|, escapes, comments and #\\x"))
+ ("an opaque region at top level runs to any open parenthesis"
+  "src/source.lisp"
+  "(line-end-p (char *text* (1- index))))"
+  "t)"
+  ("source: a form that can't be read at top level is opaque to the next line that starts with ("))
+ ("an unended |...| ends at the end of the text"
+  "src/source.lisp"
+  "(when (>= index *length*)
+                   (fail-to-end))
+                 (let ((inner (char *text* index)))
+                   (cond ((char= inner #\\|)
+                          (incf index)"
+  "(when (>= index *length*)
+                   (return-from token-end (values index t)))
+                 (let ((inner (char *text* index)))
+                   (cond ((char= inner #\\|)
+                          (incf index)"
+  ("source: text that ends inside a form is opaque from that form on"))
+ ("a backslash inside |...| in a token escapes nothing"
+  "src/source.lisp"
+  "((char= inner #\\\\)
+                          (when (>= (1+ index) *length*)
+                            (fail-to-end))
+                          (incf index 2))"
+  "((char= inner #\\\\)
+                          (when (>= (1+ index) *length*)
+                            (fail-to-end))
+                          (incf index 1))"
+  ("source: escapes inside |...| and strings are followed, in a token and in the scan"))
+ ("every character after # is an unknown reader macro"
+  "src/source.lisp"
+  "(if (or (whitespace-char-p char) (find char \")<|\"))"
+  "(if nil"
+  ("source: what the standard calls an error is opaque and unparseable"))
+ ("every character after # is unparseable"
+  "src/source.lisp"
+  "(if (or (whitespace-char-p char) (find char \")<|\"))"
+  "(if t"
+  ("source: every other character after # is a reader macro the reader doesn't know"
+   "source: an opaque region signals diff-fallback from :common-lisp to :text"))
+ ("diff-fallback names the comparisons the other way round"
+  "src/source.lisp"
+  ":from :common-lisp :to :text"
+  ":from :text :to :common-lisp"
+  ("source: an opaque region signals diff-fallback from :common-lisp to :text"))
+ ("write-source returns the tree when it writes to a stream"
+  "src/source.lisp"
+  "(progn (write-node tree stream) nil)"
+  "(progn (write-node tree stream) tree)"
+  ("source: write-source gives the text back, to a string or to a stream"))
+ ("a list's :end trivia is not written"
+  "src/source.lisp"
+  "(write-pieces (getf trivia :end) stream)
+       (write-char #\\) stream)"
+  "(write-char #\\) stream)"
+  ("source: write-source writes a node made of others, and refuses what isn't source"))
+ ("the root's :end trivia is not written"
+  "src/source.lisp"
+  "(unless (member (node-kind node) '(:list :dotted-list :vector))
+      (write-pieces (getf trivia :end) stream))"
+  "nil"
+  ("source: round-trip-p is true of text that round-trips, opaque regions included"))
+ ("the offset of a difference is cut short"
+  "src/source.lisp"
+  "(min index (length text))"
+  "(min index (1- (length text)))"
+  ("source: a round trip that differs gives NIL and the offset in code points"))
+ ("read-source takes what is not a string"
+  "src/source.lisp"
+  "(unless (stringp text)
+    (error 'structural-diff-type-error :datum text :expected-type 'string))
+  (let* ((*text*"
+  "(let* ((*text*"
+  ("source: the readers and round-trip-p take only strings"))
+ ("a source range is a vector"
+  "src/source.lisp"
+  "(list from to start-line start-column end-line end-column)"
+  "(vector from to start-line start-column end-line end-column)"
+  ("source: a diff of two source trees applies, and prints and reads back with its trivia"
+   "source: a range is the offsets and the lines and columns of both ends"))
+ ("two octets decode as one"
+  "src/source.lisp"
+  "((<= #xC2 first #xDF) 2)"
+  "((<= #xC2 first #xDF) 1)"
+  ("source-files: decode-utf-8 decodes every length of sequence, and a byte order mark"))
+ ("#xF4 starts no sequence"
+  "src/source.lisp"
+  "((<= #xF0 first #xF4) 4)"
+  "((<= #xF0 first #xF3) 4)"
+  ("source-files: decode-utf-8 takes the ends of each range"))
+ ("an overlong sequence after #xE0 is taken"
+  "src/source.lisp"
+  "(case first (#xE0 #xA0) (#xF0 #x90) (t #x80))"
+  "(case first (#xF0 #x90) (t #x80))"
+  ("source-files: decode-utf-8 refuses what is not well-formed, at the octet that starts it"))
+ ("the dot's trivia is not written"
+  "src/source.lisp"
+  "(write-pieces (getf trivia :dot) stream)"
+  ""
+  ("source-files: every file of source in the checkout round-trips"))
+ ("#C is a reader macro the reader doesn't know"
+  "src/source.lisp"
+  "(#\\c (read-prefixed :complex start after 1 before))"
+  ""
+  ("source-files: every file of source in the checkout reads with nothing opaque"
+   "source: the prefixes each have their kind, with the label as written"))
+ ("trivia keeps no :dot"
+  "src/source.lisp"
+  "(and dot (list :dot dot))"
+  "nil"
+  ("source-properties: trials: generated text reads back as it was described"
+   "source-properties: trials: generated text round-trips"
+   "source: trivia before a closing parenthesis and before a dot belongs to the list"))
+ ("#' is read as a quote"
+  "src/source.lisp"
+  "(#\\' (read-prefixed :function start after 1 before))"
+  "(#\\' (read-prefixed :quote start after 1 before))"
+  ("source-properties: trials: on standard syntax the tree has the shape CL:READ gives"
+   "source: the prefixes each have their kind, with the label as written"))
+ ;;; The tests' own helpers for the source front end.
+ ("lines-and-columns takes a surrogate pair as two characters"
+  "tests/source.lisp"
+  "(incf index (if pair 2 1))"
+  "(incf index 1)"
+  ("source-properties: lines-and-columns counts a surrogate pair held as two characters as one"))
+ ;;; The generator of source text.
+ ("source-text writes no open parenthesis"
+  "tests/generators/source.lisp"
+  "(when (member kind '(:list :dotted-list))
+                        (put \"(\"))"
+  ""
+  ("source-generators: source-text prints a description and gives every node's range"))
+ ("source-text counts a code point past #xFFFF as two"
+  "tests/generators/source.lisp"
+  "             (incf count))
+    count))"
+  "             (incf count (if (> (char-code (char string (1- index))) #xFFFF) 2 1)))
+    count))"
+  ("source-generators: source-text counts code points, so a surrogate pair is one"))
+ ("source-text counts a surrogate pair as two"
+  "tests/generators/source.lisp"
+  "(incf index 2)"
+  "(progn (incf index 2) (incf count))"
+  ("source-generators: source-text counts a surrogate pair held as two characters as one code point"))
+ ("the generator picks with CL:RANDOM"
+  "tests/generators/source.lisp"
+  "(nth (rng-below rng (length list)) list)"
+  "(nth (random (length list)) list)"
+  ("source-generators: one seed gives one description"))
+ ("the root's trivia is put before it"
+  "tests/generators/source.lisp"
+  "(list :source nil forms nil nil end)"
+  "(list :source nil forms end nil nil)"
+  ("source-generators: a description's root is of kind :source, with nothing before it"
+   "source-properties: trials: generated text reads back as it was described"))
+ ("#. is never drawn"
+  "tests/generators/source.lisp"
+  "(:read-eval \"#.\" 1)"
+  ""
+  ("source-generators: every kind of node is drawn"))
+ ("a block comment is drawn as a line comment"
+  "tests/generators/source.lisp"
+  "(list :block-comment (pick rng"
+  "(list :comment (pick rng"
+  ("source-generators: every kind of trivia is drawn"))
+ ("standard text gets comments"
+  "tests/generators/source.lisp"
+  "(when standard
+      (return-from random-trivia"
+  "(when nil
+      (return-from random-trivia"
+  ("source-generators: standard text has only the kinds CL:READ reads plainly, and white space"))
+ ("standard text has no #'"
+  "tests/generators/source.lisp"
+  "'((:quote \"'\" 1) (:function \"#'\" 1))"
+  "'((:quote \"'\" 1))"
+  ("source-generators: standard text draws every one of its kinds")))

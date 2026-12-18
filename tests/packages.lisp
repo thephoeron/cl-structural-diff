@@ -13,11 +13,12 @@
     "CL-STRUCTURAL-DIFF/MATCHING"
     "CL-STRUCTURAL-DIFF/EDITS"
     "CL-STRUCTURAL-DIFF/IN-MEMORY"
+    "CL-STRUCTURAL-DIFF/SOURCE"
     "CL-STRUCTURAL-DIFF/RENDERING")
   "The names of the packages of the library's layers.")
 
 (defparameter *front-end-packages*
-  '("CL-STRUCTURAL-DIFF/IN-MEMORY")
+  '("CL-STRUCTURAL-DIFF/IN-MEMORY" "CL-STRUCTURAL-DIFF/SOURCE")
   "The names of the packages of the library's front ends: the layers that
 make trees of something.")
 

@@ -11,7 +11,14 @@
 ;;;;    "the source line the branch starts on, without the spaces around it"
 ;;;;    "why no test can take the branch both ways")
 ;;;;
-;;;; The list is empty: at milestone 1 every branch of the library, of the
-;;;; harness and of the tests is taken both ways.
+;;;; Coverage is measured on SBCL, whose characters reach #x10FFFF.  The two
+;;;; branches below are taken the other way only where characters stop at
+;;;; #xFFFF, as on ABCL and CMUCL, so the tests take them both ways only
+;;;; across the seven Lisps of CI and not on SBCL alone.
 
-()
+(("src/source.lisp"
+  "(if (< code char-code-limit)"
+  "A code point decoded from UTF-8 is past the last character only where characters stop at #xFFFF, which SBCL's don't.")
+ ("tests/generators/source.lisp"
+  "(if (< code char-code-limit)"
+  "A code point of the generator's pools is past the last character only where characters stop at #xFFFF, which SBCL's don't."))
