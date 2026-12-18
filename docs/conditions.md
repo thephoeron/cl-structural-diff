@@ -12,6 +12,7 @@ structural-diff-condition
     structural-diff-type-error     (also a TYPE-ERROR)
     circular-structure-error
     edit-error
+    source-encoding-error
   diff-fallback                    (not an error, not a warning)
 ```
 
@@ -38,6 +39,9 @@ and when a child is not a node. [`diff`](edits.md#diff),
 [`apply-edits`](edits.md#apply-edits) and the other operations on edit
 scripts signal it when an argument is of the wrong type, and
 [`level-equal-p`](matching.md#level-equal-p) when a level has no method.
+The [source front end](source.md) signals it when a text is not a string,
+when a tree to write back holds what isn't source, and when a source range
+is not one.
 
 ```lisp
 (handler-case (cl-structural-diff:make-node :call :children '(1))
@@ -96,6 +100,18 @@ edit out, because an edit can hold a whole tree.
 ;; => :NO-SUCH-NODE
 ```
 
+## source-encoding-error
+
+Condition type, under `structural-diff-error`. A file of source is not
+well-formed UTF-8, the encoding
+[`read-source-file`](source.md#read-source-file) reads.
+
+| Initarg | Reader | Meaning |
+| --- | --- | --- |
+| `:offset` | `source-encoding-error-offset` | The offset, in octets from the start of the file, of the first octet that doesn't start a well-formed sequence. `nil` by default. |
+
+The report reads `The source is not well-formed UTF-8 at octet <offset>.`
+
 ## diff-fallback
 
 Condition type, under `structural-diff-condition`. It says that part of a
@@ -105,7 +121,10 @@ nothing unless a handler is listening, and `signal` then returns `nil`.
 
 [`diff`](edits.md#diff) signals one for each replace it makes because a
 gap was over the budget, with the reason `:over-budget`, from
-`:tree-edit-distance` and to `:replace`.
+`:tree-edit-distance` and to `:replace`. The [source front end](source.md)
+signals one for each region of source it can't read and keeps as opaque
+text, with the reason `:unknown-reader-macro` or `:unparseable`, from
+`:common-lisp` and to `:text`.
 
 `diff-fallback` is a working name, and the slots may change before 0.1.0.
 
