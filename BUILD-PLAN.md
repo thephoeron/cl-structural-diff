@@ -27,6 +27,12 @@ branch coverage measured on SBCL with sb-cover, and each test shown able to
 fail. How "full coverage" is measured is the pitch's proposal, not yet
 confirmed (D1).
 
+Every syntax added in M10 to M12 passes the definition tests of F9.6 and
+the merge properties of F8.5. Every level of every syntax is tested both
+ways: text changed only by that level's rewrites compares as equal at that
+level and as changed one level down, and the smallest change the level must
+not hide still shows.
+
 **Decided already** (Colin, 2026-12-18): the name `cl-structural-diff`; a
 library of its own, not a contribution to another project; a reader of our
 own; one syntax definition language with an escape hatch into Lisp code; the
@@ -36,7 +42,10 @@ to more primitive diffs; a dependency-free test suite.
 
 **No sizes or dates.** The pitch gives no version numbers or durations after
 v0.2, because they can't be estimated honestly before v0.1 exists. Its rough
-size guesses are in the notes on M9 to M12.
+size guesses are in the notes on M9 to M12. Across syntaxes it guesses that
+levels 2 and 4 are small, and that level 3 is small for Markdown and LaTeX
+labels, moderate for each Lisp dialect and large for each mainstream
+language.
 
 ## Open decisions
 
