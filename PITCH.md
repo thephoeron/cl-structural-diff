@@ -1,6 +1,6 @@
 # Pitch: CL-STRUCTURAL-DIFF — structural diff, patch and (later) merge, for Lisp code first and then free text and other languages, with layered semantic comparison
 
-Date: 2026-12-18, revised three times the same day · Status: **approved by Colin on 2026-12-18 (repository thephoeron/cl-structural-diff); pitch only, written on request. Revision 1 (Colin's request): renamed from CL-SEXP-DIFF to cl-structural-diff, and the roadmap extended to free text, other Lisp dialects and other popular languages through one syntax definition language with an escape hatch into Lisp code. Revision 2 (Colin's direction): the full ladder of semantic levels in the roadmap of every syntax; free text, Markdown and LaTeX kept to the structure plainly there; a fallback chain to more primitive diffs. Revision 3 (Colin's decisions): a library of its own, our own reader, and an independent test suite with full coverage and no dependencies. Novelty survey done and extended: prior art found, so not novel by name, partly novel in function. The closest is `egao1980/diff-backend-lisp-source` with `diff-protocol` (MIT, GitHub only, latest commits this month), which diffs and merges Common Lisp source at the level of top-level forms. It does not align the inside of a changed form, treats a reindent as a change, and has no layer above text equality. Also found: GrammaTech `resolve` (AGPL, 2022), `mw-diff-sexp` (2005), `stdiff` (2014), `vivid-diff` (in Quicklisp, for test output). The pitch is kept, per Colin's rule, and narrowed to what none of them does. For the added scope the survey found no CL library that diffs or merges Markdown, LaTeX or other Lisp dialects structurally, one old prose diff (`monkeylib-prose-diff`), and `resolve` again for other languages.**
+Date: 2026-12-18, revised four times the same day · Status: **approved by Colin on 2026-12-18 (repository thephoeron/cl-structural-diff); pitch only, written on request. Revision 1 (Colin's request): renamed from CL-SEXP-DIFF to cl-structural-diff, and the roadmap extended to free text, other Lisp dialects and other popular languages through one syntax definition language with an escape hatch into Lisp code. Revision 2 (Colin's direction): the full ladder of semantic levels in the roadmap of every syntax; free text, Markdown and LaTeX kept to the structure plainly there; a fallback chain to more primitive diffs. Revision 3 (Colin's decisions): a library of its own, our own reader, and an independent test suite with full coverage and no dependencies. Revision 4 (Colin's request): HTML and CSS output added to the roadmap, after v0.2 and before the syntax definition language, and a meaningful rendering of every semantic level on every output target (section 4). Novelty survey done and extended: prior art found, so not novel by name, partly novel in function. The closest is `egao1980/diff-backend-lisp-source` with `diff-protocol` (MIT, GitHub only, latest commits this month), which diffs and merges Common Lisp source at the level of top-level forms. It does not align the inside of a changed form, treats a reindent as a change, and has no layer above text equality. Also found: GrammaTech `resolve` (AGPL, 2022), `mw-diff-sexp` (2005), `stdiff` (2014), `vivid-diff` (in Quicklisp, for test output). The pitch is kept, per Colin's rule, and narrowed to what none of them does. For the added scope the survey found no CL library that diffs or merges Markdown, LaTeX or other Lisp dialects structurally, one old prose diff (`monkeylib-prose-diff`), and `resolve` again for other languages.**
 Author: Claude (written on request, not by the scheduled run) · Orchestrator: "the Phoeron" Colin J.E. Lupton <thephoeron@protonmail.com>
 
 ## How this idea was chosen
@@ -99,6 +99,32 @@ A diff is a list of edits: insert, delete, replace, move. Each is addressed by a
 - A text view for source: the original text with changed ranges marked, inline or side by side, with optional ANSI colour.
 - Ranges as data (line and column), for editors.
 - A small command that git can call as an external diff.
+- **Added in revision 4:** HTML with CSS, on the roadmap after v0.2 and before the syntax definition language. A diff as a whole page or as a fragment to embed, inline or side by side, with a default stylesheet and documented class names so that the output can be restyled. All compared text is escaped.
+
+**Revision 4: every level on every output target.** Colin asked for HTML and CSS output "before the milestones for additional syntax definitions", and for "meaningful renderings of semantic diffs at each ladder level too, for all output targets". Three readings of mine, all open to correction:
+
+- **"All output targets" is four:** the marker tree, the text view (plain or with ANSI colour; the git command prints it), the ranges as data, and HTML with CSS. I don't count conflict markers written into a merged file, or an HTML switch on the git command.
+- **"Meaningful" means a level's finding is shown as what it is.** A rename shows as one rename and not as a scatter of replacements. What a level set aside as equal can be shown on request, as a kind of its own, and never mixed in with real changes. Every rendering names the definition and the level it compared at.
+- **Each level gets its rendering when the level is built.** Levels 1 and 2 for Common Lisp are the only ones that exist at the place Colin chose for HTML and CSS. Levels 3 to 5, and every other syntax, come later. So his ordering and "each ladder level" can't both be met inside one milestone. The plan meets them with two rules: a level isn't finished for a syntax until every output target shows it, and an output target isn't finished until it shows every level built by then.
+
+What each level shows, on every target:
+
+| Level | What a rendering shows |
+| --- | --- |
+| 1. Layout | Real changes only, with a move, a wrap and an unwrap shown as such. On request, the layout-only differences as a kind of their own. |
+| 2. Spelling | As level 1. On request, each respelling set aside. The feature set in use is named, and the `#+` or `#-` branch it leaves out shows as inactive. |
+| 3. Binding | A consistent rename as one change: its scope marked, every occurrence tied to it, the old and new names given once. Where the level makes no claim, the plain changes with the reason. |
+| 4. Unit summary | One line per definition or unit saying what changed (lambda list, docstring or body; a section; an environment), leading to the changes under it. A top-level rename with its call sites as one change. |
+| 5. Expansion or rendering | Which regions differ in source and are equal only once expanded or rendered, as a kind of their own, with the program that expanded or rendered them named. |
+
+How each target shows it:
+
+- **Marker tree:** a marker of its own for each kind of change, and a head form naming the definition and the level. It renders source diffs too, with trivia left out unless asked for, so that it can show every level.
+- **Text view:** marks on the original text, plain or in ANSI colour, with a summary line, a tag on each hunk, and a rename or a unit summary as a line above the changes it covers.
+- **Ranges as data:** every range with its kind, level, group and record.
+- **HTML with CSS:** an element per change with classes for its kind and level, links between the two ends of a move and between the occurrences of one rename, and unit summaries as headings over their changes.
+
+All four are built from one description of a diff, so a new level or a new target is added in one place. Where a level does not apply to a syntax (section 8), there is nothing to show and no rendering is invented. One word is used in two senses here: level 5's "rendering" is a document's rendered output, and everywhere else in this section it means showing a diff.
 
 ### 5. Patching source
 
@@ -291,7 +317,8 @@ So I think the decision is right, for a reason slightly different from a load cy
 - Custom readtables. A form the reader can't parse is kept as text and diffed as text. The escape hatch of section 8 is the later answer.
 - Composing or rebasing scripts.
 - Circular structure in the in-memory front end.
-- HTML output and editor plugins.
+- HTML and CSS output. Since revision 4 it is on the roadmap after v0.2 (section 4).
+- Editor plugins.
 - Directory and repository diffs. Git does that and calls us per file.
 
 ## Who benefits
@@ -334,6 +361,10 @@ The first, fourth and fifth were the three choices open after the first version.
 13. **"Simple" means our own short rules**, with no aim at conformance to UAX #29, CommonMark or TeX.
 14. **"Fails" means the five conditions of the fallback chain**, and every result says which definition and level produced it.
 15. **Simplicity governs structure, not claims of equality.** Whitespace or spelling that a definition doesn't understand counts as a real change.
+16. **Revision 4: "all output targets" means the four listed in section 4.** My reading.
+17. **Revision 4: HTML and CSS come after v0.2 and before the definition language.** Colin said "before the milestones for additional syntax definitions". The definition language comes before every added syntax, so this place meets his words however they are read. A place between the definition language and the first added syntax would meet them too.
+18. **Revision 4: v0.1 and v0.2 stay as approved.** What they render is brought up to the rules of section 4 in the HTML and CSS milestone. If the rules should hold from v0.1, that work moves earlier. Yours to say.
+19. **Revision 4: "meaningful" is as section 4 defines it**, and each level gets its rendering on every output target when the level is built.
 
 ## Implementation plan
 
@@ -430,6 +461,14 @@ Added for revision 3:
 - **The deliberate-break script is a design on paper.** Running each break in a fresh image costs time on seven Lisps, so it may have to run on SBCL only.
 - **The load-cycle check used toy systems on one implementation.** It says nothing about how Quicklisp or Ultralisp would treat two projects that depend on each other, which no longer arises.
 - **Change isolation also needs child-image runs in cl-falsify**, by its README. This library is necessary for that feature and not sufficient.
+
+Added for revision 4:
+
+- **The table of what each level shows is a design on paper.** Nothing is prototyped. How a rename or a unit summary reads in a side-by-side text view is the part I'm least sure of.
+- **Revision 4 ran no new searches.** By the survey, `monkeylib-prose-diff` writes HTML, so HTML output of a prose diff is not new in Common Lisp. Whether `diff-backend-lisp-source`, `resolve` or tools outside Common Lisp render structural or semantic diffs to HTML was not surveyed.
+- **Level 5 can show only where its optional system is loaded.** Without it a rendering stops at level 4, and names that level.
+- **A marker tree of a source diff is an addition.** It is there so that the marker tree can show levels 1 and 2, which have nothing to show on in-memory trees. Its use beyond tests is a guess.
+- **One description of a diff for four targets is unproven.** The ranges and the marker tree may need things the HTML does not.
 
 ## Sources consulted
 

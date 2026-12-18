@@ -10,7 +10,7 @@ hierarchy three levels deep:
    with no sub-issue.
 
 Each milestone starts only after Colin approves it, as the pitch says. In
-the roadmap milestones (M9 to M13) each feature is its own approval as well,
+the roadmap milestones (M10 to M14) each feature is its own approval as well,
 because the pitch makes every step of the semantic ladder a separate
 decision. The novelty survey is done; see [SURVEY.md](SURVEY.md).
 
@@ -27,22 +27,46 @@ branch coverage measured on SBCL with sb-cover, and each test shown able to
 fail. How "full coverage" is measured is the pitch's proposal, not yet
 confirmed (D1).
 
-Every syntax added in M10 to M12 passes the definition tests of F9.6 and
-the merge properties of F8.5. Every level of every syntax is tested both
-ways: text changed only by that level's rewrites compares as equal at that
-level and as changed one level down, and the smallest change the level must
-not hide still shows.
+Every syntax added in M11 to M13 passes the definition tests of F10.6, the
+merge properties of F8.5 and the checks of F9.5 on every output target.
+Every level of every syntax is tested both ways: text changed only by that
+level's rewrites compares as equal at that level and as changed one level
+down, and the smallest change the level must not hide still shows.
+
+**Output targets and levels.** By Colin's request of 2026-12-18 the plan
+adds HTML with CSS as an output target (M9), and every semantic level is to
+show in a meaningful way on every output target. The plan counts four
+output targets (its own reading, D11): the marker tree, the text view
+(plain or with ANSI colour, which is also what the git command prints), the
+changed ranges as data, and HTML with CSS. The pitch's section 4 has a table
+of what each level shows. Two rules carry it through the plan:
+
+- A level is finished for a syntax only when every output target built by
+  then shows what the level found. So every feature from M10 on that adds
+  one of levels 2 to 5 has a task for it. Level 1 of a new syntax needs
+  none: it shows through the names its definition declares (F10.2), and
+  the checks of F9.5 cover it.
+- An output target is finished only when it shows every level built by
+  then. M9 does this for levels 1 and 2, the only levels that exist when it
+  starts.
+
+Levels 3 to 5, and every syntax other than Common Lisp, are built after M9.
+They reach HTML and the other targets through the first rule, not through
+M9. M1 to M8 (v0.1 and v0.2) are unchanged: what they render is brought up
+to these rules in F9.2 (D11).
 
 **Decided already** (Colin, 2026-12-18): the name `cl-structural-diff`; a
 library of its own, not a contribution to another project; a reader of our
 own; one syntax definition language with an escape hatch into Lisp code; the
 full ladder of semantic levels 1 to 5 in the roadmap of every syntax; free
 text, Markdown and LaTeX kept to the structure plainly there, with a fallback
-to more primitive diffs; a dependency-free test suite.
+to more primitive diffs; a dependency-free test suite; HTML with CSS output,
+placed before the milestones for additional syntax definitions; a meaningful
+rendering of every semantic level on every output target.
 
 **No sizes or dates.** The pitch gives no version numbers or durations after
 v0.2, because they can't be estimated honestly before v0.1 exists. Its rough
-size guesses are in the notes on M9 to M12. Across syntaxes it guesses that
+size guesses are in the notes on M10 to M13. Across syntaxes it guesses that
 levels 2 and 4 are small, and that level 3 is small for Markdown and LaTeX
 labels, moderate for each Lisp dialect and large for each mainstream
 language.
@@ -66,25 +90,36 @@ from the pitch, which states its lean.
   three-way merge of child sequences over matched nodes, with conflicts
   offered through restarts and a text fallback. The alternative is the
   encoding Spork and Mergiraf use.
-- **D5, which track comes first after v0.2** (before M9): breadth (M9 to
-  M12) or depth for Common Lisp (M13). The pitch would take M9 and then
-  plain text with comments, and wants M9 before level 3 so that binding
+- **D5, which track comes first after v0.2** (before M10): breadth (M10 to
+  M13) or depth for Common Lisp (M14). The pitch would take M10 and then
+  plain text with comments, and wants M10 before level 3 so that binding
   tables are declared once.
-- **D6, character classes** (before M10): a small character-class table of
+- **D6, character classes** (before M11): a small character-class table of
   the library's own, or a dependency on `cl-unicode`, so that text segments
   the same way on every Lisp.
-- **D7, the order of the Lisp dialects** (before M11): Scheme, Emacs Lisp,
+- **D7, the order of the Lisp dialects** (before M12): Scheme, Emacs Lisp,
   and Clojure with EDN.
-- **D8, the other languages and the route to them** (before M12): which
+- **D8, the other languages and the route to them** (before M13): which
   languages, and whether through native definitions, an optional
   tree-sitter bridge, or both. The pitch states one objection to this
   milestone: mature tools exist for popular languages outside Common Lisp.
-- **D9, level 3's strict default** (before M13): the pitch makes no claim
+- **D9, level 3's strict default** (before M14): the pitch makes no claim
   about operators it doesn't know, and asks for a measurement on real code
   before level 3 is promised.
 - **D10, an adapter to diff-protocol** (any time after M3): the pitch
   suggests presenting edit scripts as diff-protocol values, and talking to
   that project's author.
+- **D11, the readings behind M9** (before M9). Colin asked for HTML and CSS
+  output before the milestones for additional syntax definitions, and for
+  meaningful renderings at each ladder level for all output targets. Four
+  things here are the plan's reading and not his words. "All output
+  targets" is taken as the four named above. Conflicts written into a
+  merged file (F8.2) and an HTML switch on the git command are not counted.
+  M9 stands before the definition language (M10), which is before every
+  added syntax; it could stand between M10 and M11 instead. v0.1 and v0.2
+  stay as approved, with levels 1 and 2 brought up to the rules in F9.2; if
+  the rules should hold from v0.1, the tasks of F9.2 move into M5 and M8.
+  And if D5 puts M14 first, whether M9 still comes before it is open.
 
 ## M1. Skeleton and test harness
 
@@ -315,21 +350,84 @@ from the pitch, which states its lean.
   level 2 and as changed at level 1, and the smallest change it must not
   hide still shows.
 
-## M9. Roadmap B1: the syntax definition language
+## M9. HTML and CSS output, and every level on every output target
+
+Colin placed this before the milestones for additional syntax definitions.
+Levels 1 and 2 for Common Lisp are the only levels that exist when it
+starts. Every later level and syntax brings its own rendering in its own
+feature, by the rules in the introduction. The readings behind this
+milestone are in D11.
+
+### F9.1 One description of a diff for every output target
+
+- Describe a diff once, from the edit script and its records: each change
+  with its kind, its level, its group (the two ends of a move, the
+  occurrences of one rename) and its record.
+- Describe what a level set aside as equal in the same way, as a kind of
+  its own, so a target can show it on request and never as a change.
+- Move the marker tree, the text view and the ranges onto this description,
+  so that a later level or target is added in one place.
+
+### F9.2 Levels 1 and 2 on the marker tree, the text view and the ranges
+
+- Name the definition and the level compared at, at the head of every
+  rendering.
+- Show a move, a wrap and an unwrap as such, with the two ends of a move
+  tied together.
+- Level 1: show layout-only differences on request, as a kind of their own.
+- Level 2: show spellings treated as equal on request, as a kind of their
+  own, name the feature set in use, and show the branch of `#+` or `#-`
+  that it leaves out as inactive.
+- Render source diffs as marker trees too, with trivia left out unless
+  asked for, so the marker tree can show every level.
+- Give every range its kind, level and group.
+
+### F9.3 HTML output
+
+- Render a diff as HTML from the description of F9.1, as a whole page or as
+  a fragment to embed, inline or side by side.
+- Mark every change as an element that carries its kind, level and record,
+  and link the members of a group to each other.
+- Show levels 1 and 2 by the rules of F9.2.
+- Escape all compared text, so that nothing in a compared file can act as
+  markup or script in the page.
+
+### F9.4 The stylesheet
+
+- Ship a default stylesheet, embedded in a whole page or written as a file
+  of its own.
+- Document the class names as part of the API, so that a user can restyle
+  the output without changing the library.
+
+### F9.5 Checks on every output target
+
+- Provide, for any definition and level, the check that a difference the
+  level found shows on every output target as that level's kind, and never
+  as a plain change.
+- Check that every rendering names its definition and level.
+- Check that the HTML is well formed, that compared text is escaped, and
+  that the output is the same on every implementation.
+
+### F9.6 Documentation
+
+- Add the output targets, the HTML and CSS, and the table of what each
+  level shows to the guide and the API reference.
+
+## M10. Roadmap B1: the syntax definition language
 
 The pitch calls this the largest design risk. It also carries the tables
 for the semantic levels and the fallback declaration. Design it against
 three syntaxes at once (Common Lisp, plain text and Markdown), as the pitch
 suggests.
 
-### F9.1 Lexical and structure rules
+### F10.1 Lexical and structure rules
 
 - Define lexical rules: the tokens, and which of them are trivia.
 - Define structure rules as s-expressions in the style of a parsing
   expression grammar, with a source range on every node.
 - Add the three line-oriented forms that text formats need (section 8).
 
-### F9.2 Diff-facing declarations
+### F10.2 Diff-facing declarations
 
 - Declare atomic node kinds, keyed children, and unordered parents with
   the signature of their children.
@@ -337,8 +435,10 @@ suggests.
 - Declare the tables for each semantic level that applies to the syntax.
 - Declare the fallback: which more primitive definition reads a region
   this one can't.
+- Declare the names an output target uses for the syntax's node kinds and
+  units, so that every target shows a new syntax with no code of its own.
 
-### F9.3 The escape hatch
+### F10.3 The escape hatch
 
 - Let any lexical or structure rule be a Lisp function with a fixed
   contract: given the input, a position and the definition's state, return
@@ -347,7 +447,7 @@ suggests.
 - Document that a definition is code, loaded only from systems the user
   installs and never from the files being compared.
 
-### F9.4 The fallback chain
+### F10.4 The fallback chain
 
 - Build in the `lines` and `tokens` definitions.
 - Fall back per region, not per file, on the five conditions of section 8:
@@ -358,20 +458,22 @@ suggests.
 - Signal `diff-fallback` at each fallback, with a restart that picks
   another definition and a strict mode that makes any fallback an error.
 - In a merge, use the same definition for both sides of a region.
+- Show the record and every fallback on every output target, through the
+  description of F9.1.
 
-### F9.5 Common Lisp as the first definition
+### F10.5 Common Lisp as the first definition
 
 - Re-express the reader of M4 as the first syntax definition.
 - Check that it gives the same trees as M4 over the test corpus.
 
-### F9.6 Tests for definitions
+### F10.6 Tests for definitions
 
 - Provide, for any definition, the round-trip check and the checks that a
   region which can't be parsed still diffs, patches and merges, that every
   result carries its record, and that no result changes more text than the
   line diff of the same region.
 
-## M10. Roadmap B2: free text, kept simple
+## M11. Roadmap B2: free text, kept simple
 
 Plain text, comments and docstrings, Markdown and LaTeX share one prose
 model and differ only in their blocks and formatting marks. None aims at
@@ -379,24 +481,24 @@ conformance to UAX #29, CommonMark or TeX. The pitch guesses the structure
 steps of plain text and comments are small, and those of Markdown and LaTeX
 moderate.
 
-### F10.1 The prose model
+### F11.1 The prose model
 
 - Define block, sentence, phrase and word, with formatting as spans around
   words, each segmenter a replaceable function.
 - Settle D6, so that segmentation is the same on every Lisp.
 
-### F10.2 Plain text: structure, level 1, fallback and merge
+### F11.2 Plain text: structure, level 1, fallback and merge
 
 - Read paragraphs separated by blank lines. A reflowed paragraph is no
   change and a moved paragraph is a move.
 - Merge edits to different sentences of one paragraph.
 
-### F10.3 Comments and docstrings: structure, level 1, fallback and merge
+### F11.3 Comments and docstrings: structure, level 1, fallback and merge
 
 - Declare comment and docstring text as embedded prose on the Common Lisp
   definition, with comment leaders as trivia.
 
-### F10.4 Markdown: structure, level 1, fallback and merge
+### F11.4 Markdown: structure, level 1, fallback and merge
 
 - Recognise blocks by the marker a reader sees: heading, paragraph, list
   and list item, block quote, fenced code, indented code, thematic break,
@@ -406,116 +508,143 @@ moderate.
 - Hand fenced code to the definition installed for its language.
 - Treat whitespace that carries meaning as a real change (section 8).
 
-### F10.5 LaTeX: structure, level 1, fallback and merge
+### F11.5 LaTeX: structure, level 1, fallback and merge
 
 - Recognise blocks: sectioning commands, environments by name, paragraphs
   and display math.
 - Treat a command with one braced argument in running text as a formatting
   span, and inline math and unknown commands as atoms.
 
-### F10.6 Level 2, spelling, for each text syntax
+### F11.6 Level 2, spelling, for each text syntax
 
 - Plain text and comments: Unicode normal form, quote styles, hyphen and
   dash, and letter case, each opt-in.
 - Markdown: the equivalent spellings listed in the pitch's table.
 - LaTeX: a short table of equivalent spellings, each opt-in.
+- Show on every output target, on request, each respelling set aside in a
+  text syntax.
 
-### F10.7 Level 3, binding, where it applies
+### F11.7 Level 3, binding, where it applies
 
 - Comments and docstrings: a mention of a name the code renames joins that
   rename. Level 3 does not apply to plain prose itself.
 - Markdown: link labels with their definitions.
 - LaTeX: `\label` with the `\ref` family, `\bibitem` with `\cite`, and a
   `\newcommand` name with its uses.
+- Show a renamed name or label and its mentions on every output target as
+  one rename.
 
-### F10.8 Level 4, unit summaries
+### F11.8 Level 4, unit summaries
 
 - Plain text: a summary per paragraph. Markdown: per section. LaTeX: per
   section and per environment.
+- Show each unit summary on every output target, leading to the changes
+  under it.
 
-### F10.9 Level 5, rendering, as optional systems
+### F11.9 Level 5, rendering, as optional systems
 
 - Add optional systems that compare rendered output, where a renderer or a
   TeX engine is available. Level 5 does not apply to plain prose.
+- Show on every output target which regions are equal only once rendered,
+  and name the program that rendered them.
 
-## M11. Roadmap B3: other Lisp dialects
+## M12. Roadmap B3: other Lisp dialects
 
 Scheme, Emacs Lisp, and Clojure with EDN, in the order of D7. Each should be
 a short definition, mostly declarative. The pitch's notes on their syntax
 are from memory and need checking first.
 
-### F11.1 Structure, level 1, fallback and merge for each dialect
+### F12.1 Structure, level 1, fallback and merge for each dialect
 
 - Check the dialect's reader syntax at its source.
-- Write the definition and run the definition tests of F9.6 on it.
+- Write the definition and run the definition tests of F10.6 on it.
 
-### F11.2 Level 2, spelling, for each dialect
+### F12.2 Level 2, spelling, for each dialect
 
 - Add the table of equivalent spellings for the dialect.
+- Show on every output target, on request, each respelling set aside in
+  the dialect.
 
-### F11.3 Level 3, binding, for each dialect
+### F12.3 Level 3, binding, for each dialect
 
 - Add the dialect's binding forms, under the same rule on unknown macros
   as Common Lisp.
+- Show a rename in the dialect on every output target as one rename, as
+  for Common Lisp.
 
-### F11.4 Level 4, a summary per definition
+### F12.4 Level 4, a summary per definition
 
 - Add the summary per definition for the dialect.
+- Show each summary of a dialect's definition on every output target,
+  leading to the changes under it.
 
-### F11.5 Level 5, expansion, as optional systems
+### F12.5 Level 5, expansion, as optional systems
 
 - Add an optional system that calls the dialect's own implementation.
+- Show on every output target which of the dialect's forms are equal only
+  after expansion, and name the implementation that expanded them.
 
-## M12. Roadmap B4: other popular languages
+## M13. Roadmap B4: other popular languages
 
 Which languages and by which route is D8. Each language gets the levels
 that apply to it. The pitch guesses each mainstream language is large if
 written natively, and level 3 large for each.
 
-### F12.1 Data formats
+### F13.1 Data formats
 
 - Write native definitions for JSON and TOML, with key order handled
   through unordered parents.
 - Add levels 2 and 4 for them. Levels 3 and 5 do not apply, except where a
   format has anchors and references.
+- Show each level added for a data format on every output target, as the
+  pitch's section 4 says for that level.
 
-### F12.2 Optional tree-sitter bridge
+### F13.2 Optional tree-sitter bridge
 
 - Add an optional system that turns tree-sitter parse trees into nodes,
   marked as not portable to every Lisp, if D8 says so.
 
-### F12.3 The first mainstream language: structure, level 1, fallback and merge
+### F13.3 The first mainstream language: structure, level 1, fallback and merge
 
 - Write the definition for the language Colin picks, natively or over the
-  bridge, and run the definition tests of F9.6 on it.
+  bridge, and run the definition tests of F10.6 on it.
 
-### F12.4 Levels 2 to 5 for that language
+### F13.4 Levels 2 to 5 for that language
 
 - Add level 2 (literal spellings, quote styles, redundant parentheses).
 - Add level 3 (local names, by the language's scope rules).
 - Add level 4 (a summary per function, class or method).
 - Add level 5 only where the language has macros or a preprocessor.
+- Show each level added for the language on every output target, as the
+  pitch's section 4 says for that level.
 
-## M13. Roadmap, depth: Common Lisp levels 3 to 5
+## M14. Roadmap, depth: Common Lisp levels 3 to 5
 
 Levels 1 to 4 never evaluate code and never call two things equal without
 saying under which assumption.
 
-### F13.1 Level 3, binding
+### F14.1 Level 3, binding
 
 - Measure on real code how often the strict default can make a claim (D9).
 - Add tables of which positions bind and which are evaluated, for the
   standard operators, extensible by the user.
 - Report a consistent renaming of local variables and local functions as
   one rename in its scope.
+- Show a rename on every output target as one change: its scope marked,
+  every occurrence tied to it, and the old and new names given once. Where
+  the level makes no claim, show the plain changes with the reason.
 
-### F13.2 Level 4, a summary per definition
+### F14.2 Level 4, a summary per definition
 
 - Report per definition what changed: lambda list, docstring or body.
 - Report a top-level rename with its call sites in the file as one change.
+- Show each summary on every output target as one line per definition,
+  leading to the changes under it.
 
-### F13.3 Level 5, expansion, as an optional system
+### F14.3 Level 5, expansion, as an optional system
 
 - Add a separate optional system that compares macroexpansions up to
   gensym names. It loads the code, so it is opt-in and built only when
   there is a user for it.
+- Show on every output target which forms are equal only after expansion,
+  and name the implementation that expanded them.
