@@ -295,15 +295,14 @@
   (check "a vector comes back as a simple vector of its elements"
          (let ((back (object-from-node (node-from-object (make-array 3 :initial-contents '(1 (2) "x")
                                                                        :adjustable t)))))
-           (and (simple-vector-p back) (equalp back #(1 (2) "x")))))
+           (equal (list (simple-vector-p back) (equalp back #(1 (2) "x"))) '(t t))))
   (check "the object is made new, and a string is a copy"
          (let* ((string "abc")
                 (list (list string (list 1)))
                 (back (object-from-node (node-from-object list))))
-           (and (equal back list)
-                (not (eq back list))
-                (not (eq (second back) (second list)))
-                (not (eq (first back) string)))))
+           (equal (list (equal back list) (eq back list) (eq (second back) (second list))
+                       (eq (first back) string))
+                 '(t nil nil nil))))
   (check "a leaf of kind :object comes back as the object itself"
          (let ((object (make-instance 'probe-closed)))
            (eq (object-from-node (node-from-object object)) object)))

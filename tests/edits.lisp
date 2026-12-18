@@ -15,15 +15,17 @@
 (define-group edit-scripts
   (check "a diff is an edit script of edits and equal regions"
          (let ((script (diff (tree '(a b c)) (tree '(a x c)))))
-           (and (typep script 'edit-script)
-                (every (lambda (edit) (typep edit 'edit)) (script-edits script))
-                (every (lambda (region) (typep region 'equal-region)) (script-regions script)))))
+           (equal (list (typep script 'edit-script)
+                        (every (lambda (edit) (typep edit 'edit)) (script-edits script))
+                        (every (lambda (region) (typep region 'equal-region))
+                               (script-regions script)))
+                  '(t t t))))
   (check "an edit has a kind, a path, a place, a tree, a shape and a provenance"
          (let ((edit (first (script-edits (diff (tree '(a b)) (tree '(a b c)))))))
-           (and (equal (list (edit-kind edit) (edit-path edit) (edit-place edit)
-                             (object-from-node (edit-tree edit)) (edit-shape edit))
-                       '(:insert () (:at () 2) c nil))
-                (typep (edit-provenance edit) 'provenance))))
+           (equal (list (edit-kind edit) (edit-path edit) (edit-place edit)
+                        (object-from-node (edit-tree edit)) (edit-shape edit)
+                        (typep (edit-provenance edit) 'provenance))
+                  '(:insert () (:at () 2) c nil t))))
   (check "the equal regions are the largest subtrees that are the same in both"
          (equal (list (mapcar (lambda (region)
                                 (list (region-base-path region) (region-target-path region)))
@@ -33,19 +35,18 @@
                   (((0) (1))))))
   (check "equal trees give no edits and one region, the root"
          (let ((script (diff (tree '(a (b c))) (tree '(a (b c))))))
-           (and (null (script-edits script))
-                (equal (regions-of script) '((() ()))))))
+           (equal (list (script-edits script) (regions-of script))
+                  '(() ((() ()))))))
   (check "a region whose trivia differ says that its layout changed, and is no edit"
          (let* ((base (make-node :list :children (list (make-node :symbol :label 'a :trivia '(" "))
                                                        (make-node :symbol :label 'b))))
                 (target (make-node :list :children (list (make-node :symbol :label 'a :trivia '("  "))
                                                          (make-node :symbol :label 'b))))
                 (script (diff base target)))
-           (and (null (script-edits script))
-                (equal (mapcar #'region-layout-changed-p (script-regions script)) '(t))
-                (equal (mapcar #'region-layout-changed-p
-                               (script-regions (diff base base)))
-                       '(nil)))))
+           (equal (list (script-edits script)
+                        (mapcar #'region-layout-changed-p (script-regions script))
+                        (mapcar #'region-layout-changed-p (script-regions (diff base base))))
+                  '(() (t) (nil)))))
   (check "every edit and region records the definition, the granularity and the level"
          (let ((script (diff (tree '(a b)) (tree '(a c)) :definition :mine)))
            (every (lambda (provenance)
@@ -111,9 +112,9 @@
   (check "the base is not changed, and what stays is shared"
          (let* ((base (tree '((x y) (p q) z)))
                 (new (apply-edits base (hand-script '(:replace (2) nil w)))))
-           (and (equal (object-from-node base) '((x y) (p q) z))
-                (equal (object-from-node new) '((x y) (p q) w))
-                (eq (aref (node-children base) 0) (aref (node-children new) 0)))))
+           (equal (list (object-from-node base) (object-from-node new)
+                        (eq (aref (node-children base) 0) (aref (node-children new) 0)))
+                  '(((x y) (p q) z) ((x y) (p q) w) t))))
   (check "a path that leads nowhere is an edit error"
          (equal (list (edit-error-reason-of
                        (lambda () (apply-edits (tree '(a b)) (hand-script '(:delete (5) nil nil)))))
@@ -188,6 +189,41 @@
                                                (hand-script '(:insert () (:at () 0) (k))
                                                             '(:insert () (:in 0 () 0) z))))))
                 '(:malformed :malformed)))
+  (check "an edit changed by hand into one that makes no sense is an edit error"
+         (flet ((altered (edits change)
+                  ;; The reason APPLY-EDITS gives on (a b) for EDITS, as
+                  ;; HAND-SCRIPT reads them, after CHANGE is called on
+                  ;; the list of them.
+                  (let ((edits (script-edits (apply #'hand-script edits))))
+                    (funcall change edits)
+                    (edit-error-reason-of (lambda () (apply-edits (tree '(a b)) edits))))))
+           (let ((delete '((:delete (0) nil nil)))
+                 (insert '((:insert () (:at () 0) x)))
+                 (into '((:insert () (:at () 0) (k)) (:move (1) (:in 0 () 0) nil)))
+                 (two '((:insert () (:at () 0) (k)) (:insert () (:at () 0) (j))
+                        (:move (1) (:in 1 () 0) nil)))
+                 (beside '((:delete (0) nil nil) (:move (1) (:at () 0) nil))))
+             (equal (list (altered delete (lambda (e) (setf (edit-kind (first e)) :frob)))
+                          (altered insert (lambda (e) (setf (edit-tree (first e)) 5)))
+                          (altered delete (lambda (e) (setf (edit-path (first e)) 5)))
+                          (altered delete (lambda (e) (setf (edit-path (first e)) '(:x))))
+                          (altered insert (lambda (e) (setf (edit-place (first e)) '(:at () :x))))
+                          (altered insert (lambda (e) (setf (edit-place (first e)) '(:at 5 0))))
+                          (altered into (lambda (e) (setf (edit-place (second e)) '(:in 7 () 0))))
+                          (altered into (lambda (e) (setf (edit-place (second e))
+                                                          (list :in (first e) 5 0))))
+                          (altered into (lambda (e) (setf (edit-place (second e))
+                                                          (list :in (first e) '(:x) 0))))
+                          (altered into (lambda (e) (setf (edit-place (second e))
+                                                          (list :in (first e) '() :x))))
+                          (altered insert (lambda (e) (setf (edit-place (first e)) '(:at () 0 0))))
+                          (altered beside (lambda (e) (setf (edit-place (second e))
+                                                            (list :in (first e) '() 0))))
+                          (altered two (lambda (e) (setf (edit-place (second e))
+                                                         (list :in (first e) '() 0)))))
+                    '(:malformed :malformed :no-such-node :no-such-node :out-of-range
+                      :malformed :malformed :malformed :no-such-node :out-of-range
+                      :malformed :malformed :malformed)))))
   (check "apply-edits checks the types of its arguments"
          (equal (list (type-error-datum-of (lambda () (apply-edits '(a) '())))
                       (type-error-datum-of (lambda () (apply-edits (tree '(a)) '(1 2))))
@@ -208,9 +244,9 @@
                                      '(:move (2) (:in 0 () 0) nil)
                                      '(:delete (1) nil nil)))
                 (target (apply-edits base script)))
-           (and (equal (object-from-node target) '((d k) a))
-                (equal (object-from-node (apply-edits target (invert script base)))
-                       '(a (b c) d)))))
+           (equal (list (object-from-node target)
+                        (object-from-node (apply-edits target (invert script base))))
+                  '(((d k) a) (a (b c) d)))))
   (check "the inverse keeps the definition and the level"
          (let* ((script (diff (tree '(a b)) (tree '(a c)) :definition :mine))
                 (inverse (invert script (tree '(a b)))))
@@ -221,11 +257,11 @@
                   (script-edits inverse))))
   (check "the inverse of no edits is no edits"
          (let ((empty (diff (tree '(a)) (tree '(a)) :definition :mine)))
-           (and (null (script-edits (invert empty (tree '(a)))))
-                (null (script-edits (invert '() (tree '(a)))))
-                (equal (mapcar (lambda (region) (provenance-definition (region-provenance region)))
-                               (script-regions (invert empty (tree '(a)))))
-                       '(:mine)))))
+           (equal (list (script-edits (invert empty (tree '(a))))
+                        (script-edits (invert '() (tree '(a))))
+                        (mapcar (lambda (region) (provenance-definition (region-provenance region)))
+                                (script-regions (invert empty (tree '(a))))))
+                  '(() () (:mine)))))
   (check "invert checks its arguments as apply-edits does"
          (equal (list (type-error-datum-of (lambda () (invert '() 'a)))
                       (edit-error-reason-of
@@ -254,7 +290,7 @@
                         (overlap '(:replace (1) nil y) '(:move (1 0) (:at () 0) nil)))
                   '(t t t t)))
     (check "a move out of a node that is deleted does not overlap"
-           (not (overlap '(:move (1 0) (:at () 0) nil) '(:delete (1) nil nil))))
+           (equal (overlap '(:move (1 0) (:at () 0) nil) '(:delete (1) nil nil)) nil))
     (check "a move into an insert overlaps the insert"
            (overlap '(:insert () (:at () 0) (k)) '(:move (1) (:in 0 () 0) nil)))
     (check "edits-overlap-p is a type error on what is not an edit"
@@ -284,8 +320,9 @@
                 (target (tree '(defun f (x y) (+ x (* y 2)))))
                 (script (diff base target))
                 (again (sexp-to-script (script-to-sexp script))))
-           (and (equal (script-to-sexp again) (script-to-sexp script))
-                (node-equal (apply-edits base again) target))))
+           (equal (list (equal (script-to-sexp again) (script-to-sexp script))
+                        (node-equal (apply-edits base again) target))
+                  '(t t))))
   (check "the printed script reads back under standard I/O syntax"
          (let ((sexp (script-to-sexp (diff (tree '(a "b" #\c 1/2)) (tree '(a "d" #\c 1/2 :k))))))
            (equal (with-standard-io-syntax
@@ -316,7 +353,19 @@
                           (wrong `(:edit-script ((:insert () (:at () 0) (:node :symbol) nil ,good)) ()))
                           (wrong `(:edit-script ((:insert () (:near 0) (:node :symbol a ()) nil ,good)) ()))
                           (wrong `(:edit-script ((:move (0) (:in 5 () 0) nil nil ,good)) ()))
-                          (wrong `(:edit-script () ((:region (0) nil)))))
+                          (wrong `(:edit-script () ((:region (0) nil))))
+                          (wrong 42)
+                          (wrong `(:edit-script ((:delete 5 nil nil nil ,good)) ()))
+                          (wrong `(:edit-script ((:insert () (:at () 0) 5 nil ,good)) ()))
+                          (wrong `(:edit-script ((:insert () (:at 5 0) (:node :symbol a ()) nil ,good)) ()))
+                          (wrong `(:edit-script ((:insert () (:at () -1) (:node :symbol a ()) nil ,good)) ()))
+                          (wrong `(:edit-script ((:move (0) (:in 0 5 0) nil nil ,good)) ()))
+                          (wrong `(:edit-script ((:move (0) (:in 0 () -1) nil nil ,good)) ()))
+                          (wrong `(:edit-script () ((:region 5 (0) nil ,good))))
+                          (wrong `(:edit-script () ((:region (0) 5 nil ,good))))
+                          (wrong `(:edit-script ((:insert () (:on () 0) (:node :symbol a ()) nil ,good)) ()))
+                          (wrong `(:edit-script ((:insert () (:at () 0 0) (:node :symbol a ()) nil ,good)) ()))
+                          (wrong `(:edit-script () ((:area (0) (0) nil ,good)))))
                     `((:malformed (:script () ()))
                       (:malformed (:frob (0) nil nil nil ,good))
                       (:malformed (:insert (0) (:at () 0) (:node :symbol a ()) nil ,good))
@@ -326,7 +375,34 @@
                       (:malformed (:node :symbol))
                       (:malformed (:near 0))
                       (:malformed (:in 5 () 0))
-                      (:malformed (:region (0) nil)))))))
+                      (:malformed (:region (0) nil))
+                      (:malformed 42)
+                      (:malformed (:delete 5 nil nil nil ,good))
+                      (:malformed 5)
+                      (:malformed (:at 5 0))
+                      (:malformed (:at () -1))
+                      (:malformed (:in 0 5 0))
+                      (:malformed (:in 0 () -1))
+                      (:malformed (:region 5 (0) nil ,good))
+                      (:malformed (:region (0) 5 nil ,good))
+                      (:malformed (:on () 0))
+                      (:malformed (:at () 0 0))
+                      (:malformed (:area (0) (0) nil ,good)))))))
+  (check "a region read back says whether its layout changed, as T or NIL"
+         (equal (mapcar #'region-layout-changed-p
+                        (script-regions
+                         (sexp-to-script '(:edit-script ()
+                                           ((:region () () 7 (:provenance nil :node 1 nil))
+                                            (:region () () nil (:provenance nil :node 1 nil)))))))
+                '(t nil)))
+  (check "a label that does not print readably, wherever it is in a list, is a type error"
+         (let* ((symbol (make-symbol "G"))
+                (labels (list (list symbol) (list 'a symbol) (cons 'a symbol) (vector 1))))
+           (equal (mapcar (lambda (label)
+                            (type-error-datum-of
+                             (lambda () (node-to-sexp (make-node :object :label label)))))
+                          labels)
+                  labels)))
   (check "a script whose move lands in an insert that is not in it can't be printed"
          (let ((script (hand-script '(:insert () (:at () 0) (k)) '(:move (1) (:in 0 () 0) nil))))
            (setf (script-edits script) (rest (script-edits script)))

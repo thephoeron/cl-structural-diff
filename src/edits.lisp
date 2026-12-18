@@ -256,8 +256,8 @@ whose root occurrence is BASE.  A wrap is an insert of a node with no
 children, and the moves into it of children of the node it lands under
 that sit next to each other, with nothing that stays in its place between
 them and the gap.  An unwrap is the delete of a node with children, all
-of which move in order to one gap of its parent, with nothing that stays
-between that gap and the node."
+of which move in order to one gap of its parent, landing there next to
+each other, with nothing that stays between that gap and the node."
   (flet ((clear-between-p (parent from to)
            ;; True if no child of PARENT from index FROM below index TO is
            ;; still there after the edits.
@@ -276,7 +276,6 @@ between that gap and the node."
                 (first-index (and sources (occ-index (first sources)))))
            (when (and sources
                       (zerop (length (node-children (edit-tree edit))))
-                      (every (lambda (move) (null (third (edit-place move)))) moves)
                       (loop for source in sources
                             for index from first-index
                             always (and (eq (occ-parent source) parent)
@@ -297,8 +296,11 @@ between that gap and the node."
                              moves)
                       (eq (first place) :at)
                       (equal (second place) (occ-path (occ-parent occ)))
-                      (loop for (a b) on moves
-                            always (or (null b) (< (position a edits) (position b edits))))
+                      ;; The moves land in the order of the children, with
+                      ;; nothing landing between them.
+                      (search moves (remove-if-not (lambda (other)
+                                                     (equal (edit-place other) place))
+                                                   edits))
                       (clear-between-p (occ-parent occ) (third place) (occ-index occ)))
              (dolist (e (cons edit moves))
                (setf (edit-shape e) :unwrap)))))))))

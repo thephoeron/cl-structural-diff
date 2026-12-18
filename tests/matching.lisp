@@ -42,15 +42,17 @@
                   ((:delete (0) nil nil nil)
                    (:insert () (:at (2) 1) (a b) nil)))))
   (check "two nodes are paired only when they have the same kind and label"
-         (and (equalp (diff-brief '(a) #(a)) '((:replace () nil #(a) nil)))
-              (equal (list (diff-brief "abc" "abd")
-                           (diff-brief 'a 'b)
-                           (diff-brief '(1 x) '(1.0 x)))
-                     '(((:replace () nil "abd" nil))
-                       ((:replace () nil b nil))
-                       ((:replace (0) nil 1.0 nil))))))
+         ;; EQUALP for the vector, which EQUAL compares with EQ.
+         (equal (list (equalp (diff-brief '(a) #(a)) '((:replace () nil #(a) nil)))
+                      (diff-brief "abc" "abd")
+                      (diff-brief 'a 'b)
+                      (diff-brief '(1 x) '(1.0 x)))
+                '(t
+                  ((:replace () nil "abd" nil))
+                  ((:replace () nil b nil))
+                  ((:replace (0) nil 1.0 nil)))))
   (check "strings are paired by STRING=, so equal strings are not edits"
-         (null (diff-brief (list "a" (copy-seq "b")) (list (copy-seq "a") "b"))))
+         (equal (diff-brief (list "a" (copy-seq "b")) (list (copy-seq "a") "b")) '()))
   ;; Aligning children.
   (check "children that line up stay, and the rest are inserted, deleted or replaced"
          (equal (diff-brief '(a b c d) '(a x c d e))
@@ -78,6 +80,16 @@
                 '((:move (1 0) (:at () 1) nil :unwrap)
                   (:move (1 1) (:at () 1) nil :unwrap)
                   (:delete (1) nil nil :unwrap))))
+  (check "children that land in another order, or apart, are no unwrap"
+         (equal (list (diff-brief '(a (b c) d) '(a c b d) :min-size 1)
+                      (diff-brief '(a (b c) d) '(a b x c d)))
+                '(((:move (1 1) (:at () 1) nil nil)
+                   (:move (1 0) (:at () 1) nil nil)
+                   (:delete (1) nil nil nil))
+                  ((:move (1 0) (:at () 1) nil nil)
+                   (:insert () (:at () 1) x nil)
+                   (:move (1 1) (:at () 1) nil nil)
+                   (:delete (1) nil nil nil)))))
   (check "under the budget, the exact tree edit distance pairs what is left"
          (equal (diff-brief '(k (f a b) z) '(k (g (f a c)) z))
                 '((:insert () (:at () 1) (g) nil)
@@ -110,7 +122,7 @@
                                               (first (script-edits (diff (tree '(a b)) (tree '(a c))))))))
                   '(((:over-budget :tree-edit-distance :replace)) :over-budget nil))))
   (check "a replace that is not over the budget signals nothing"
-         (null (signals-p 'diff-fallback (lambda () (diff (tree '(a b)) (tree '(a c)))))))
+         (equal (signals-p 'diff-fallback (lambda () (diff (tree '(a b)) (tree '(a c))))) nil))
   ;; Determinism.
   (check "hash values never choose: trees whose hashes all collide give the same script"
          (let ((base '((a b) c (a b) (d (a b))))

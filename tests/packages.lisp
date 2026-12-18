@@ -70,11 +70,13 @@ ends nor outputs.")
   (check-none "no package of the core has a symbol of a front end or an output"
               (let ((outside (mapcar #'find-package
                                      (append *front-end-packages* *output-packages*)))
-                    (found '()))
-                (dolist (name *core-packages* found)
+                    (symbols '()))
+                (dolist (name *core-packages*)
                   (do-symbols (symbol name)
-                    (when (member (symbol-package symbol) outside)
-                      (pushnew symbol found))))))
+                    (push symbol symbols)))
+                (remove-duplicates
+                 (remove-if-not (lambda (symbol) (member (symbol-package symbol) outside))
+                                symbols))))
   (check-none "every package of the library says what it is for"
               (remove-if (lambda (name)
                            (stringp (documentation (find-package name) t)))

@@ -104,14 +104,13 @@ two hashes the answer is a little too high."
   "One place of a node in a tree.  NODE is the node, PARENT the occurrence
 of its parent or NIL for the root, INDEX its index among its parent's
 children, PATH the list of indexes from the root and CHILDREN a simple
-vector of the occurrences of its children.  PARTNER is the occurrence in the other tree it is
-paired with, or NIL.  The other slots are notes the matcher and the edit
-script leave on it: SETTLED when nothing under it is to be matched again,
-FORCED when it was left over in a gap over the budget, STAYS when it keeps
-its place among its parent's children, and EDIT the edit that takes it
-away or brings it in."
+vector of the occurrences of its children.  PARTNER is the occurrence in
+the other tree it is paired with, or NIL.  The other slots are notes the
+matcher and the edit script leave on it: FORCED when it was left over in a
+gap over the budget, STAYS when it keeps its place among its parent's
+children, and EDIT the edit that takes it away or brings it in."
   node parent (index 0) path children partner
-  settled forced stays edit)
+  forced stays edit)
 
 (defun occurrences (node)
   "The occurrence of the root of the tree NODE, with the occurrences of
@@ -166,8 +165,6 @@ same kind and the same label."
   "Pair the occurrences A and B, whose subtrees are equal, and everything
 under them, child by child."
   (pair a b)
-  (setf (occ-settled a) t
-        (occ-settled b) t)
   (loop for x across (occ-children a)
         for y across (occ-children b)
         do (pair-subtrees x y)))
@@ -396,8 +393,10 @@ meets first, preferring a deletion, then an insertion, then a pair."
                                            (= (at x y) (+ (at x (1- y)) (insert-cost y))))
                                        (decf y))
                                       ((and (= (aref lx x) li) (= (aref ly y) lj))
-                                       (when (and (aref xs x) (aref ys y))
-                                         (push (cons (aref xs x) (aref ys y)) pairs))
+                                       ;; Never the two roots above it all:
+                                       ;; deleting the one of the base costs
+                                       ;; nothing, and a deletion comes first.
+                                       (push (cons (aref xs x) (aref ys y)) pairs)
                                        (decf x)
                                        (decf y))
                                       (t
@@ -430,9 +429,7 @@ and costs nothing; two occurrences can be paired only when they may be."
                                                     (null (occ-partner y))
                                                     (pairable-p x y)
                                                     0)))))
-      (pair (car pair) (cdr pair))
-      (setf (occ-settled (car pair)) t
-            (occ-settled (cdr pair)) t))))
+      (pair (car pair) (cdr pair)))))
 
 (defun match-by-similarity (base-gap target-gap context)
   "Pair the occurrences of a gap over the budget by SIMILARITY: each of
@@ -440,19 +437,20 @@ TARGET-GAP in order with the occurrence of BASE-GAP it is most similar
 to, if the two may be paired and are at least as similar as the
 threshold; the first such occurrence wins a tie.  Each pair is then
 matched in turn.  What is left over is marked as forced."
+  ;; No occurrence of TARGET-GAP has a partner when it is reached: they
+  ;; are siblings, and matching a pair only pairs what is under it.
   (dolist (y target-gap)
-    (unless (occ-partner y)
-      (let ((best nil)
-            (best-similarity -1))
-        (dolist (x base-gap)
-          (when (and (null (occ-partner x)) (pairable-p x y))
-            (let ((s (similarity (occ-node x) (occ-node y))))
-              (when (and (>= s (getf context :threshold)) (> s best-similarity))
-                (setf best x
-                      best-similarity s)))))
-        (when best
-          (pair best y)
-          (match-pair best y context)))))
+    (let ((best nil)
+          (best-similarity -1))
+      (dolist (x base-gap)
+        (when (and (null (occ-partner x)) (pairable-p x y))
+          (let ((s (similarity (occ-node x) (occ-node y))))
+            (when (and (>= s (getf context :threshold)) (> s best-similarity))
+              (setf best x
+                    best-similarity s)))))
+      (when best
+        (pair best y)
+        (match-pair best y context))))
   (dolist (occ (append base-gap target-gap))
     (unless (occ-partner occ)
       (setf (occ-forced occ) t))))
@@ -474,31 +472,30 @@ TARGET-GAP, lists in order."
 
 (defun match-pair (base target context)
   "Match the children of the partners BASE and TARGET, and go on down."
-  (unless (occ-settled base)
-    (let* ((level (getf context :level))
-           (xs (occ-children base))
-           (ys (occ-children target))
-           (aligned (align base target level)))
-      (loop for (i . j) in aligned
-            do (unless (occ-partner (aref xs i))
-                 (pair-subtrees (aref xs i) (aref ys j))))
-      ;; Equal children left over, wherever they are.
-      (loop for y across ys
-            do (unless (occ-partner y)
-                 (let ((x (find-if (lambda (x)
-                                     (and (null (occ-partner x))
-                                          (level-equal-p level (occ-node x) (occ-node y))))
-                                   xs)))
-                   (when x
-                     (pair-subtrees x y)))))
-      ;; The gaps between the aligned children.
-      (loop for (i0 . j0) in (cons '(-1 . -1) aligned)
-            for (i1 . j1) in (append aligned (list (cons (length xs) (length ys))))
-            do (match-gap (loop for i from (1+ i0) below i1
-                                unless (occ-partner (aref xs i)) collect (aref xs i))
-                          (loop for j from (1+ j0) below j1
-                                unless (occ-partner (aref ys j)) collect (aref ys j))
-                          context)))))
+  (let* ((level (getf context :level))
+         (xs (occ-children base))
+         (ys (occ-children target))
+         (aligned (align base target level)))
+    (loop for (i . j) in aligned
+          do (unless (occ-partner (aref xs i))
+               (pair-subtrees (aref xs i) (aref ys j))))
+    ;; Equal children left over, wherever they are.
+    (loop for y across ys
+          do (unless (occ-partner y)
+               (let ((x (find-if (lambda (x)
+                                   (and (null (occ-partner x))
+                                        (level-equal-p level (occ-node x) (occ-node y))))
+                                 xs)))
+                 (when x
+                   (pair-subtrees x y)))))
+    ;; The gaps between the aligned children.
+    (loop for (i0 . j0) in (cons '(-1 . -1) aligned)
+          for (i1 . j1) in (append aligned (list (cons (length xs) (length ys))))
+          do (match-gap (loop for i from (1+ i0) below i1
+                              unless (occ-partner (aref xs i)) collect (aref xs i))
+                        (loop for j from (1+ j0) below j1
+                              unless (occ-partner (aref ys j)) collect (aref ys j))
+                        context))))
 
 (defun match-trees (base target &key (min-size 2) (threshold 1/2) (budget 64) (level 1))
   "Match the trees whose roots are the nodes BASE and TARGET.  Two values:

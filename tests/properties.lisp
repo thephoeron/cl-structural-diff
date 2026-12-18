@@ -62,7 +62,7 @@ the seed 1."
   (check-trials "trials: (diff a a) is empty"
       (rng size :count 200 :max-size 50)
     (let ((a (tree (random-tree rng size))))
-      (null (script-edits (apply #'diff a a (random-keys rng))))))
+      (equal (script-edits (apply #'diff a a (random-keys rng))) '())))
   (check-trials "trials: any subset of edits that don't overlap applies to a tree"
       (rng size :count 400 :max-size 50)
     (multiple-value-bind (tree edited) (random-pair rng size)
@@ -76,8 +76,9 @@ the seed 1."
              (b (tree edited))
              (script (apply #'diff a b (random-keys rng)))
              (again (sexp-to-script (script-to-sexp script))))
-        (and (equal (script-to-sexp again) (script-to-sexp script))
-             (node-equal (apply-edits a again) b)))))
+        (equal (list (equal (script-to-sexp again) (script-to-sexp script))
+                     (node-equal (apply-edits a again) b))
+               '(t t)))))
   ;; A move of a subtree of N nodes costs 1 in SCRIPT-COST, and a delete
   ;; and an insert of N nodes each in the tree edit distance, which has no
   ;; moves.  Counted that way, a script is a way to make b of a by the
@@ -110,4 +111,4 @@ the seed 1."
   ;; 300 diffs of trees of up to 30 nodes, of which 72 fall back to a
   ;; replace over the budget.
   (check "random diffs give the same scripts on every implementation"
-         (= (scripts-digest 300 30) #xEF98CBB1FFAB7714)))
+         (= (scripts-digest 300 30) #x3AFA8AB15428DD5)))
