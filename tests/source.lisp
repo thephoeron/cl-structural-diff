@@ -72,6 +72,11 @@ tree READ-SOURCE reads from TEXT."
           (loop for directory in '("src/" "tests/" "tests/harness/" "tests/generators/" "tests/tools/")
                 append (directory (merge-pathnames "*.lisp" (checkout-file directory))))))
 
+(defun all-true (&rest values)
+  "True if every one of VALUES is true.  The tests use it in place of AND,
+  which would leave a branch untaken whenever a check passes."
+  (every (function identity) values))
+
 (defun octets (&rest codes)
   "A vector of octets of CODES."
   (make-array (length codes) :element-type '(unsigned-byte 8) :initial-contents codes))
@@ -150,7 +155,7 @@ decoded, or NIL when there is no error."
   (check "#. is read and never evaluated"
          (let ((*probe-evaluated* nil))
            (declare (special *probe-evaluated*))
-           (and (equal (outline (form "#.(setf cl-structural-diff/tests::*probe-evaluated* t)"))
+           (all-true (equal (outline (form "#.(setf cl-structural-diff/tests::*probe-evaluated* t)"))
                        '(:read-eval "#." (:list nil (:symbol "setf")
                                          (:symbol "cl-structural-diff/tests::*probe-evaluated*")
                                          (:symbol "t"))))
@@ -160,12 +165,12 @@ decoded, or NIL when there is no error."
                         "CL-STRUCTURAL-DIFF-PROBE-ZQ3")))
            (read-source "(cl-structural-diff-probe-zq1 :cl-structural-diff-probe-zq2
                            cl-structural-diff-probe-zq3::x #:cl-structural-diff-probe-zq1)")
-           (and (notany (lambda (name)
-                          (or (find-symbol name "CL-USER") (find-symbol name "KEYWORD")
-                              (find-symbol name "CL-STRUCTURAL-DIFF/TESTS")
-                              (find-symbol name "CL-STRUCTURAL-DIFF/SOURCE")))
-                        names)
-                (null (find-package "CL-STRUCTURAL-DIFF-PROBE-ZQ3")))))
+           (all-true (notany (lambda (name)
+                               (some (lambda (package) (find-symbol name package))
+                                     '("CL-USER" "KEYWORD" "CL-STRUCTURAL-DIFF/TESTS"
+                                       "CL-STRUCTURAL-DIFF/SOURCE")))
+                             names)
+                (eq nil (find-package "CL-STRUCTURAL-DIFF-PROBE-ZQ3")))))
   ;; Trivia.
   (check "trivia before a node is its :before, split into pieces"
          (equal (node-trivia (form (format nil " ; one~%#| two |#~Cx" #\Tab)))
@@ -191,14 +196,14 @@ decoded, or NIL when there is no error."
   (check "a byte order mark at the start is trivia, and elsewhere it is not"
          (let ((mark (string (code-char #xFEFF))))
            (equal (list (node-trivia (form (format nil "~Ax" mark)))
-                        (outline (form (format nil "x~A" mark))))
+                        (outlines (format nil "x ~Ay" mark)))
                   (list (list :before (list (list :byte-order-mark mark)))
-                        (list :symbol (format nil "x~A" mark))))))
+                        (list (list :symbol "x") (list :symbol (format nil "~Ay" mark)))))))
   (check "nodes that differ only in trivia are equal, and trivia is plain data"
          (let ((a (read-quietly "(defun f (x) (* 2 x))"))
                (b (read-quietly (format nil "(defun f (x)   ; twice~%  (* 2~%     x))"))))
-           (and (node-equal a b)
-                (not (equal (node-trivia (aref (node-children (aref (node-children b) 0)) 3))
+           (all-true (node-equal a b)
+                (eq nil (equal (node-trivia (aref (node-children (aref (node-children b) 0)) 3))
                             (node-trivia (aref (node-children (aref (node-children a) 0)) 3))))
                 (equal (node-trivia (aref (node-children (aref (node-children b) 0)) 3))
                        (list :before (list '(:whitespace "   ") '(:comment "; twice")
@@ -227,7 +232,7 @@ decoded, or NIL when there is no error."
                (equal (range-of text 1) '(2 3 1 2 1 3)))))
   (check "the readers of a range take it apart, and reject what is not one"
          (let ((range '(4 10 2 2 3 2)))
-           (and (equal (list (source-range-start range) (source-range-end range)
+           (all-true (equal (list (source-range-start range) (source-range-end range)
                              (source-range-start-line range) (source-range-start-column range)
                              (source-range-end-line range) (source-range-end-column range))
                        range)
@@ -264,10 +269,18 @@ decoded, or NIL when there is no error."
                         '(:unparseable :unknown-reader-macro)))))
   (check "text that ends inside a form is opaque from that form on"
          (equal (mapcar (lambda (text) (outlines text))
-                        '("(a (b" "\"open" "a |open" "a\\" "(a #?(" "#\\" "#" "#12" "'"))
+                        '("(a (b" "\"open" "a |open" "a |b\\" "a\\" "(a #?(" "#\\" "#" "#12" "'" ","
+                          "(a . b" "(#?x \"open" "(#?x \"a\\" "(#?x |open" "(#?x |a\\" "(#?x ; no end"))
                 '(((:opaque "(a (b")) ((:opaque "\"open")) ((:symbol "a") (:opaque "|open"))
-                  ((:opaque "a\\")) ((:opaque "(a #?(")) ((:opaque "#\\")) ((:opaque "#"))
-                  ((:opaque "#12")) ((:opaque "'")))))
+                  ((:symbol "a") (:opaque "|b\\")) ((:opaque "a\\")) ((:opaque "(a #?("))
+                  ((:opaque "#\\")) ((:opaque "#")) ((:opaque "#12")) ((:opaque "'")) ((:opaque ","))
+                  ((:opaque "(a . b")) ((:opaque "(#?x \"open")) ((:opaque "(#?x \"a\\"))
+                  ((:opaque "(#?x |open")) ((:opaque "(#?x |a\\")) ((:opaque "(#?x ; no end")))))
+  (check "escapes inside |...| and strings are followed, in a token and in the scan"
+         (equal (outlines "|a\\|b| (#?x \"a\\\"b)\") (#?y |c\\|d)|)")
+                '((:symbol "|a\\|b|")
+                  (:list nil (:opaque "#?x \"a\\\"b)\""))
+                  (:list nil (:opaque "#?y |c\\|d)|")))))
   (check "what the standard calls an error is opaque and unparseable"
          (equal (mapcar (lambda (text) (nth-value 1 (read-quietly text)))
                         (list "(#<x>)" "(# )" "(#)" "(#3'x)" "(#=x)" "(##)" "(#r1)" "(#37r1)"
@@ -294,13 +307,13 @@ decoded, or NIL when there is no error."
   (check "write-source gives the text back, to a string or to a stream"
          (let* ((text (format nil "~C; head~%(defun f (x) #| c |# 'x)  ~%#+x (a . b) #(1)~%" (code-char #xFEFF)))
                 (tree (read-quietly text)))
-           (and (string= (write-source tree) text)
-                (null (write-source tree (make-broadcast-stream)))
+           (all-true (string= (write-source tree) text)
+                (eq nil (write-source tree (make-broadcast-stream)))
                 (string= (with-output-to-string (out) (write-source tree out)) text))))
   (check "write-source writes a node made of others, and refuses what isn't source"
          (let ((made (make-node :list :children (list (form "a") (form " b"))
                                       :trivia '(:end ((:whitespace " "))))))
-           (and (string= (write-source made) "(a b )")
+           (all-true (string= (write-source made) "(a b )")
                 (string= (write-source (form ";x
 'y")) ";x
 'y")
@@ -336,7 +349,7 @@ decoded, or NIL when there is no error."
                 (back (sexp-to-script (read-from-string
                                        (with-standard-io-syntax
                                          (prin1-to-string (script-to-sexp script)))))))
-           (and (node-equal (apply-edits a script) b)
+           (all-true (node-equal (apply-edits a script) b)
                 (node-equal (apply-edits a back) b)
                 (equal (script-to-sexp back) (script-to-sexp script))))))
 
@@ -359,7 +372,7 @@ decoded, or NIL when there is no error."
   (check "read-source-file reads a UTF-8 file and gives its text too"
          (multiple-value-bind (tree text) (read-source-file (checkout-file "tests/fixtures/utf-8.lisp"))
            (let ((defun (aref (node-children tree) 0)))
-             (and (string= (write-source tree) text)
+             (all-true (string= (write-source tree) text)
                   (= (char-code (char text 0)) #xFEFF)
                   (equal (first (getf (node-trivia defun) :before))
                          (list :byte-order-mark (string (code-char #xFEFF))))
@@ -370,21 +383,22 @@ decoded, or NIL when there is no error."
   (check "read-source-file signals source-encoding-error at the first octet that isn't UTF-8"
          (handler-case (progn (read-source-file (checkout-file "tests/fixtures/not-utf-8.lisp")) nil)
            (source-encoding-error (condition)
-             (and (eql (source-encoding-error-offset condition) 78)
+             (all-true (eql (source-encoding-error-offset condition) 78)
                   (typep condition 'structural-diff-error)
                   (search "78" (princ-to-string condition))))))
   (check "every file of source in the checkout round-trips"
          (let ((files (checkout-sources)))
-           (and (> (length files) 30)
+           (all-true (> (length files) 30)
                 (every (lambda (file)
                          (multiple-value-bind (tree text) (read-source-file file)
                            (string= (write-source tree) text)))
                        files))))
   (check-none "every file of source in the checkout reads with nothing opaque"
-              (loop for file in (checkout-sources)
-                    when (find :opaque (nodes-in-order (read-quietly (nth-value 1 (read-source-file file))))
-                               :key #'node-kind)
-                      collect (file-namestring file))))
+              (mapcar #'file-namestring
+                      (remove-if-not (lambda (file)
+                                       (find :opaque (nodes-in-order (read-quietly (nth-value 1 (read-source-file file))))
+                                             :key #'node-kind))
+                                     (checkout-sources)))))
 
 ;;; The properties.
 
@@ -396,16 +410,21 @@ RANDOM-SOURCE, describes."
             (and dot (list :dot dot))
             (and end (list :end end)))))
 
+(defun node-as-data (node)
+  "NODE and the nodes under it as a list: (kind label trivia child ...)."
+  (list* (node-kind node) (node-label node) (node-trivia node)
+         (map 'list #'node-as-data (node-children node))))
+
+(defun description-as-data (description)
+  "What NODE-AS-DATA gives for the node DESCRIPTION, from RANDOM-SOURCE,
+describes."
+  (list* (first description) (second description) (description-trivia description)
+         (mapcar #'description-as-data (third description))))
+
 (defun as-described-p (node description)
   "True if NODE is the node DESCRIPTION, from RANDOM-SOURCE, describes:
 the same kind, label and trivia, and children as described one by one."
-  (destructuring-bind (kind label children &rest trivia) description
-    (declare (ignore trivia))
-    (and (eq (node-kind node) kind)
-         (equal (node-label node) label)
-         (equal (node-trivia node) (description-trivia description))
-         (= (length (node-children node)) (length children))
-         (every #'as-described-p (node-children node) children))))
+  (equal (node-as-data node) (description-as-data description)))
 
 (defun lines-and-columns (text offsets)
   "For each of OFFSETS, offsets in code points into TEXT, a list of its
@@ -452,25 +471,29 @@ every other piece of trivia is kept."
     (destructuring-bind (kind label children before dot end) description
       (list kind label (mapcar #'relaid children) (relay before) (relay dot) (relay end)))))
 
-(defun same-as-read-p (node object)
-  "True if NODE, read from standard syntax, stands for OBJECT, what CL:READ
-read from the same text."
+(defun node-shape (node)
+  "The shape of NODE, read from standard syntax, as plain data, the same as
+OBJECT-SHAPE gives for what CL:READ reads from the same text.  'x is the
+list (quote x) to CL:READ, and #'x the list (function x)."
   (let ((label (node-label node))
-        (children (coerce (node-children node) 'list)))
+        (children (map 'list #'node-shape (node-children node))))
     (case (node-kind node)
-      (:list (and (listp object)
-                  (= (length object) (length children))
-                  (every #'same-as-read-p children object)))
-      (:vector (and (simple-vector-p object)
-                    (= (length object) (length children))
-                    (every #'same-as-read-p children (coerce object 'list))))
-      (:symbol (and (symbolp object) (string= (symbol-name object) (string-upcase label))))
-      (:number (and (numberp object) (= object (read-from-string label))))
-      (:string (and (stringp object) (string= object (read-from-string label))))
-      (:quote (and (consp object) (eq (first object) 'quote)
-                   (same-as-read-p (first children) (second object))))
-      (:function (and (consp object) (eq (first object) 'function)
-                      (same-as-read-p (first children) (second object)))))))
+      (:list (cons :list children))
+      (:vector (cons :vector children))
+      (:symbol (list :symbol (string-upcase label)))
+      (:number (list :number (read-from-string label)))
+      (:string (list :string (read-from-string label)))
+      (:quote (list* :list '(:symbol "QUOTE") children))
+      (:function (list* :list '(:symbol "FUNCTION") children)))))
+
+(defun object-shape (object)
+  "The shape of OBJECT, a form CL:READ read, as plain data."
+  (typecase object
+    (list (cons :list (mapcar #'object-shape object)))
+    (string (list :string object))
+    (vector (cons :vector (map 'list #'object-shape object)))
+    (symbol (list :symbol (symbol-name object)))
+    (t (list :number object))))
 
 (defun read-with-cl-read (text)
   "The forms CL:READ reads from TEXT, with standard syntax, nothing
@@ -488,6 +511,10 @@ afterwards."
       (delete-package package))))
 
 (define-group source-properties
+  (check "lines-and-columns counts a surrogate pair held as two characters as one"
+         (let ((text (string-of-codes #xD835 #xDC65 10 #x61)))
+           (or (null text)
+               (equal (lines-and-columns text '(0 1 2 3)) '((1 0) (1 1) (2 0) (2 1))))))
   (check-trials "trials: generated text reads back as it was described"
       (rng size :count 400 :max-size 60)
     (let ((description (random-source rng size)))
@@ -504,7 +531,7 @@ afterwards."
   (check-trials "trials: generated text round-trips"
       (rng size :count 400 :max-size 60)
     (let ((text (source-text (random-source rng size))))
-      (and (round-trip-p text)
+      (all-true (round-trip-p text)
            (string= (write-source (read-quietly text)) text))))
   (check-trials "trials: a change of layout alone gives an equal tree"
       (rng size :count 300 :max-size 60)
@@ -516,5 +543,4 @@ afterwards."
     (let* ((text (source-text (random-source rng size :standard t)))
            (forms (read-with-cl-read text))
            (nodes (coerce (node-children (read-quietly text)) 'list)))
-      (and (= (length forms) (length nodes))
-           (every #'same-as-read-p nodes forms)))))
+      (equal (mapcar #'node-shape nodes) (mapcar #'object-shape forms)))))

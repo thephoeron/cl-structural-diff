@@ -506,9 +506,11 @@ ending first is a failure to the end."
                (incf index 3))
               (t (incf index)))))))
 
-(defun trim-end (start end)
-  "END, moved back over the white space before it, but not past START."
-  (loop while (and (> end start) (whitespace-char-p (char *text* (1- end))))
+(defun trim-end (end)
+  "END, moved back over the white space before it.  It is called only with
+the end of an opaque region, which starts with something other than white
+space, so it stops there at the latest."
+  (loop while (whitespace-char-p (char *text* (1- end)))
         do (decf end))
   end)
 
@@ -556,7 +558,7 @@ becomes :dotted-list."
             (error condition))
           (not-readable (condition)
             (let* ((close (closing-parenthesis at))
-                   (stop (trim-end at close)))
+                   (stop (trim-end close)))
               (push (opaque at stop pieces (not-readable-reason condition)) children)
               (setf end (and (< stop close)
                              (list (list :whitespace (subseq *text* stop close))))
@@ -681,7 +683,7 @@ starts a line, or the length of *TEXT* when there is none."
                   (push child children)
                   (setf index next)))
           (not-readable (condition)
-            (let ((stop (trim-end at (next-top-level-start at))))
+            (let ((stop (trim-end (next-top-level-start at))))
               (push (opaque at stop pieces (not-readable-reason condition)) children)
               (setf index stop))))))
     (make-node :source :children (nreverse children)

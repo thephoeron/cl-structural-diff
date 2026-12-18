@@ -45,7 +45,7 @@ them."
                                             '((:whitespace " ")) nil)
                                       (list :vector "#(" '() nil nil nil))
                                 nil nil '((:comment "; end"))))
-           (and (string= text (format nil "(a '1 )~%; x~%(b . \"c\")#(); end"))
+           (all-true (string= text (format nil "(a '1 )~%; x~%(b . \"c\")#(); end"))
                 (equal ranges '((0 29) (0 7) (1 2) (3 5) (4 5) (12 21) (13 14) (17 20) (21 24))))))
   (check "source-text counts code points, so a surrogate pair is one"
          (equal (nth-value 1 (source-text (list :source nil
@@ -53,15 +53,21 @@ them."
                                                             '() nil nil nil))
                                                 nil nil '((:whitespace " ")))))
                 '((0 3) (0 2))))
+  (check "source-text counts a surrogate pair held as two characters as one code point"
+         (let ((label (string-of-codes #xD835 #xDC65)))
+           (or (null label)
+               (equal (nth-value 1 (source-text (list :source nil (list (list :symbol label '() nil nil nil))
+                                                      nil nil nil)))
+                      '((0 1) (0 1))))))
   (check "one seed gives one description"
          (equal (descriptions-from-seeds 20 30) (descriptions-from-seeds 20 30)))
   (check "a description's root is of kind :source, with nothing before it"
          (every (lambda (size)
                   (every (lambda (description)
-                           (and (eq (first description) :source)
-                                (null (second description))
-                                (null (fourth description))
-                                (null (fifth description))))
+                           (all-true (eq (first description) :source)
+                                (eq nil (second description))
+                                (eq nil (fourth description))
+                                (eq nil (fifth description))))
                          (descriptions-from-seeds 50 size)))
                 '(0 1 5 30)))
   (check-none "every kind of node is drawn"
@@ -85,6 +91,6 @@ them."
                                '(:source :list :vector :symbol :number :string :quote :function
                                  :whitespace))))
   (check "standard text draws every one of its kinds"
-         (null (set-difference '(:list :vector :symbol :number :string :quote :function)
+         (eq nil (set-difference '(:list :vector :symbol :number :string :quote :function)
                                (mapcar #'first (mapcan #'description-nodes
                                                        (descriptions-from-seeds 400 30 :standard t)))))))
