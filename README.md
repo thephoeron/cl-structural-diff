@@ -145,24 +145,25 @@ write a test.
 Continuous integration runs the test suite on GitHub Actions, on Ubuntu
 24.04, on seven implementations, each from its most recent binary release.
 Only SBCL has to pass for a run to pass; every implementation shows its own
-result. These are the results of the run of 2026-12-18 for version 0.0.4,
-commit 60f73d5:
+result. These are the results of the run of 2026-12-18 for version 0.0.5,
+commit e42a73b:
 
-| Implementation | Version | Result |
-| --- | --- | --- |
-| SBCL | 2.6.11 (sbcl.org binary) | passed, 335 of 335 checks |
-| Clozure CL | 1.14 (GitHub release) | passed, 335 of 335 checks |
-| ECL | 21.2.1 (Ubuntu 24.04 package) | passed, 335 of 335 checks |
-| ABCL | 1.9.2 (abcl.org binary) | passed, 335 of 335 checks |
-| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | passed, 335 of 335 checks |
-| CLISP | 2.49.93+ (Ubuntu 24.04 package) | passed, 335 of 335 checks |
-| CMUCL | 21f (common-lisp.net binary) | passed, 335 of 335 checks |
+| Implementation | Version | `char-code-limit` | Result |
+| --- | --- | --- | --- |
+| SBCL | 2.6.11 (sbcl.org binary) | 1114112 | passed, 422 of 422 checks |
+| Clozure CL | 1.14 (GitHub release) | 1114112 | passed, 422 of 422 checks |
+| ECL | 21.2.1 (Ubuntu 24.04 package) | 1114112 | passed, 422 of 422 checks |
+| ABCL | 1.9.2 (abcl.org binary) | 65536 | passed, 422 of 422 checks |
+| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | 1114112 | passed, 422 of 422 checks |
+| CLISP | 2.49.93+ (Ubuntu 24.04 package) | 1114112 | passed, 422 of 422 checks |
+| CMUCL | 21f (common-lisp.net binary) | 65536 | passed, 422 of 422 checks |
 
 Branch coverage and the deliberate breaks are measured on SBCL only, and by
-hand: they are not part of continuous integration yet. For version 0.0.4,
-on SBCL 2.6.11, sb-cover reported 948 of 950 branches taken, with the 2
-others listed because only Lisps whose characters stop at `#xFFFF` can
-take them, and the tests caught 378 of 378 deliberate breaks.
+hand: they are not part of continuous integration yet. For version 0.0.5,
+on SBCL 2.6.11, sb-cover reported 1,324 of 1,328 branches taken, with the 4
+others listed because only Lisps whose characters stop at `#xFFFF`, ABCL
+and CMUCL above, can take them, and the tests caught 517 of 517
+deliberate breaks.
 
 ## About this library
 
