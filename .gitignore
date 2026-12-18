@@ -14,3 +14,6 @@
 # Output of tests/tools/coverage.lisp and tests/tools/deliberate-breaks.lisp
 coverage/
 .breaks/
+
+# Archives of tests/tools/round-trip-corpus.lisp
+.corpus/

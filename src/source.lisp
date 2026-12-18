@@ -578,7 +578,11 @@ becomes :dotted-list."
     (let* ((digits (< (1+ start) index))
            (char (char-downcase (char *text* index)))
            (after (1+ index)))
-      (when (and digits (not (find char "(*ar=#\\")))
+      ;; A number before a standard macro that takes none is an error.  A
+      ;; number before a character the standard leaves undefined is part
+      ;; of a macro this reader doesn't know, which the last clause below
+      ;; reports.
+      (when (and digits (find char "\\':.boxcsp+-"))
         (fail))
       (case char
         (#\\

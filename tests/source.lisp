@@ -53,14 +53,13 @@ tree READ-SOURCE reads from TEXT."
     (dolist (index path (node-source-range node))
       (setf node (aref (node-children node) index)))))
 
-(defmacro this-file ()
-  "The pathname of the file this form is compiled from."
-  (or *compile-file-truename* *load-truename*))
-
+;;; ASDF is the build tool that loads these tests, not a dependency of
+;;; theirs (BUILD-PLAN.md, D2).  It is asked where the checkout is because
+;;; the truename of the file being compiled is the compiled file's on
+;;; ABCL 1.9.2, as seen in CI on 2026-12-18.
 (defparameter *checkout*
-  (merge-pathnames (make-pathname :directory '(:relative :up))
-                   (make-pathname :name nil :type nil :version nil :defaults (this-file)))
-  "The top of the checkout: the directory above the one this file is in.")
+  (asdf:system-source-directory "cl-structural-diff")
+  "The top of the checkout, where the system definition is.")
 
 (defun checkout-file (name)
   "The pathname NAME, a string, under the top of the checkout."
@@ -278,8 +277,8 @@ decoded, or NIL when there is no error."
                 (make-list 21 :initial-element '(:unparseable))))
   (check "every other character after # is a reader macro the reader doesn't know"
          (equal (mapcar (lambda (text) (nth-value 1 (read-quietly text)))
-                        '("(#!x)" "(#?x)" "(#[x])" "(#{x})" "(#d1)" "(#\"x\")" "(#@x)" "(#~x)"))
-                (make-list 8 :initial-element '(:unknown-reader-macro))))
+                        '("(#!x)" "(#?x)" "(#[x])" "(#{x})" "(#d1)" "(#\"x\")" "(#@x)" "(#~x)" "(#6!x)"))
+                (make-list 9 :initial-element '(:unknown-reader-macro))))
   (check "an opaque region signals diff-fallback from :common-lisp to :text"
          (let ((seen '()))
            (handler-bind ((diff-fallback (lambda (condition)
