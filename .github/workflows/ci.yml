@@ -1,0 +1,70 @@
+# Run the cl-structural-diff test suite on seven Common Lisp
+# implementations, each installed from its most recent binary release.
+# The suite needs nothing but the Lisp and the ASDF that comes with it.
+# Each implementation is its own job, so each shows its own result; only
+# SBCL's job decides whether the run passes (the others have
+# continue-on-error, so a failure there still shows on that job but does
+# not fail the run).
+
+name: CI
+
+# Runs only when Lisp code, a system definition or the CI itself changes;
+# Run workflow (workflow_dispatch) starts a run by hand.
+on:
+  push:
+    paths:
+      - '**/*.lisp'
+      - '**/*.asd'
+      - '.github/workflows/**'
+      - '.github/ci/**'
+  pull_request:
+    paths:
+      - '**/*.lisp'
+      - '**/*.asd'
+      - '.github/workflows/**'
+      - '.github/ci/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.lisp }}
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ matrix.lisp != 'sbcl' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lisp: [sbcl, ccl, ecl, abcl, clasp, clisp, cmucl]
+    steps:
+      - name: Check out cl-structural-diff
+        uses: actions/checkout@v4
+
+      - name: Install ${{ matrix.lisp }}
+        # A stalled download or package mirror fails the job here rather
+        # than at the job time limit.
+        timeout-minutes: 20
+        working-directory: ${{ runner.temp }}
+        run: bash "$GITHUB_WORKSPACE/.github/ci/install-${{ matrix.lisp }}.sh"
+
+      # The job passes only when the runner exits with status 0, prints
+      # its line for a pass, and the report has no failed check.  The line
+      # is looked for as well as the status because a Lisp can end with
+      # status 0 after an internal error.
+      - name: Run the tests
+        timeout-minutes: 15
+        run: |
+          run-lisp tests/tools/run-tests.lisp 2>&1 | tee test.log
+          grep -qx 'CL-STRUCTURAL-DIFF-TESTS-PASSED' test.log
+          ! grep -q '^FAIL ' test.log
+
+      - name: Summarize
+        if: always()
+        run: |
+          {
+            grep -m1 '^IMPLEMENTATION:' test.log 2>/dev/null || echo "IMPLEMENTATION: not reached"
+            grep -E '^[0-9]+ checks?: ' test.log 2>/dev/null | tail -n 1 || true
+            if grep -qx 'CL-STRUCTURAL-DIFF-TESTS-PASSED' test.log 2>/dev/null && ! grep -q '^FAIL ' test.log; then echo "Result: passed"; else echo "Result: failed"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
