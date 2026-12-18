@@ -1,0 +1,16 @@
+# Compiled files
+*.fasl
+*.fas
+*.lib
+*.o
+*.abcl
+*.cls
+*.dx64fsl
+*.lx64fsl
+*.x86f
+*.sse2f
+*.faso
+
+# Output of tests/tools/coverage.lisp and tests/tools/deliberate-breaks.lisp
+coverage/
+deliberate-breaks.out
