@@ -17,7 +17,7 @@
 
 (defun edited (edits)
   "For each of EDITS, the tree it makes of the sample tree."
-  (mapcar (lambda (edit) (edit-tree (sample-tree) edit)) edits))
+  (mapcar (lambda (edit) (edited-tree (sample-tree) edit)) edits))
 
 (defun trees-from-seeds (count size)
   "The random trees of at most SIZE nodes from the seeds 0 up to COUNT."
@@ -143,44 +143,44 @@ COUNT."
                       (same-tree-p #\a #\A))
                 '(t t t t t nil nil nil nil nil nil nil nil nil nil nil nil nil nil)))
   ;; Edits.  The sample tree is (a (b c) #(d e) (f . g)).
-  (check "edit-tree: replace puts a tree in place of a node"
+  (check "edited-tree: replace puts a tree in place of a node"
          (same-tree-p (edited '((:replace (1 0) x) (:replace (2 1) (x y)) (:replace (3 1) x)
                                 (:replace (3) #(x)) (:replace () x)))
                       '((a (x c) #(d e) (f . g)) (a (b c) #(d (x y)) (f . g))
                         (a (b c) #(d e) (f . x)) (a (b c) #(d e) #(x)) x)))
-  (check "edit-tree: insert puts a tree among the children of a node"
+  (check "edited-tree: insert puts a tree among the children of a node"
          (same-tree-p (edited '((:insert (1) 1 x) (:insert (1) 0 x) (:insert (2) 2 x)
                                 (:insert () 0 (x)) (:insert () 4 x)))
                       '((a (b x c) #(d e) (f . g)) (a (x b c) #(d e) (f . g))
                         (a (b c) #(d e x) (f . g)) ((x) a (b c) #(d e) (f . g))
                         (a (b c) #(d e) (f . g) x))))
-  (check "edit-tree: delete takes a node out"
+  (check "edited-tree: delete takes a node out"
          (same-tree-p (edited '((:delete (0)) (:delete (3)) (:delete (1 1)) (:delete (2 0))))
                       '(((b c) #(d e) (f . g)) (a (b c) #(d e))
                         (a (b) #(d e) (f . g)) (a (b c) #(e) (f . g)))))
   ;; The path a node moves to is a path in the tree without the node.
-  (check "edit-tree: move takes a node out and puts it in somewhere else"
+  (check "edited-tree: move takes a node out and puts it in somewhere else"
          (same-tree-p (edited '((:move (0) (1) 2) (:move (1 1) () 0) (:move (1) (1) 0)
                                 (:move (0) () 3) (:move (2 0) (2) 1)))
                       '(((b c) #(d e a) (f . g)) (c a (b) #(d e) (f . g))
                         (a #((b c) d e) (f . g)) ((b c) #(d e) (f . g) a)
                         (a (b c) #(e d) (f . g)))))
-  (check "edit-tree: wrap puts a node in a list of its own"
+  (check "edited-tree: wrap puts a node in a list of its own"
          (same-tree-p (edited '((:wrap (1)) (:wrap (0)) (:wrap (2 1)) (:wrap (3 0)) (:wrap ())))
                       '((a ((b c)) #(d e) (f . g)) ((a) (b c) #(d e) (f . g))
                         (a (b c) #(d (e)) (f . g)) (a (b c) #(d e) ((f) . g))
                         ((a (b c) #(d e) (f . g))))))
-  (check "edit-tree: unwrap puts the children of a node in its place"
+  (check "edited-tree: unwrap puts the children of a node in its place"
          (same-tree-p (edited '((:unwrap (1)) (:unwrap (2)) (:unwrap (3)) (:unwrap (0))))
                       '((a b c #(d e) (f . g)) (a (b c) d e (f . g))
                         (a (b c) #(d e) f g) ((b c) #(d e) (f . g)))))
-  (check "edit-tree: an edit of a kind it does not know is an error"
-         (equal (list (signals-p 'error (lambda () (edit-tree (sample-tree) '(:shuffle (0)))))
-                      (signals-p 'error (lambda () (edit-tree (sample-tree) '(:wrap (0))))))
+  (check "edited-tree: an edit of a kind it does not know is an error"
+         (equal (list (signals-p 'error (lambda () (edited-tree (sample-tree) '(:shuffle (0)))))
+                      (signals-p 'error (lambda () (edited-tree (sample-tree) '(:wrap (0))))))
                 '(t nil)))
-  (check "edit-tree: the tree it is given is left as it was"
+  (check "edited-tree: the tree it is given is left as it was"
          (let ((tree (sample-tree)))
-           (mapc (lambda (edit) (edit-tree tree edit))
+           (mapc (lambda (edit) (edited-tree tree edit))
                  '((:replace (2 1) x) (:insert (2) 0 x) (:insert (1) 0 x) (:delete (2 0))
                    (:delete (1 0)) (:move (2 0) (1) 0) (:move (1 0) (2) 0) (:wrap (2 0))
                    (:wrap (3 0)) (:unwrap (1)) (:unwrap (2)) (:replace (3 1) x)))
@@ -211,7 +211,7 @@ COUNT."
       (rng size :count 300 :max-size 30)
     (let ((tree (random-tree rng size)))
       (multiple-value-bind (new edit) (random-edit rng tree 5)
-        (same-tree-p new (edit-tree tree edit)))))
+        (same-tree-p new (edited-tree tree edit)))))
   (check-trials "trials: a random edit leaves the tree it is given as it was"
       (rng size :count 200 :max-size 30)
     (let* ((seed (rng-next rng))
@@ -229,7 +229,7 @@ COUNT."
     (let ((tree (random-tree rng size)))
       (multiple-value-bind (last edits) (random-edits rng tree 4 3)
         (equal (list (length edits)
-                     (same-tree-p last (reduce #'edit-tree edits :initial-value tree)))
+                     (same-tree-p last (reduce #'edited-tree edits :initial-value tree)))
                '(4 t)))))
   (check "random-edits: no edits give the tree itself and no descriptions"
          (let* ((tree (sample-tree))

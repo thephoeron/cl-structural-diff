@@ -59,8 +59,8 @@
   ("conditions: diff-fallback carries the reason and the two kinds of diff"))
  ("a slot of diff-fallback gets another default"
   "src/conditions.lisp"
-  "(reason :initarg :reason :initform nil"
-  "(reason :initarg :reason :initform :unknown"
+  "(reason :initarg :reason :initform nil :reader diff-fallback-reason"
+  "(reason :initarg :reason :initform :unknown :reader diff-fallback-reason"
   ("conditions: the slots of diff-fallback default to NIL"))
  ("the report of diff-fallback swaps from and to"
   "src/conditions.lisp"
@@ -90,12 +90,8 @@
    "exports: every exported symbol has a test that mentions it"))
  ("a layer exports a symbol that has no test"
   "src/package.lisp"
-  "#:cl-structural-diff/matching
-  (:use #:cl #:cl-structural-diff/conditions)
-  (:export)"
-  "#:cl-structural-diff/matching
-  (:use #:cl #:cl-structural-diff/conditions)
-  (:export #:stray)"
+  "(:export #:level-equal-p"
+  "(:export #:stray #:level-equal-p"
   ("exports: every exported symbol has a test that mentions it"))
  ("a layer uses a package from outside the library"
   "src/package.lisp"
@@ -126,7 +122,7 @@
  ("the library's version is not three numbers"
   "cl-structural-diff.asd"
   "with no dependencies.\"
-  :version \"0.0.2\""
+  :version \"0.0.3\""
   "with no dependencies.\"
   :version \"0.1\""
   ("system: the library's version follows Semantic Versioning"
@@ -134,9 +130,9 @@
  ("the test system's version drifts from the library's"
   "cl-structural-diff.asd"
   "and no dependencies.\"
-  :version \"0.0.2\""
-  "and no dependencies.\"
   :version \"0.0.3\""
+  "and no dependencies.\"
+  :version \"0.0.4\""
   ("system: the test system has the library's version"))
  ("the library gains a dependency"
   "cl-structural-diff.asd"
@@ -545,8 +541,8 @@
   ("conditions: circular-structure-error reports without printing the object"))
  ("a layer of the core uses a front end"
   "src/package.lisp"
-  "such as conses, vectors, strings and atoms.\")"
-  "such as conses, vectors, strings and atoms.\")
+  "such as conses, vectors, strings and atoms, and objects back from trees.\")"
+  "such as conses, vectors, strings and atoms, and objects back from trees.\")
 (use-package '#:cl-structural-diff/in-memory '#:cl-structural-diff/edits)"
   ("packages: no package of the core uses a front end"))
 
@@ -1141,7 +1137,7 @@
   "(:list (copy-list tree))"
   "(:list tree)"
   ("tree-generators: tree-children: the elements of a list or vector, the tail of a dotted list last"
-   "tree-generators: edit-tree: the tree it is given is left as it was"))
+   "tree-generators: edited-tree: the tree it is given is left as it was"))
  ("tree-size counts the tree itself twice"
   "tests/generators/trees.lisp"
   "(1+ (reduce #'+ (mapcar #'tree-size (tree-children tree))))"
@@ -1200,13 +1196,13 @@
   "tests/generators/edits.lisp"
   "(update tree path (constantly (first arguments)))"
   "(update tree path (constantly (list (first arguments))))"
-  ("tree-generators: edit-tree: replace puts a tree in place of a node"))
+  ("tree-generators: edited-tree: replace puts a tree in place of a node"))
  ("an insert puts the tree in twice"
   "tests/generators/edits.lisp"
   "(list (second arguments))"
   "(list (second arguments) (second arguments))"
-  ("tree-generators: edit-tree: insert puts a tree among the children of a node"
-   "tree-generators: edit-tree: move takes a node out and puts it in somewhere else"))
+  ("tree-generators: edited-tree: insert puts a tree among the children of a node"
+   "tree-generators: edited-tree: move takes a node out and puts it in somewhere else"))
  ("an insert puts the tree one place too late"
   "tests/generators/edits.lisp"
   "(append (subseq children 0 (first arguments))
@@ -1215,7 +1211,7 @@
   "(append (subseq children 0 (min (length children) (1+ (first arguments))))
                                     (list (second arguments))
                                     (subseq children (min (length children) (1+ (first arguments)))))"
-  ("tree-generators: edit-tree: insert puts a tree among the children of a node"))
+  ("tree-generators: edited-tree: insert puts a tree among the children of a node"))
  ("a delete takes out the first child whatever the path"
   "tests/generators/edits.lisp"
   "(:delete
@@ -1228,37 +1224,37 @@
                           (lambda (children)
                             (append (subseq children 0 0)
                                     (subseq children 1)))))"
-  ("tree-generators: edit-tree: delete takes a node out"))
+  ("tree-generators: edited-tree: delete takes a node out"))
  ("a move puts the node first wherever it is sent"
   "tests/generators/edits.lisp"
   "(list :insert (first arguments) (second arguments)"
   "(list :insert (first arguments) 0"
-  ("tree-generators: edit-tree: move takes a node out and puts it in somewhere else"))
+  ("tree-generators: edited-tree: move takes a node out and puts it in somewhere else"))
  ("a move leaves the node where it was too"
   "tests/generators/edits.lisp"
-  "(edit-tree (edit-tree tree (list :delete path))"
-  "(edit-tree (edit-tree tree (list :wrap '()))"
-  ("tree-generators: edit-tree: move takes a node out and puts it in somewhere else"))
+  "(edited-tree (edited-tree tree (list :delete path))"
+  "(edited-tree (edited-tree tree (list :wrap '()))"
+  ("tree-generators: edited-tree: move takes a node out and puts it in somewhere else"))
  ("a wrap wraps twice"
   "tests/generators/edits.lisp"
   "(update tree path #'list))"
   "(update tree path (lambda (node) (list (list node)))))"
-  ("tree-generators: edit-tree: wrap puts a node in a list of its own"))
+  ("tree-generators: edited-tree: wrap puts a node in a list of its own"))
  ("an unwrap drops the children"
   "tests/generators/edits.lisp"
   "(tree-children (nth place children))"
   "'()"
-  ("tree-generators: edit-tree: unwrap puts the children of a node in its place"))
+  ("tree-generators: edited-tree: unwrap puts the children of a node in its place"))
  ("an edit of a kind that is not known does nothing"
   "tests/generators/edits.lisp"
   "(error \"~S is not an edit this generator knows.\" edit)"
   "tree"
-  ("tree-generators: edit-tree: an edit of a kind it does not know is an error"))
+  ("tree-generators: edited-tree: an edit of a kind it does not know is an error"))
  ("an edit changes the vector it is given"
   "tests/generators/edits.lisp"
   "(:vector (coerce children 'simple-vector))"
   "(:vector (replace tree children) (coerce children 'simple-vector))"
-  ("tree-generators: edit-tree: the tree it is given is left as it was"))
+  ("tree-generators: edited-tree: the tree it is given is left as it was"))
  ("random-edit never unwraps"
   "tests/generators/edits.lisp"
   "(aref #(:replace :insert :delete :move :wrap :unwrap) (rng-below rng 6))"
@@ -1267,8 +1263,8 @@
    "tree-generators: random-edit: every kind of edit is made"))
  ("random-edit describes another edit than the one it made"
   "tests/generators/edits.lisp"
-  "(values (edit-tree tree edit) edit)"
-  "(values (edit-tree tree edit) (list :wrap '()))"
+  "(values (edited-tree tree edit) edit)"
+  "(values (edited-tree tree edit) (list :wrap '()))"
   ("tree-generators: random-edit: the same answers on every implementation"
    "tree-generators: random-edit: every kind of edit is made"
    "tree-generators: trials: the description of a random edit makes the same tree again"))
@@ -1279,8 +1275,8 @@
   ("tree-generators: random-edit: a tree that is an atom is replaced or wrapped"))
  ("random-edit changes the tree it is given"
   "tests/generators/edits.lisp"
-  "(values (edit-tree tree edit) edit)"
-  "(values (edit-tree tree edit) (progn (when (consp tree) (setf (car tree) :changed)) edit))"
+  "(values (edited-tree tree edit) edit)"
+  "(values (edited-tree tree edit) (progn (when (consp tree) (setf (car tree) :changed)) edit))"
   ("tree-generators: trials: a random edit leaves the tree it is given as it was"))
  ("random-edit inserts a tree much larger than asked for"
   "tests/generators/edits.lisp"
@@ -1299,4 +1295,604 @@
   "(dotimes (index count)"
   "(dotimes (index (1+ count))"
   ("tree-generators: trials: random edits are described in order, each against the tree before it"
-   "tree-generators: random-edits: no edits give the tree itself and no descriptions")))
+   "tree-generators: random-edits: no edits give the tree itself and no descriptions"))
+
+ ;;; The conditions of matching and edit scripts.
+ ("edit-error is made a type-error"
+  "src/conditions.lisp"
+  "(define-condition edit-error (structural-diff-error)"
+  "(define-condition edit-error (structural-diff-error type-error)"
+  ("conditions: edit-error is an error under the root and not a type-error"))
+ ("edit-error's edit defaults to :none"
+  "src/conditions.lisp"
+  "((edit :initarg :edit :initform nil :reader edit-error-edit"
+  "((edit :initarg :edit :initform :none :reader edit-error-edit"
+  ("conditions: edit-error carries the edit and the reason, which default to NIL"))
+ ("edit-error's report says less"
+  "src/conditions.lisp"
+  "\"An edit doesn't fit the tree or is malformed: ~(~A~).\""
+  "\"An edit doesn't fit the tree: ~(~A~).\""
+  ("conditions: edit-error reports the reason and not the edit"))
+
+ ;;; The packages, again.
+ ("a layer of the core takes in a symbol of a front end"
+  "src/package.lisp"
+  "such as conses, vectors, strings and atoms, and objects back from trees.\")"
+  "such as conses, vectors, strings and atoms, and objects back from trees.\")
+(import 'cl-structural-diff/in-memory:node-from-object '#:cl-structural-diff/edits)"
+  ("packages: no package of the core has a symbol of a front end or an output"))
+
+ ;;; Labels.
+ ("labels are compared by EQ"
+  "src/nodes.lisp"
+  "(and (stringp b) (string= a b))"
+  "(eq a b)"
+  ("matching: strings are paired by STRING=, so equal strings are not edits"))
+
+ ;;; Objects back from trees.
+ ("object-from-node puts the last element of a dotted list in twice"
+  "src/in-memory.lisp"
+  "(dolist (part (rest (reverse parts)) result)"
+  "(dolist (part (reverse parts) result)"
+  ("objects-from-trees: object-from-node gives back each sort of object"
+   "objects-from-trees: trials: object-from-node undoes node-from-object"))
+ ("object-from-node makes an adjustable vector"
+  "src/in-memory.lisp"
+  "(:vector (make-array (length parts) :initial-contents parts))"
+  "(:vector (make-array (length parts) :initial-contents parts :adjustable t))"
+  ("objects-from-trees: a vector comes back as a simple vector of its elements"))
+ ("object-from-node gives back the label of a string node"
+  "src/in-memory.lisp"
+  "(:string (copy-seq label))"
+  "(:string label)"
+  ("objects-from-trees: the object is made new, and a string is a copy"))
+ ("object-from-node does not know a leaf of kind :object"
+  "src/in-memory.lisp"
+  "((:symbol :number :character :object) label)"
+  "((:symbol :number :character) label)"
+  ("objects-from-trees: a leaf of kind :object comes back as the object itself"))
+ ("object-from-node hands the parts of an instance over backwards"
+  "src/in-memory.lisp"
+  "(funcall make-instance label parts)"
+  "(funcall make-instance label (reverse parts))"
+  ("objects-from-trees: an instance is made by the function given, from its class name and parts"))
+ ("object-from-node names the class, not the kind, of an instance it can't make"
+  "src/in-memory.lisp"
+  "(error 'structural-diff-type-error :datum kind"
+  "(error 'structural-diff-type-error :datum label"
+  ("objects-from-trees: an instance with no function to make it is a type error"))
+ ("object-from-node signals an error that is not a type error on a kind it does not make"
+  "src/in-memory.lisp"
+  "(t (error 'structural-diff-type-error"
+  "(t (error 'structural-diff-error"
+  ("objects-from-trees: a node of a kind the front end does not make is a type error"))
+
+ ;;; Matching.
+ ("identical subtrees are not looked for"
+  "src/matching.lisp"
+  "    (dolist (occ targets)"
+  "    (dolist (occ '())"
+  ("matching: a subtree smaller than MIN-SIZE is not matched across the tree"))
+ ("an identical subtree at the same path is not preferred"
+  "src/matching.lisp"
+  "(best (or (find (occ-path occ) candidates :key #'occ-path :test #'equal)"
+  "(best (or nil"
+  ("matching: of equal subtrees of the base, the one at the same path is taken first"))
+ ("an identical subtree under the partner of the parent is not preferred"
+  "src/matching.lisp"
+  "(find (occ-partner parent) candidates :key #'occ-parent)"
+  "nil"
+  ("matching: then a child of the partner of the parent"))
+ ("identical subtrees are taken last first"
+  "src/matching.lisp"
+  "(reverse (gethash (node-hash node) by-hash))"
+  "(gethash (node-hash node) by-hash)"
+  ("matching: then the first a reader meets"))
+ ("identical subtrees are matched in the order a reader meets them, not largest first"
+  "src/matching.lisp"
+  "(setf targets (stable-sort (nreverse targets) #'> :key #'occ-size))"
+  "(setf targets (nreverse targets))"
+  ("matching: the largest subtree is matched first"))
+ ("min-size is ignored"
+  "src/matching.lisp"
+  "(match-identical base-root target-root min-size level)"
+  "(match-identical base-root target-root 1 level)"
+  ("matching: a subtree smaller than MIN-SIZE is not matched across the tree"))
+ ("nodes of different kinds may be paired"
+  "src/matching.lisp"
+  "(and (eq (node-kind x) (node-kind y))"
+  "(and t"
+  ("matching: two nodes are paired only when they have the same kind and label"))
+ ("level 1 compares nodes by EQ"
+  "src/matching.lisp"
+  "  (:method ((level (eql 1)) a b)
+    (node-equal a b))"
+  "  (:method ((level (eql 1)) a b)
+    (eq a b))"
+  ("matching: equivalent-p: level 1 is node-equal, so layout does not count"))
+ ("aligning children keeps none of the middle"
+  "src/matching.lisp"
+  "(push (cons (+ start i) (+ start j)) middle)"
+  "(progn i j)"
+  ("matching: children that line up stay, and the rest are inserted, deleted or replaced"))
+ ("equal children left over are not paired"
+  "src/matching.lisp"
+  "                 (when x
+                   (pair-subtrees x y)))))"
+  "                 (when x
+                   (progn x y)))))"
+  ("matching: equal children that don't line up are moved"))
+ ("the exact tree edit distance pairs nothing"
+  "src/matching.lisp"
+  "      (pair (car pair) (cdr pair)))))"
+  "      (progn pair))))"
+  ("matching: a child that is paired is matched in turn, and so on down"
+   "matching: under the budget, the exact tree edit distance pairs what is left"))
+ ("wraps are not looked for"
+  "src/matching.lisp"
+  "    (match-runs target-gap base-gap level)
+"
+  "    (progn target-gap)
+"
+  ("matching: a new node around a run of nodes is a wrap"))
+ ("unwraps are not looked for"
+  "src/matching.lisp"
+  "    (match-runs base-gap target-gap level)
+"
+  "    (progn base-gap)
+"
+  ("matching: a node taken away from around its children is an unwrap"))
+ ("every gap is over the budget"
+  "src/matching.lisp"
+  "                (getf context :budget))"
+  "                (* 0 (getf context :budget)))"
+  ("matching: under the budget, the exact tree edit distance pairs what is left"
+   "matching: a replace that is not over the budget signals nothing"))
+ ("the threshold is ignored"
+  "src/matching.lisp"
+  "(>= s (getf context :threshold))"
+  "(>= s 0)"
+  ("matching: over the budget, nodes less similar than the threshold are replaced"))
+ ("the last of equally similar nodes is taken"
+  "src/matching.lisp"
+  "(> s best-similarity)"
+  "(>= s best-similarity)"
+  ("matching: over the budget, the first of equally similar nodes is taken"))
+ ("nodes paired by similarity are not matched in turn"
+  "src/matching.lisp"
+  "(match-pair best y context)"
+  "(progn best y context)"
+  ("matching: over the budget, nodes are paired by similarity and matched in turn"))
+ ("what is left over in a gap over the budget is not marked"
+  "src/matching.lisp"
+  "(setf (occ-forced occ) t)"
+  "(setf (occ-forced occ) nil)"
+  ("matching: a replace over the budget signals diff-fallback and says so"
+   "edit-scripts: the provenance of a replace over the budget names the fallback"))
+ ("similarity counts the subtrees in common once, not twice"
+  "src/matching.lisp"
+  "(/ (* 2 common) total)"
+  "(/ common total)"
+  ("matching: similarity: equal trees give 1, trees with nothing in common give 0"
+   "matching: similarity: the Dice coefficient of the subtrees, as a rational"))
+ ("similarity counts only the subtrees of its first argument"
+  "src/matching.lisp"
+  "      (incf total)
+      (when (plusp (gethash hash counts 0))"
+  "      (when (plusp (gethash hash counts 0))"
+  ("matching: similarity is the same both ways"
+   "matching: similarity: the Dice coefficient of the subtrees, as a rational"))
+ ("a level with no method names another datum"
+  "src/matching.lisp"
+  "(error 'structural-diff-type-error :datum level :expected-type '(eql 1))"
+  "(error 'structural-diff-type-error :datum :level :expected-type '(eql 1))"
+  ("matching: a level with no method is a type error, in equivalent-p and diff"))
+ ("equivalent-p is always at level 1"
+  "src/matching.lisp"
+  "  (level-equal-p level a b))"
+  "  (level-equal-p 1 a b))"
+  ("matching: a level is a method on level-equal-p, and diff and equivalent-p use it"))
+ ("the matcher is always at level 1"
+  "src/matching.lisp"
+  "(context (list :threshold threshold :budget budget :level level))"
+  "(context (list :threshold threshold :budget budget :level 1))"
+  ("matching: a level is a method on level-equal-p, and diff and equivalent-p use it"))
+ ("equal hashes are taken for identical subtrees"
+  "src/matching.lisp"
+  "(not (level-equal-p level (occ-node candidate) node))"
+  "nil"
+  ("matching: hash values never choose: trees whose hashes all collide give the same script"))
+ ("every other diff is over the budget"
+  "src/matching.lisp"
+  "(context (list :threshold threshold :budget budget :level level))"
+  "(context (list :threshold threshold
+                       :budget (if (evenp (setf (get 'match-trees 'calls)
+                                                (1+ (get 'match-trees 'calls 0))))
+                                   budget
+                                   0)
+                       :level level))"
+  ("matching: the same trees give the same script every time"))
+ ("an insert costs 2 in the tree edit distance"
+  "src/matching.lisp"
+  "(constantly 1) (constantly 1)"
+  "(constantly 1) (constantly 2)"
+  ("matching: tree edit distance: the example of Zhang and Shasha's paper is 2"
+   "properties: trials: a script with its moves counted as deletes and inserts costs no less than the tree edit distance"))
+ ("a rename costs 2 in the tree edit distance"
+  "src/matching.lisp"
+  "(lambda (x y) (if (pairable-p x y) 0 1))"
+  "(lambda (x y) (if (pairable-p x y) 0 2))"
+  ("matching: tree edit distance: a rename costs 1 and an equal tree costs nothing"))
+ ("identical subtrees are paired without their children"
+  "src/matching.lisp"
+  "(pair-subtrees best occ)"
+  "(pair best occ)"
+  ("matching: identical subtrees are matched wherever they sit, so they move"))
+
+ ;;; Edit scripts and the edit operations.
+ ("diff does not check the level before it starts"
+  "src/edits.lisp"
+  "  (level-equal-p level base base)
+"
+  ""
+  ("matching: a level with no method is a type error, in equivalent-p and diff"))
+ ("the regions of a diff are a list in a list"
+  "src/edits.lisp"
+  "(make-edit-script edits (equal-regions target provenance level))"
+  "(make-edit-script edits (list (equal-regions target provenance level)))"
+  ("edit-scripts: a diff is an edit script of edits and equal regions"))
+ ("an edit's shape and provenance change places"
+  "src/edits.lisp"
+  "(:constructor make-edit (kind path place tree shape provenance))"
+  "(:constructor make-edit (kind path place tree provenance shape))"
+  ("edit-scripts: an edit has a kind, a path, a place, a tree, a shape and a provenance"))
+ ("only leaves are equal regions"
+  "src/edits.lisp"
+  "(if (and partner (level-equal-p level (occ-node partner) (occ-node occ)))"
+  "(if (and partner (zerop (length (occ-children occ))))"
+  ("edit-scripts: the equal regions are the largest subtrees that are the same in both"
+   "edit-scripts: equal trees give no edits and one region, the root"))
+ ("trivia are not compared at the top"
+  "src/edits.lisp"
+  "(or (not (equal (node-trivia a) (node-trivia b)))"
+  "(or nil"
+  ("edit-scripts: a region whose trivia differ says that its layout changed, and is no edit"))
+ ("diff drops the definition"
+  "src/edits.lisp"
+  "(make-provenance :definition definition :level level)"
+  "(make-provenance :definition nil :level level)"
+  ("edit-scripts: every edit and region records the definition, the granularity and the level"))
+ ("a forced replace gets the ordinary provenance"
+  "src/edits.lisp"
+  "(if (occ-forced slot) forced provenance)"
+  "provenance"
+  ("edit-scripts: the provenance of a replace over the budget names the fallback"))
+ ("diff does not check the budget"
+  "src/edits.lisp"
+  "for datum in (list min-size threshold budget)"
+  "for datum in (list min-size threshold 0)"
+  ("edit-scripts: diff checks its arguments: a type error names the one that is wrong"))
+ ("children left over facing each other are not replaced"
+  "src/edits.lisp"
+  "                       do (setf (gethash item replaced) slot))"
+  "                       do (progn slot item))"
+  ("matching: nodes left over facing each other under the budget are replaced"))
+ ("what is left over is never deleted"
+  "src/edits.lisp"
+  "(unless (or (occ-partner slot) (occ-edit slot))"
+  "(unless (or (occ-partner slot) (occ-edit slot) t)"
+  ("matching: a gap with nothing left over on one side is only inserts or only deletes"))
+ ("no child keeps its place"
+  "src/edits.lisp"
+  "do (setf (occ-stays (aref items k)) t)"
+  "do (setf (occ-stays (aref items k)) nil)"
+  ("matching: children that line up stay, and the rest are inserted, deleted or replaced"
+   "pinned-scripts: small diffs give the same scripts on every implementation"
+   "pinned-scripts: random diffs give the same scripts on every implementation"
+   "properties: trials: (diff a a) is empty"))
+ ("a wrap must bring children of its own"
+  "src/edits.lisp"
+  "(zerop (length (node-children (edit-tree edit))))"
+  "(plusp (length (node-children (edit-tree edit))))"
+  ("matching: a new node around a run of nodes is a wrap"
+   "rendering: a wrap shows what it takes in, and an unwrap what it lets go, with no moves"))
+ ("an unwrap's children may land apart or in another order"
+  "src/edits.lisp"
+  "(search moves (remove-if-not (lambda (other)
+                                                     (equal (edit-place other) place))
+                                                   edits))"
+  "t"
+  ("matching: children that land in another order, or apart, are no unwrap"))
+ ("an unwrap is marked as a wrap"
+  "src/edits.lisp"
+  "(setf (edit-shape e) :unwrap)"
+  "(setf (edit-shape e) :wrap)"
+  ("matching: a node taken away from around its children is an unwrap"))
+ ("a replace takes away and puts nothing in"
+  "src/edits.lisp"
+  "(push (cons (edit-tree edit) (list nil)) pieces)"
+  "nil"
+  ("applying-edits: each kind of edit does what it says"
+   "applying-edits: every path is a path of the base, whatever comes before it"))
+ ("edits that land in one gap land last first"
+  "src/edits.lisp"
+  "(setf (gethash key landings) (nreverse list))"
+  "(setf (gethash key landings) list)"
+  ("applying-edits: edits that land in one gap land in the order of the script"
+   "properties: trials: applying (diff a b) to a gives b"))
+ ("a move into an insert that is not there is an error"
+  "src/edits.lisp"
+  "                   (values key occ)))))"
+  "                   (bad-edit edit :no-such-node)))))"
+  ("applying-edits: a move lands inside an insert, and where the insert would be without it"))
+ ("a move may not leave a node that is deleted"
+  "src/edits.lisp"
+  "                                (not (eq (edit-kind edit) :move))))"
+  "                                t))"
+  ("applying-edits: a move takes its subtree out of a node that is deleted"
+   "rendering: a move out of a node that is deleted is marked inside the deleted node"))
+ ("only an edit script will do, not a list of edits"
+  "src/edits.lisp"
+  "(let ((edits (if (typep script 'edit-script) (script-edits script) script)))"
+  "(let ((edits (script-edits script)))"
+  ("rendering: no edits give the base back as an object, and a list of edits will do"
+   "inverting: the inverse of no edits is no edits"))
+ ("a node is always made anew"
+  "src/edits.lisp"
+  "(if (and (= (length children) (length (node-children node)))"
+  "(if (and nil (= (length children) (length (node-children node)))"
+  ("applying-edits: the base is not changed, and what stays is shared"))
+ ("a path that leads nowhere is out of range"
+  "src/edits.lisp"
+  "              (bad-edit edit :no-such-node))
+            (when (and (eq occ root)"
+  "              (bad-edit edit :out-of-range))
+            (when (and (eq occ root)"
+  ("applying-edits: a path that leads nowhere is an edit error"
+   "applying-edits: an edit changed by hand into one that makes no sense is an edit error"))
+ ("a gap out of range is no such node"
+  "src/edits.lisp"
+  "                 (bad-edit edit :out-of-range))
+               (values (list :at occ gap) occ)"
+  "                 (bad-edit edit :no-such-node))
+               (values (list :at occ gap) occ)"
+  ("applying-edits: a gap out of range is an edit error"))
+ ("an edit given twice has another reason"
+  "src/edits.lisp"
+  "        (bad-edit edit :twice))
+      (setf (gethash edit present) t))"
+  "        (bad-edit edit :frob))
+      (setf (gethash edit present) t))"
+  ("applying-edits: two edits on one node, or one edit given twice, is an edit error"))
+ ("an edit on the root has another reason"
+  "src/edits.lisp"
+  "(bad-edit edit :root))"
+  "(bad-edit edit :twice))"
+  ("applying-edits: an edit on the root other than a replace is an edit error"))
+ ("an edit inside what is removed has another reason"
+  "src/edits.lisp"
+  "                   (bad-edit edit :inside-removed)))
+        (loop for occ = (gethash edit under)"
+  "                   (bad-edit edit :frob)))
+        (loop for occ = (gethash edit under)"
+  ("applying-edits: an edit on or into what is deleted or replaced is an edit error"))
+ ("a move into itself has another reason"
+  "src/edits.lisp"
+  "                   (bad-edit edit :cycle))
+                 (when other"
+  "                   (bad-edit edit :frob))
+                 (when other"
+  ("applying-edits: a move into itself, or two moves into each other, is an edit error"))
+ ("an insert inside an insert is allowed"
+  "src/edits.lisp"
+  "(when (and (eq kind :insert) (eq (first key) :in))"
+  "(when nil"
+  ("applying-edits: a place that is not a place, or an insert inside an insert, is malformed"))
+ ("an insert of what is not a node is allowed"
+  "src/edits.lisp"
+  "(or (member kind '(:delete :move)) (typep (edit-tree edit) 'node))"
+  "t"
+  ("applying-edits: an edit changed by hand into one that makes no sense is an edit error"))
+ ("a script that is not a list names itself in a list"
+  "src/edits.lisp"
+  "      (error 'structural-diff-type-error :datum script
+                                         :expected-type '(or edit-script list))"
+  "      (error 'structural-diff-type-error :datum (list script)
+                                         :expected-type '(or edit-script list))"
+  ("applying-edits: apply-edits checks the types of its arguments"))
+ ("what is not a node is named in a list"
+  "src/edits.lisp"
+  "(error 'structural-diff-type-error :datum object :expected-type 'node)"
+  "(error 'structural-diff-type-error :datum (list object) :expected-type 'node)"
+  ("inverting: invert checks its arguments as apply-edits does"
+   "edit-scripts: diff checks its arguments: a type error names the one that is wrong"
+   "rendering: edits that don't fit, and what is not a node or a script, are errors"))
+ ("invert makes the script the wrong way round"
+  "src/edits.lisp"
+  "(script-from-matching new-base new-target provenance level)"
+  "(script-from-matching new-target new-base provenance level)"
+  ("inverting: the inverse of a diff makes the target back into the base"
+   "inverting: the inverse of a script made by hand undoes it"
+   "properties: trials: the inverse of (diff a b) makes b back into a"))
+ ("invert drops the definition"
+  "src/edits.lisp"
+  "                               (make-provenance :definition (provenance-definition old)"
+  "                               (make-provenance :definition nil"
+  ("inverting: the inverse keeps the definition and the level"
+   "inverting: the inverse of no edits is no edits"))
+ ("every two edits overlap"
+  "src/edits.lisp"
+  "(or (and source (edit-source b) (equal source (edit-source b)))"
+  "(or t"
+  ("overlapping: edits on different nodes don't overlap"))
+ ("two edits on one node overlap only when their paths are one object"
+  "src/edits.lisp"
+  "(equal source (edit-source b))"
+  "(and (equal source (edit-source b)) (eq (edit-kind a) (edit-kind b)))"
+  ("overlapping: two edits on one node overlap"))
+ ("landing under what is removed is no overlap"
+  "src/edits.lisp"
+  "(and removed landing (under-p removed landing))"
+  "nil"
+  ("overlapping: an edit on or into a node that is deleted or replaced overlaps, either way round"
+   "properties: trials: any subset of edits that don't overlap applies to a tree"))
+ ("a move out of a deleted node overlaps it"
+  "src/edits.lisp"
+  "(not (and (eq (edit-kind b) :delete) (eq (edit-kind a) :move)))"
+  "t"
+  ("overlapping: a move out of a node that is deleted does not overlap"))
+ ("a move into an insert does not overlap it"
+  "src/edits.lisp"
+  "(eq (second (edit-place a)) b)"
+  "nil"
+  ("overlapping: a move into an insert overlaps the insert"))
+ ("edits-overlap-p always names its first argument"
+  "src/edits.lisp"
+  ":datum (if (typep a 'edit) b a) :expected-type 'edit"
+  ":datum a :expected-type 'edit"
+  ("overlapping: edits-overlap-p is a type error on what is not an edit"))
+ ("the granularity is printed as another keyword"
+  "src/edits.lisp"
+  "(printable (provenance-granularity provenance))"
+  "(printable :nodes)"
+  ("printing-scripts: a script prints as plain data"))
+ ("the position of an insert is printed one too high"
+  "src/edits.lisp"
+  "(list* :in position (cddr place))"
+  "(list* :in (1+ position) (cddr place))"
+  ("printing-scripts: an insert that a move lands in is written as its position"
+   "properties: trials: a script read back from its print applies the same"))
+ ("the source range is printed under another key"
+  "src/edits.lisp"
+  "(list :source-range (printable (node-source-range node))))"
+  "(list :range (printable (node-source-range node))))"
+  ("printing-scripts: the source range and the trivia of a node are printed when they are there"))
+ ("a provenance is read back at level 2"
+  "src/edits.lisp"
+  ":level level :fallback fallback)"
+  ":level 2 :fallback fallback)"
+  ("printing-scripts: a script read back prints the same and applies the same"))
+ ("the kind of a node is printed as a vector"
+  "src/edits.lisp"
+  "(list :node (printable (node-kind node))"
+  "(list :node (vector (node-kind node))"
+  ("printing-scripts: the printed script reads back under standard I/O syntax"))
+ ("an uninterned symbol counts as printable"
+  "src/edits.lisp"
+  "(symbol (and (symbol-package object) t))"
+  "(symbol t)"
+  ("printing-scripts: what does not print readably is a type error"
+   "printing-scripts: a label that does not print readably, wherever it is in a list, is a type error"))
+ ("a form of another kind is read as a script"
+  "src/edits.lisp"
+  "(unless (and (eql (proper-length form) 3) (eq (first form) :edit-script)"
+  "(unless (and (eql (proper-length form) 3)"
+  ("printing-scripts: a form of another shape is an edit error that names the part that is wrong"))
+ ("a region read back never says that its layout changed"
+  "src/edits.lisp"
+  "(and (fourth region-form) t)"
+  "nil"
+  ("printing-scripts: a region read back says whether its layout changed, as T or NIL"))
+ ("a move into an insert that is not in the script has another reason"
+  "src/edits.lisp"
+  "                                         (bad-edit edit :malformed))
+                                       (list* :in position"
+  "                                         (bad-edit edit :frob))
+                                       (list* :in position"
+  ("printing-scripts: a script whose move lands in an insert that is not in it can't be printed"))
+ ("a delete keeps the child"
+  "src/edits.lisp"
+  "((null edit)"
+  "((or (null edit) (eq (edit-kind edit) :delete))"
+  ("applying-edits: each kind of edit does what it says"
+   "applying-edits: every path is a path of the base, whatever comes before it"))
+ ("an empty script is not empty"
+  "src/edits.lisp"
+  "(let ((edits (if (typep script 'edit-script) (script-edits script) script)))"
+  "(let ((edits (if (typep script 'edit-script) (or (script-edits script) (list :none)) script)))"
+  ("applying-edits: an edit list and an empty script leave the tree as it is"))
+
+ ;;; The marker tree.
+ ("an insert is marked with two pluses"
+  "src/rendering.lisp"
+  "(:insert (format stream \"{+ ~S}\" (first parts)))"
+  "(:insert (format stream \"{++ ~S}\" (first parts)))"
+  ("rendering: an insert, a delete and a replace are marked where they happen"))
+ ("a replace of the root is shown the wrong way round"
+  "src/rendering.lisp"
+  "(list (plain base) (plain (edit-tree replacement)))"
+  "(list (plain (edit-tree replacement)) (plain base))"
+  ("rendering: a replace of the root is a marker in place of the tree"))
+ ("moves are numbered by twos"
+  "src/rendering.lisp"
+  "(setf (gethash edit numbers) (incf count))"
+  "(setf (gethash edit numbers) (incf count 2))"
+  ("rendering: a move is marked where it leaves and where it lands, numbered in script order"
+   "rendering: a marker has a kind, a number and parts"))
+ ("a moved node shows its changes where it leaves"
+  "src/rendering.lisp"
+  "(list (plain (occ-node occ)))"
+  "(list (from-base occ))"
+  ("rendering: a moved node shows its own changes where it lands and as it was where it leaves"))
+ ("a deleted node is shown as it was"
+  "src/rendering.lisp"
+  "nil (list (from-base occ)))))))))"
+  "nil (list (plain (occ-node occ))))))))))"
+  ("rendering: a move out of a node that is deleted is marked inside the deleted node"))
+ ("an unwrap is shown as a delete"
+  "src/rendering.lisp"
+  "(if (eq (edit-shape edit) :unwrap) :unwrap :delete)"
+  "(if (eq (edit-shape edit) :unwrap) :delete :delete)"
+  ("rendering: a wrap shows what it takes in, and an unwrap what it lets go, with no moves"))
+ ("a wrap loses what it takes in"
+  "src/rendering.lisp"
+  "(:wrap (list moved))"
+  "(:wrap '())"
+  ("rendering: a wrap shows what it takes in, and an unwrap what it lets go, with no moves"))
+ ("nothing lands inside an insert"
+  "src/rendering.lisp"
+  "append (landed (list :in insert path gap))"
+  "append '()"
+  ("rendering: a move into an insert is marked inside the insert"))
+ ("a vector is shown as a list"
+  "src/rendering.lisp"
+  "(object-from-parts (node-kind node) (node-label node) parts nil)"
+  "(object-from-parts (if (eq (node-kind node) :vector) :list (node-kind node))
+                         (node-label node) parts nil)"
+  ("rendering: vectors and dotted lists keep their shape"))
+ ("an instance marker loses its class"
+  "src/rendering.lisp"
+  "(make-marker :instance nil (cons (node-label node) parts))"
+  "(make-marker :instance nil parts)"
+  ("rendering: an instance is shown as a marker with its class and its parts"))
+ ("a marker prints its own way even readably"
+  "src/rendering.lisp"
+  "(if *print-readably*"
+  "(if nil"
+  ("rendering: printed readably, a marker is a structure that reads back"))
+ ("a marker has no keyword constructor, so #S can't read it back"
+  "src/rendering.lisp"
+  "                   (:constructor make-marker-from-keys)
+"
+  ""
+  ("rendering: printed readably, a marker is a structure that reads back"))
+ ("render-markers takes only a script"
+  "src/rendering.lisp"
+  "(let ((edits (edit-list script))"
+  "(let ((edits (script-edits script))"
+  ("rendering: no edits give the base back as an object, and a list of edits will do"))
+ ("render-markers does not check deletes"
+  "src/rendering.lisp"
+  "(prepare base edits)"
+  "(prepare base (remove-if (lambda (edit) (eq (edit-kind edit) :delete)) edits))"
+  ("rendering: edits that don't fit, and what is not a node or a script, are errors"))
+ ("render-markers makes a marker of a node of a kind it does not know"
+  "src/rendering.lisp"
+  "(if (eq (node-kind node) :instance)"
+  "(if (member (node-kind node) '(:instance :paragraph))"
+  ("rendering: a node of a kind the front end does not make is a type error"))
+ ("a character leaf cannot be rendered"
+  "src/rendering.lisp"
+  "(object-from-parts (node-kind node) (node-label node) parts nil)"
+  "(if (characterp (node-label node)) (error \"a character\") (object-from-parts (node-kind node) (node-label node) parts nil))"
+  ("rendering: trials: every diff of random trees renders")))

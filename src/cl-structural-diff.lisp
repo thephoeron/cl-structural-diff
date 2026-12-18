@@ -19,6 +19,7 @@
                   #:cl-structural-diff/nodes
                   #:cl-structural-diff/matching
                   #:cl-structural-diff/edits
-                  #:cl-structural-diff/in-memory))
+                  #:cl-structural-diff/in-memory
+                  #:cl-structural-diff/rendering))
     (do-external-symbols (symbol (find-package name))
       (export (list symbol) '#:cl-structural-diff))))

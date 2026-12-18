@@ -284,3 +284,49 @@
            (other (node-from-object edited)))
       (equal (list (node-equal one other) (node-equal other one) (= (node-hash one) (node-hash other)))
              (list same same same)))))
+
+;;; Back from trees to objects.
+
+(define-group objects-from-trees
+  (check "object-from-node gives back each sort of object"
+         (equal (mapcar (lambda (object) (object-from-node (node-from-object object)))
+                        (list '() '(1 2) '(1 . 2) '(1 2 . 3) "text" 'symbol :keyword 42 1/2 #\a))
+                (list '() '(1 2) '(1 . 2) '(1 2 . 3) "text" 'symbol :keyword 42 1/2 #\a)))
+  (check "a vector comes back as a simple vector of its elements"
+         (let ((back (object-from-node (node-from-object (make-array 3 :initial-contents '(1 (2) "x")
+                                                                       :adjustable t)))))
+           (equal (list (simple-vector-p back) (equalp back #(1 (2) "x"))) '(t t))))
+  (check "the object is made new, and a string is a copy"
+         (let* ((string "abc")
+                (list (list string (list 1)))
+                (back (object-from-node (node-from-object list))))
+           (equal (list (equal back list) (eq back list) (eq (second back) (second list))
+                       (eq (first back) string)
+                       (let ((node (node-from-object "abc")))
+                         (eq (object-from-node node) (node-label node))))
+                 '(t nil nil nil nil))))
+  (check "a leaf of kind :object comes back as the object itself"
+         (let ((object (make-instance 'probe-closed)))
+           (eq (object-from-node (node-from-object object)) object)))
+  (check "an instance is made by the function given, from its class name and parts"
+         (let ((back (object-from-node (node-from-object (list (make-instance 'probe-point :x 1 :y '(2))))
+                                       :make-instance (lambda (name parts)
+                                                        (list :made name parts)))))
+           (equal back '((:made probe-point (1 (2)))))))
+  (check "an instance with no function to make it is a type error"
+         (equal (list (signals-p 'structural-diff-type-error
+                                 (lambda ()
+                                   (object-from-node
+                                    (node-from-object (make-instance 'probe-point :x 1 :y 2)))))
+                      (handler-case (object-from-node
+                                     (node-from-object (make-instance 'probe-point :x 1 :y 2)))
+                        (type-error (condition) (type-error-datum condition))))
+                '(t :instance)))
+  (check "a node of a kind the front end does not make is a type error"
+         (equal (handler-case (object-from-node (make-node :paragraph :children (list (make-node :symbol :label 'a))))
+                  (structural-diff-type-error (condition) (type-error-datum condition)))
+                :paragraph))
+  (check-trials "trials: object-from-node undoes node-from-object"
+      (rng size :count 200 :max-size 40)
+    (let ((tree (random-tree rng size)))
+      (same-tree-p (object-from-node (node-from-object tree)) tree))))

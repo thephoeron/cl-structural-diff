@@ -117,7 +117,7 @@ hold the library's answer against it.
 | `(tree-paths tree)` | The path of every node, the root's first. A path is the list of child indexes from the root. |
 | `(tree-ref tree path)` | The node at a path. |
 | `(same-tree-p a b)` | True if two trees are the same: strings by `string=`, other leaves by `eql`. |
-| `(edit-tree tree edit)` | The tree an edit makes of a tree. |
+| `(edited-tree tree edit)` | The tree an edit makes of a tree. |
 | `(random-edit rng tree size)` | One random edit: the new tree, and the description of the edit. |
 | `(random-edits rng tree count size)` | `count` random edits, one after the other: the last tree, and the descriptions in order. |
 
@@ -139,8 +139,8 @@ changes the tree it is given. Children are added to and taken from proper
 lists and vectors only, so a dotted list keeps its tail.
 
 These descriptions are the generators' own. They are not the library's
-edit scripts, which come in milestone 3, and they need not have the same
-form.
+[edit scripts](edits.md), and they don't have the same form: each edit
+here is addressed against the tree the one before it made.
 
 The generators are tested like the library: the group `tree-generators`
 pins the trees and the edits that fixed seeds give, so a change to a
@@ -168,6 +168,36 @@ an entry is for a symbol that isn't exported.
 "Mentions" is weaker than "tests": the check proves that the symbol appears
 in the test's code, not that the test would notice the symbol misbehaving.
 The deliberate breaks are what show that.
+
+## Scripts against the tree edit distance
+
+```sh
+sbcl --non-interactive --no-userinit --load tests/tools/ted-ratio.lisp
+```
+
+This script measures how close the scripts of `diff` come to the
+shortest. For 1000 seeded random pairs of trees of up to 20 nodes, it
+divides the cost of the script by the exact tree edit distance of Zhang
+and Shasha. An insert costs the nodes it brings in, a delete the nodes it
+takes away that no move carries out, a replace the nodes of both trees
+less one, and a move 1. The tree edit distance has no moves, so a script
+with a move can cost less than the distance, and a ratio under 1 is no
+error.
+
+The results on SBCL. The run uses only seeded random numbers and exact
+rationals, so it should give the same figures on any Lisp, but that has
+only been seen on SBCL:
+
+| Arguments | Equal pairs | Least | Mean | Greatest | Below 1 | At 1 | Above 1 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| the defaults | 127 | 0.167 | 1.234 | 9.333 | 25 | 425 | 423 |
+| `:budget 0` | 127 | 0.222 | 1.490 | 9.333 | 14 | 367 | 492 |
+
+The worst ratios come from pairs whose roots can't be paired, such as a
+dotted list that becomes a list, so the whole tree is replaced. These
+numbers are a measure, not a promise. The promise the tests check is that
+a script, with its moves counted as deletes and inserts, costs no less
+than the distance.
 
 ## Branch coverage (SBCL)
 

@@ -11,6 +11,7 @@ structural-diff-condition
   structural-diff-error            (also an ERROR)
     structural-diff-type-error     (also a TYPE-ERROR)
     circular-structure-error
+    edit-error
   diff-fallback                    (not an error, not a warning)
 ```
 
@@ -33,7 +34,10 @@ argument and `type-error-expected-type` the type it should have had, and a
 handler for `type-error` sees it. It has no reader of its own.
 
 [`make-node`](nodes.md#make-node) signals it when the kind is not a symbol
-and when a child is not a node.
+and when a child is not a node. [`diff`](edits.md#diff),
+[`apply-edits`](edits.md#apply-edits) and the other operations on edit
+scripts signal it when an argument is of the wrong type, and
+[`level-equal-p`](matching.md#level-equal-p) when a level has no method.
 
 ```lisp
 (handler-case (cl-structural-diff:make-node :call :children '(1))
@@ -65,13 +69,43 @@ a circular object does not end unless `*print-circle*` is true.
 [`node-from-object`](in-memory.md#circular-and-shared-structure) signals
 it.
 
+## edit-error
+
+Condition type, under `structural-diff-error`. An edit script doesn't fit
+the tree it is applied to, or a printed edit script is malformed.
+
+| Initarg | Reader | Meaning |
+| --- | --- | --- |
+| `:edit` | `edit-error-edit` | The edit that doesn't fit, or the part of a printed script that is malformed. `nil` by default. |
+| `:reason` | `edit-error-reason` | Why, as a keyword. `nil` by default. |
+
+The reasons are listed under [`apply-edits`](edits.md#apply-edits).
+`sexp-to-script` signals it with the reason `:malformed`. The report reads
+`An edit doesn't fit the tree or is malformed: <reason>.` It leaves the
+edit out, because an edit can hold a whole tree.
+
+```lisp
+(let ((tree (cl-structural-diff:node-from-object '(a b))))
+  (handler-case (cl-structural-diff:apply-edits
+                 tree (cl-structural-diff:sexp-to-script
+                       '(:edit-script ((:delete (5) nil nil nil
+                                        (:provenance nil :node 1 nil)))
+                         ())))
+    (cl-structural-diff:edit-error (condition)
+      (cl-structural-diff:edit-error-reason condition))))
+;; => :NO-SUCH-NODE
+```
+
 ## diff-fallback
 
 Condition type, under `structural-diff-condition`. It says that part of a
 result was reached by a more primitive comparison than the one asked for.
 It is not an error and not a warning: signalled with `signal`, it does
-nothing unless a handler is listening, and `signal` then returns `nil`. No
-part of the library signals one yet.
+nothing unless a handler is listening, and `signal` then returns `nil`.
+
+[`diff`](edits.md#diff) signals one for each replace it makes because a
+gap was over the budget, with the reason `:over-budget`, from
+`:tree-edit-distance` and to `:replace`.
 
 `diff-fallback` is a working name, and the slots may change before 0.1.0.
 
@@ -94,5 +128,5 @@ printed as `~S` prints it.
 ;; prints: Fell back from :STRUCTURAL to :LINES because of :UNBALANCED.
 ```
 
-The keywords in the example are made up: the values the library will pass
-are not settled yet.
+The keywords in the example are made up. The values that later milestones
+will pass are not settled yet.

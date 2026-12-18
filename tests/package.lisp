@@ -21,6 +21,14 @@
   ;; The pool of atoms is internal to the generators.  The group
   ;; TREE-GENERATORS checks that every one of them is drawn.
   (:import-from #:cl-structural-diff/generators #:*atoms*)
+  ;; The exact tree edit distance, the matcher's own measure, is internal
+  ;; to the matching layer.  The group MATCHING holds it against known
+  ;; answers, and the group PROPERTIES and the tool ted-ratio.lisp hold
+  ;; scripts against it.
+  (:import-from #:cl-structural-diff/matching #:tree-edit-distance)
+  ;; A tree as plain data is internal to the edits layer.  The tests write
+  ;; scripts by hand with it.
+  (:import-from #:cl-structural-diff/edits #:node-to-sexp)
   (:export #:test-all
            #:*export-table*
            #:*tested-packages*))

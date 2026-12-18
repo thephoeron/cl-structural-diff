@@ -17,6 +17,7 @@
 ;;;;     structural-diff-error
 ;;;;       structural-diff-type-error  (a TYPE-ERROR too)
 ;;;;       circular-structure-error
+;;;;       edit-error
 ;;;;     diff-fallback
 
 (in-package #:cl-structural-diff/conditions)
@@ -50,6 +51,30 @@ inside itself."))
 itself.  A tree can't hold a circular structure, so it is out of scope.
 An object that is only shared, reached twice and never from inside itself,
 is not an error."))
+
+(define-condition edit-error (structural-diff-error)
+  ((edit :initarg :edit :initform nil :reader edit-error-edit
+         :documentation "The edit that doesn't fit, or the part of a printed script that
+is malformed.")
+   (reason :initarg :reason :initform nil :reader edit-error-reason
+           :documentation "Why, as a keyword: :MALFORMED, :NO-SUCH-NODE, :OUT-OF-RANGE,
+:TWICE, :ROOT, :INSIDE-REMOVED or :CYCLE."))
+  (:report (lambda (condition stream)
+             ;; The edit is left out of the report: it can hold a whole tree.
+             (format stream "An edit doesn't fit the tree or is malformed: ~(~A~)."
+                     (edit-error-reason condition))))
+  (:documentation "Signalled when an edit script doesn't fit the tree it is applied to,
+and when a printed edit script is malformed.  The reason says what is
+wrong:
+
+  :malformed       the edit, or the printed form, is not of the right shape
+  :no-such-node    a path leads to no node
+  :out-of-range    a gap is past the last child
+  :twice           two edits act on one node, or one edit is there twice
+  :root            an edit other than a replace acts on the root
+  :inside-removed  an edit acts on, or lands at, what another deletes or
+                   replaces
+  :cycle           a move lands inside the node it moves"))
 
 (define-condition diff-fallback (structural-diff-condition)
   ((reason :initarg :reason :initform nil :reader diff-fallback-reason
