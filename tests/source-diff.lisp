@@ -29,9 +29,6 @@
 (defun branch (trivia &rest children)
   (make-node :list :trivia trivia :children children))
 
-(defparameter *marks* '("[-" "-]" "{+" "+}" "[<" "<]" "{>" ">}")
-  "The texts that start or end a mark of the plain inline view.")
-
 (defun strip-view (view side)
   "The text of SIDE, :BASE or :TARGET, in VIEW, a plain inline view: the
 marks taken away, with the text of the other side's marks."
@@ -57,10 +54,6 @@ marks taken away, with the text of the other side's marks."
                         (write-char (char view i) out))
                       (incf i)))))
     (get-output-stream-string out)))
-
-(defun marks-free-p (&rest texts)
-  "True if none of TEXTS holds a text that starts or ends a mark."
-  (notany (lambda (text) (some (lambda (mark) (search mark text)) *marks*)) texts))
 
 (defun pair-texts (rng size &rest keys)
   "Two texts of source from the generator of source pairs: a base and a
@@ -138,6 +131,14 @@ strings, empty ones left out."
     (loop for i from (1- (length vector)) downto 1
           do (rotatef (aref vector i) (aref vector (rng-below rng (1+ i)))))
     (coerce vector 'list)))
+
+(defun source-script (&rest forms)
+  "The edits FORMS stand for, each an edit as SCRIPT-TO-SEXP writes it."
+  (script-edits (sexp-to-script (list :edit-script forms '()))))
+
+(defun without-trivia-edits (script)
+  "The edits of SCRIPT but its :TRIVIA edits: a part of a script."
+  (remove :trivia (script-edits script) :key #'edit-kind))
 
 (defun quietly (function &rest arguments)
   "Call FUNCTION on ARGUMENTS, letting no DIFF-FALLBACK out."
@@ -263,10 +264,10 @@ make a tree that no text stands for, such as #C with two objects."
             (delete (hand-edit :delete '(1)))
             (inner (hand-edit :trivia '(1 0) '(:before ((:whitespace " "))))))
         (check "a :trivia edit and a move of one node don't overlap, and apply together"
-               (all-true (not (edits-overlap-p trivia move))
-                         (not (edits-overlap-p move trivia))
-                         (equal (node-trivia (aref (node-children (apply-edits base (list move trivia))) 0))
-                                '(:before ((:whitespace " "))))))
+               (equal (list (edits-overlap-p trivia move)
+                            (edits-overlap-p move trivia)
+                            (node-trivia (aref (node-children (apply-edits base (list move trivia))) 0)))
+                      '(nil nil (:before ((:whitespace " "))))))
         (check "two :trivia edits of one node overlap, and so do a :trivia edit and a delete of it"
                (all-true (edits-overlap-p trivia other-trivia)
                          (edits-overlap-p trivia delete)
@@ -275,8 +276,11 @@ make a tree that no text stands for, such as #C with two objects."
                (equal (list (edit-error-reason-of (lambda () (apply-edits base (list (hand-edit :trivia '(5) nil)))))
                             (edit-error-reason-of (lambda () (apply-edits base (list trivia other-trivia))))
                             (edit-error-reason-of (lambda () (apply-edits base (list delete trivia))))
-                            (edit-error-reason-of (lambda () (apply-edits base (list delete inner)))))
-                      '(:no-such-node :twice :inside-removed :inside-removed)))))))
+                            (edit-error-reason-of (lambda () (apply-edits base (list delete inner))))
+                            (let ((odd (hand-edit :trivia '(1) nil)))
+                              (setf (edit-path odd) 5)
+                              (edit-error-reason-of (lambda () (apply-edits base (list odd))))))
+                      '(:no-such-node :twice :inside-removed :inside-removed :no-such-node)))))))
 
 ;;; Keys of top-level forms.
 
@@ -295,14 +299,16 @@ make a tree that no text stands for, such as #C with two objects."
          (equal (mapcar #'key-of '("(defmethod m :around ((c circle) y &optional z) y)"
                                    "(defmethod m ((x (eql :a)) y) x)"
                                    "(defmethod m (x) x)"
-                                   "(defmethod (setf m) :before :after (v (o point)) v)"))
+                                   "(defmethod (setf m) :before :after (v (o point)) v)"
+                                   "(defmethod m ((x (a . b))) x)"))
                 '(("DEFMETHOD" "M" (":AROUND") ("CIRCLE" "T"))
                   ("DEFMETHOD" "M" () ("(EQL :A)" "T"))
                   ("DEFMETHOD" "M" () ("T"))
-                  ("DEFMETHOD" "(SETF M)" (":BEFORE" ":AFTER") ("T" "POINT")))))
+                  ("DEFMETHOD" "(SETF M)" (":BEFORE" ":AFTER") ("T" "POINT"))
+                  ("DEFMETHOD" "M" () ("(A . B)")))))
   (check "in-package is keyed by its argument"
-         (equal (mapcar #'key-of '("(in-package :foo)" "(IN-PACKAGE #:foo)"))
-                '(("IN-PACKAGE" ":FOO") ("IN-PACKAGE" "#:FOO"))))
+         (equal (mapcar #'key-of '("(in-package :foo)" "(IN-PACKAGE #:foo)" "(in-package \"foo\")"))
+                '(("IN-PACKAGE" ":FOO") ("IN-PACKAGE" "#:FOO") ("IN-PACKAGE" "\"foo\""))))
   (check "symbols are folded as the standard reader folds them, and the operator loses its package"
          (equal (mapcar #'key-of '("(DEFUN Foo ())" "(cl:defun foo ())" "(defun |Foo| ())"
                                    "(defun f\\oo ())" "(defun pkg::bar ())"))
@@ -390,6 +396,24 @@ make a tree that no text stands for, such as #C with two objects."
   (check "a dot moves with the last element of a dotted list"
          (let ((script (diff-source "(a . b)" "(b a . c)")))
            (string= (patch-source "(a . b)" script) "(b a . c)")))
+  (check "a space goes before a dot that would otherwise join the token before it"
+         (string= (patch-source "((x). b)" (without-trivia-edits (diff-source "((x). b)" "((x) c . b)")))
+                  "((x) c . b)"))
+  (check "a character after a backslash ends no token, so a space goes after it"
+         (string= (patch-source "(#||#)" (without-trivia-edits (diff-source "(#||#)" "(#\\( #||#)")))
+                  "(#\\( #||#)"))
+  (check "the target's own text decides where a space goes, and one space is enough"
+         (equal (list (patch-source "((q)x)"
+                                    (source-script '(:delete (0 1) nil nil nil (:provenance nil :node 1 nil))
+                                                 '(:insert nil (:at (0) 2) (:node :symbol "y" ()) nil
+                                                   (:provenance nil :node 1 nil))))
+                      (patch-source "#| c |#" (without-trivia-edits (diff-source "#| c |#" "'x #| c |#"))))
+                '("((q)y)" "'x #| c |#")))
+  (check "a script that replaces the whole text gives the new text"
+         (string= (patch-source "(a) (b)"
+                                (source-script '(:replace () nil (:node :source nil ((:node :symbol "z" ())))
+                                               nil (:provenance nil :node 1 nil))))
+                  "z"))
   (check "patch-source refuses a script that doesn't fit its base"
          (equal (list (edit-error-reason-of
                        (lambda () (patch-source "(a)" (diff-source "(a b c)" "(a c)"))))
@@ -478,12 +502,160 @@ z\" w)") :context nil)
 [-y
 -]{+Y
 +}z\" w)"))
+  (check "an empty text shows as nothing"
+         (equal (list (render-source-diff "" (diff-source "" "") :context nil)
+                      (render-source-diff "" (diff-source "" "")))
+                '("" "")))
+  (check "hunks whose context would touch are one"
+         (let ((base (format nil "a~%b~%c~%d~%e~%f~%g~%")))
+           (equal (list (render-source-diff base (diff-source base (format nil "a~%B~%c~%D~%e~%f~%g~%"))
+                                            :context 1)
+                        (render-source-diff base (diff-source base (format nil "a~%B~%c~%d~%E~%f~%g~%"))
+                                            :context 1))
+                  (list (format nil "@@ -1,5 +1,5 @@~%a~%[-b-]{+B+}~%c~%[-d-]{+D+}~%e~%")
+                        (format nil "@@ -1,6 +1,6 @@~%a~%[-b-]{+B+}~%c~%d~%[-e-]{+E+}~%f~%")))))
+  (check "the header counts the lines of each side, and a side with none is at line 0, as in diff -u"
+         (let ((base (format nil "a~%b~%c~%d~%e~%f~%g~%")))
+           (equal (list (render-source-diff base (diff-source base (format nil "a~%b~%c~%(x~% y)~%e~%f~%g~%"))
+                                            :context 1)
+                        (render-source-diff "" (diff-source "" (format nil "(a)~%")) :context 1)
+                        (render-source-diff (format nil "(a)~%") (diff-source (format nil "(a)~%") "") :context 1)
+                        (render-source-diff (format nil "(a ; c~%  b)~%")
+                                            (diff-source (format nil "(a ; c~%  b)~%") (format nil "(a)~%"))
+                                            :context 0)
+                        (render-source-diff (format nil "(a) ; c~%; d") (diff-source (format nil "(a) ; c~%; d") "(a)")
+                                            :context 0))
+                  (list (format nil "@@ -3,3 +3,4 @@~%c~%[-d-]{+(x~% y)+}~%e~%")
+                        (format nil "@@ -0,0 +1,1 @@~%{+(a)+}~%")
+                        (format nil "@@ -1,1 +0,0 @@~%[-(a)-]~%")
+                        (format nil "@@ -1,2 +1,1 @@~%(a[- ; c~%  b-])~%")
+                        (format nil "@@ -1,2 +1,1 @@~%(a)[- ; c~%; d-]~%")))))
+  (check "lines end at a line feed, a carriage return or both, inline and side by side"
+         (flet ((lines (end &rest texts)
+                  (format nil "~{~A~}" (loop for text in texts collect text collect end))))
+           (let* ((crlf (format nil "~C~C" #\Return #\Linefeed))
+                  (cr (string #\Return))
+                  (both (list (lines crlf "a" "b" "c" "d") (lines crlf "a" "b" "X" "d")))
+                  (alone (list (lines cr "a" "b" "c" "d") (lines cr "a" "b" "X" "d"))))
+             (flet ((views (pair)
+                      (let ((script (diff-source (first pair) (second pair))))
+                        (list (render-source-diff (first pair) script :context 1)
+                              (render-source-diff (first pair) script :style :side-by-side :width 21
+                                                                      :context 0)))))
+               (equal (list (views both) (views alone))
+                      (list (list (format nil "@@ -2,3 +2,3 @@~%~A" (lines crlf "b" "[-c-]{+X+}" "d"))
+                                  (format nil "@@ -3 +3 @@~%[-c-]     | {+X+}    ~%"))
+                            (list (format nil "@@ -2,3 +2,3 @@~%~A" (lines cr "b" "[-c-]{+X+}" "d"))
+                                  (format nil "@@ -3 +3 @@~%[-c-]     | {+X+}    ~%"))))))))
+  (check "a dot that stays shows once, and one that moves is deleted and inserted"
+         (equal (list (render-source-diff "(a . b)" (diff-source "(a . b)" "(a . c)") :context nil)
+                      (render-source-diff "(a . b)" (diff-source "(a . b)" "(a b . c)") :context nil))
+                '("(a . [-b-]{+c+})" "(a[- .-] b{+ . c+})")))
+  (check "a moved form shows its old comment where it leaves, and its new comment and what lands in it where it lands"
+         (let ((base (format nil "(defun f () 1)~%; one~%(defun g () 2)~%"))
+               (other (format nil "(defun f () a)~%(defun g ())~%")))
+           (equal (list (render-source-diff base (diff-source base (format nil "; two~%(defun g () 2)~%(defun f () 1)~%"))
+                                            :context nil)
+                        (render-source-diff other (diff-source other (format nil "(defun g () b)~%(defun f () a)~%"))
+                                            :context nil))
+                  (list (format nil "{>1 {+; two~%+}(defun g () 2)>}~%(defun f () 1)[<1 [-~%; one~%-](defun g () 2)<]~%")
+                        (format nil "{>1 (defun g (){+ b+})>}~%(defun f () a)[<1 (defun g ())<]~%")))))
+  (check "side by side, a run of changed lines shows the lines of each side in turn, and a hunk starts at the lines of each"
+         (let ((base (format nil "a~%b~%c~%")))
+           (equal (list (render-source-diff (format nil "(a)~%(b)~%")
+                                            (diff-source (format nil "(a)~%(b)~%") (format nil "(x~% y)~%(b2)~%"))
+                                            :style :side-by-side :width 21 :context nil)
+                        (render-source-diff base (diff-source base (format nil "a~%x~%b~%C~%"))
+                                            :style :side-by-side :width 21 :context 0))
+                  (list (format nil "([-a-])   | ({+x+}   ~%([-b-])   | {+ y+})  ~%          | ({+b2+}) ~%")
+                        (format nil "@@ -1 +1 @@~%a         | a        ~%          | {+x+}    ~%@@ -3 +4 @@~%[-c-]     | {+C+}    ~%")))))
+  (check "a hunk that ends without a line end gets one"
+         (string= (render-source-diff "(a)" (diff-source "(a)" "(b)"))
+                  (format nil "@@ -1,1 +1,1 @@~%([-a-]{+b+})~%")))
+  (check "side by side, a move shows its number where it starts, with the changes inside it"
+         (let ((base (format nil "(defun f () 1)~%(defun g () 2)~%"))
+               (target (format nil "(defun g () 3)~%(defun f () 1)~%")))
+           (equal (list (render-source-diff base (diff-source base target)
+                                            :style :side-by-side :width 51 :context nil)
+                        (escaped (render-source-diff base (diff-source base target)
+                                                     :style :side-by-side :width 51 :context nil
+                                                     :colour t)))
+                  (list (format nil "~{~A~%~}"
+                                '("(defun f () 1)           | {>1 (defun g (){+ 3+})>}"
+                                  "[<1 (defun g ()[- 2-])<] | (defun f () 1)          "))
+                        (format nil "~{~A~%~}"
+                                '("(defun f () 1)           | <ESC>[36m<1>(defun g ()<ESC>[0m<ESC>[32m 3<ESC>[0m<ESC>[36m)<ESC>[0m       "
+                                  "<ESC>[36m<1>(defun g ()<ESC>[0m<ESC>[31m 2<ESC>[0m<ESC>[36m)<ESC>[0m        | (defun f () 1)          "))))))
+  (check "side by side, layout is marked on its own side when asked for"
+         (let ((base "(f (g 1) x)")
+               (target (format nil "(f x~%   (g 2))")))
+           (equal (list (render-source-diff base (diff-source base target)
+                                            :style :side-by-side :width 41 :context nil)
+                        (render-source-diff base (diff-source base target)
+                                            :style :side-by-side :width 41 :context nil :layout t))
+                  (list (format nil "~{~A~%~}"
+                                '("(f (g [-1-])[- x-]) | (f{+ x+}           "
+                                  "                    |    (g {+2+}))      "))
+                        (format nil "~{~A~%~}"
+                                '("(f[- -](g [-1-])[-  | (f{+ x+}           "
+                                  "x-])                |                    "
+                                  "                    | {+   +}(g {+2+}))  "))))))
+  (check "side by side, blank lines and the shorter side are padded"
+         (equal (list (render-source-diff (format nil "(a~%~%b)") (diff-source (format nil "(a~%~%b)") (format nil "(a~%x~%y~%~%b)"))
+                                          :style :side-by-side :width 21 :context nil)
+                      (escaped (render-source-diff (format nil "(a~%~%b c)")
+                                                   (diff-source (format nil "(a~%~%b c)") (format nil "(a~%~%b)"))
+                                                   :style :side-by-side :width 21 :context nil :colour t)))
+                (list (format nil "~{~A~%~}"
+                              '("(a        | (a       "
+                                "          | {+x+}    "
+                                "          | {+y+}    "
+                                "          |          "
+                                "b)        | b)       "))
+                      (format nil "~{~A~%~}"
+                              '("(a        | (a       "
+                                "          |          "
+                                "b<ESC>[31m c<ESC>[0m)      | b)       ")))))
+  (check "a line diff of opaque regions shows lines added or taken at the end"
+         (equal (list (render-source-diff "(f #?\"x
+y\" w)" (diff-source "(f #?\"x
+y\" w)" "(f #?\"x
+y
+z\" w)") :context nil)
+                      (render-source-diff "(f #?\"x
+y
+z\" w)" (diff-source "(f #?\"x
+y
+z\" w)" "(f #?\"x
+z\" w)") :context nil))
+                '("(f #?\"x
+[-y\" w-]{+y
+z\" w+})" "(f #?\"x
+[-y
+-]z\" w)")))
+  (check "side by side, two marks next to each other close and open in turn"
+         (string= (render-source-diff "((a 1) (b 2) c)" (diff-source "((a 1) (b 2) c)" "(c (b 2) (a 1))")
+                                      :context nil :style :side-by-side :width 41)
+                  (format nil "~{~A~%~}"
+                          '("((a 1)[<2  (b 2)<][ | ({>1 c>}{>2  (b 2)>"
+                            "<1  c<])            | } (a 1))           "))))
+  (check "a tree that is not source signals a type error"
+         (equal (list (type-error-datum-of
+                       (lambda () (patch-source (make-node :source :trivia '(:end (5))) '())))
+                      (type-error-datum-of
+                       (lambda () (patch-source (make-node :source :trivia '(:end ((:whitespace)))) '())))
+                      (type-error-datum-of
+                       (lambda () (patch-source (make-node :source :trivia '(:end ((:whitespace 5)))) '())))
+                      (type-error-datum-of
+                       (lambda () (patch-source (make-node :source :children (list (make-node :symbol :label 'x)))
+                                                '()))))
+                '(5 (:whitespace) (:whitespace 5) x)))
   (check "to a stream, it writes the view and returns nil"
-         (let ((script (diff-source "(a)" "(b)")))
-           (equal (multiple-value-list
-                   (with-output-to-string (out)
-                     (render-source-diff "(a)" script :stream out :context nil)))
-                  '("([-a-]{+b+})"))))
+         (let* ((script (diff-source "(a)" "(b)"))
+                (value :none)
+                (text (with-output-to-string (out)
+                        (setf value (render-source-diff "(a)" script :stream out :context nil)))))
+           (equal (list text value) '("([-a-]{+b+})" nil))))
   (check "render-source-diff checks its arguments"
          (equal (list (type-error-datum-of (lambda () (render-source-diff "a" '() :style :wide)))
                       (type-error-datum-of (lambda () (render-source-diff "a" '() :context -1)))
@@ -522,6 +694,20 @@ z\" w)") :context nil)
                 (target (format nil "(a~C~Cb~Cc d)" #\Return #\Linefeed #\Return)))
            (equal (source-changes base (diff-source base target))
                   '((:kind :replace :base (8 9 3 2 3 3) :target (8 9 3 2 3 3) :move nil)))))
+  (check "a space put in between two neighbours is listed as layout"
+         (equal (source-changes "#| c |#" (without-trivia-edits (diff-source "#| c |#" "'x #| c |#")) :layout t)
+                '((:kind :insert :base nil :target (0 2 1 0 1 2) :move nil)
+                  (:kind :layout :base nil :target (2 3 1 2 1 3) :move nil))))
+  (check "a dot taken away is listed as a delete, and one put in as an insert"
+         (equal (source-changes "(a . b)" (diff-source "(a . b)" "(a b . c)"))
+                '((:kind :delete :base (2 4 1 2 1 4) :target nil :move nil)
+                  (:kind :insert :base nil :target (4 6 1 4 1 6) :move nil)
+                  (:kind :insert :base nil :target (6 8 1 6 1 8) :move nil))))
+  (check "the changed comment of a moved form is one change, with both sides"
+         (let ((base (format nil "(defun f () 1)~%; one~%(defun g () 2)~%")))
+           (equal (source-changes base (diff-source base (format nil "; two~%(defun g () 2)~%(defun f () 1)~%")))
+                  '((:kind :comment :base (14 21 1 14 3 0) :target (0 6 1 0 2 0) :move nil)
+                    (:kind :move :base (14 35 1 14 3 14) :target (0 20 1 0 2 14) :move 1)))))
   (check "source-changes checks its arguments"
          (equal (type-error-datum-of (lambda () (source-changes 3 '()))) 3)))
 
@@ -532,16 +718,15 @@ z\" w)") :context nil)
       (rng size :count 300 :max-size 40)
     (multiple-value-bind (a b) (pair-texts rng size)
       (string= (quietly #'patch-source a (quietly #'diff-source a b)) b)))
+  ;; No pool of the generator holds the text of a mark, such as [- or +}.
   (check-trials "trials: the plain inline view holds both texts, and the target with layout hidden"
       (rng size :count 300 :max-size 40)
     (multiple-value-bind (a b) (pair-texts rng size)
-      (or (not (marks-free-p a b))
-          (let* ((script (quietly #'diff-source a b))
-                 (shown (quietly #'render-source-diff a script :context nil :layout t))
-                 (hidden (quietly #'render-source-diff a script :context nil)))
-            (all-true (string= (strip-view shown :base) a)
-                      (string= (strip-view shown :target) b)
-                      (string= (strip-view hidden :target) b))))))
+      (let* ((script (quietly #'diff-source a b))
+             (shown (quietly #'render-source-diff a script :context nil :layout t))
+             (hidden (quietly #'render-source-diff a script :context nil)))
+        (equal (list (strip-view shown :base) (strip-view shown :target) (strip-view hidden :target))
+               (list a b b)))))
   (check-trials "trials: what no change covers is the same text in both"
       (rng size :count 300 :max-size 40)
     (multiple-value-bind (a b) (pair-texts rng size)
@@ -552,8 +737,9 @@ z\" w)") :context nil)
       (rng size :count 200 :max-size 40)
     (multiple-value-bind (a b) (pair-texts rng size)
       (every (lambda (change)
-               (and (range-agrees-p a (getf change :base))
-                    (range-agrees-p b (getf change :target))))
+               (equal (list (range-agrees-p a (getf change :base))
+                            (range-agrees-p b (getf change :target)))
+                      '(t t)))
              (quietly #'source-changes a (quietly #'diff-source a b) :layout t))))
   (check-trials "trials: part of a script patches to text that reads as the tree apply-edits makes"
       (rng size :count 300 :max-size 40)
@@ -583,21 +769,24 @@ z\" w)") :context nil)
 ;;; The generator of source pairs.
 
 (define-group source-pair-generator
-  (check "random-source-pair gives a description and an edit of it"
-         (let ((differ 0))
-           (dotimes (seed 50 (> differ 25))
-             (multiple-value-bind (a b) (random-source-pair (make-rng seed) 20)
-               (when (eq (first a) :source)
-                 (unless (equal a b)
-                   (incf differ)))))))
+  (check "random-source-pair gives two descriptions of source, the second most often edited"
+         (let ((pairs (loop for seed below 50
+                            collect (multiple-value-list (random-source-pair (make-rng seed) 20)))))
+           (equal (list (every (lambda (pair) (eq (first (first pair)) :source)) pairs)
+                        (every (lambda (pair) (eq (first (second pair)) :source)) pairs)
+                        (> (count-if-not (lambda (pair) (equal (first pair) (second pair))) pairs) 25))
+                  '(t t t))))
   (check "the texts of its pairs read without fail and round-trip"
-         (loop for seed below 200
-               always (multiple-value-bind (a b) (random-source-pair (make-rng seed) 30)
-                        (and (quietly #'round-trip-p (source-text a))
-                             (quietly #'round-trip-p (source-text b))))))
-  (check "with standard, its texts read with cl:read as the descriptions say"
-         (loop for seed below 100
-               always (multiple-value-bind (a b) (random-source-pair (make-rng seed) 20 :standard t)
-                        (declare (ignore a))
-                        (= (length (read-all (source-text b)))
-                           (length (third b)))))))
+         (every #'identity
+                (loop for seed below 200
+                      append (mapcar (lambda (description)
+                                       (quietly #'round-trip-p (source-text description)))
+                                     (multiple-value-list
+                                      (random-source-pair (make-rng seed) 30))))))
+  (check "with standard, the target's top-level forms are what cl:read reads"
+         (every #'identity
+                (loop for seed below 100
+                      collect (let ((target (nth-value 1 (random-source-pair (make-rng seed) 20
+                                                                             :standard t))))
+                                (= (length (read-all (source-text target)))
+                                   (length (third target))))))))

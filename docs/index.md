@@ -1,13 +1,15 @@
 # cl-structural-diff documentation
 
-The library is at version 0.0.4: the skeleton, the test harness, the tree
-model, the in-memory front end, matching and edit scripts, and the source
-reader (milestones 1 to 4 of [BUILD-PLAN.md](../BUILD-PLAN.md)). It can make
-trees from Lisp objects and from Common Lisp source text, write source
-trees back to the same text, diff two trees, apply the edit script, undo
-it, print it as plain data and show it as a marker tree. It can't yet show
-a diff of source as text or patch source: that is milestone 5. These pages
-grow with each milestone.
+The library is at version 0.0.5: the skeleton, the test harness, the tree
+model, the in-memory front end, matching and edit scripts, the source
+reader and the source diff (milestones 1 to 5 of
+[BUILD-PLAN.md](../BUILD-PLAN.md)). It can make trees from Lisp objects and
+from Common Lisp source text, write source trees back to the same text,
+diff two trees, apply the edit script, undo it, print it as plain data and
+show it as a marker tree. For two texts of Common Lisp it can show the diff
+inline or side by side, list the changed ranges, and patch the old text
+into the new. Next is a command git can call as an external diff, in
+milestone 6. These pages grow with each milestone.
 
 The library is in layers, one package each, with one more package for each
 front end. The top-level package `cl-structural-diff` exports every symbol
@@ -22,7 +24,8 @@ the others export, so code that uses the library needs only that one.
 | [Matching](matching.md) | `cl-structural-diff/matching` | How two trees are matched, semantic levels and similarity. |
 | [Edits](edits.md) | `cl-structural-diff/edits` | Edit scripts: `diff`, `apply-edits`, `invert`, overlap, printing. |
 | [Rendering](rendering.md) | `cl-structural-diff/rendering` | The marker tree. |
-| [Testing](testing.md) | `cl-structural-diff/tests`, `cl-structural-diff/harness`, `cl-structural-diff/generators` | The harness, the generators of trees, edits and source text, the runner, the coverage script, the deliberate-break script, the measure against the tree edit distance and the round trip over Quicklisp. |
+| [The source diff](source-diff.md) | `cl-structural-diff/source-diff` | The diff of two texts of Common Lisp: shown inline or side by side, as changed ranges, and as a patch to the text. |
+| [Testing](testing.md) | `cl-structural-diff/tests`, `cl-structural-diff/harness`, `cl-structural-diff/generators` | The harness, the generators of trees, edits and source text, the runner, the coverage script, the deliberate-break script, the measure against the tree edit distance, and the round trip and the source diff over Quicklisp. |
 
 ## Loading
 
@@ -64,4 +67,18 @@ back to the same text. Layout doesn't count for equality:
 (string= (write-source (read-source *text*)) *text*)    ; => T
 (node-equal (read-source *text*)
             (read-source "(defun twice (n) (* 2 n))"))   ; => T
+```
+
+The source diff shows what changed on the text itself, and patches it:
+
+```lisp
+(defparameter *changed* (format nil "(defun twice (n)~%  ;; Double it.~%  (* n 2))~%"))
+(defparameter *source-script* (diff-source *text* *changed*))
+
+(render-source-diff *text* *source-script* :context nil)
+;; => "(defun twice (n)
+;;      ;; Double it.
+;;      (*{+ n+} 2[- n-]))
+;;    "
+(string= (patch-source *text* *source-script*) *changed*)   ; => T
 ```

@@ -122,7 +122,7 @@
  ("the library's version is not three numbers"
   "cl-structural-diff.asd"
   "with no dependencies.\"
-  :version \"0.0.4\""
+  :version \"0.0.5\""
   "with no dependencies.\"
   :version \"0.1\""
   ("system: the library's version follows Semantic Versioning"
@@ -130,9 +130,9 @@
  ("the test system's version drifts from the library's"
   "cl-structural-diff.asd"
   "and no dependencies.\"
-  :version \"0.0.4\""
-  "and no dependencies.\"
   :version \"0.0.5\""
+  "and no dependencies.\"
+  :version \"0.0.6\""
   ("system: the test system has the library's version"))
  ("the library gains a dependency"
   "cl-structural-diff.asd"
@@ -507,7 +507,8 @@
   "src/conditions.lisp"
   "(define-condition structural-diff-type-error (structural-diff-error type-error)"
   "(define-condition structural-diff-type-error (structural-diff-error)"
-  ("conditions: structural-diff-type-error is the library's error and a type-error"))
+  ("conditions: structural-diff-type-error is the library's error and a type-error"
+   "source-changes: source-changes checks its arguments"))
  ("structural-diff-type-error leaves the library's errors"
   "src/conditions.lisp"
   "(define-condition structural-diff-type-error (structural-diff-error type-error)"
@@ -1375,12 +1376,12 @@
   ("matching: a subtree smaller than MIN-SIZE is not matched across the tree"))
  ("an identical subtree at the same path is not preferred"
   "src/matching.lisp"
-  "(best (or (find (occ-path occ) candidates :key #'occ-path :test #'equal)"
-  "(best (or nil"
+  "(find (occ-path occ) candidates :key #'occ-path :test #'equal)"
+  "nil"
   ("matching: of equal subtrees of the base, the one at the same path is taken first"))
  ("an identical subtree under the partner of the parent is not preferred"
   "src/matching.lisp"
-  "(find (occ-partner parent) candidates :key #'occ-parent)"
+  "(and home (find home candidates :key #'occ-parent))"
   "nil"
   ("matching: then a child of the partner of the parent"))
  ("identical subtrees are taken last first"
@@ -1561,7 +1562,8 @@
   "src/edits.lisp"
   "(make-provenance :definition definition :level level)"
   "(make-provenance :definition nil :level level)"
-  ("edit-scripts: every edit and region records the definition, the granularity and the level"))
+  ("edit-scripts: every edit and region records the definition, the granularity and the level"
+   "source-diff: its edits and regions name the definition :common-lisp"))
  ("a forced replace gets the ordinary provenance"
   "src/edits.lisp"
   "(if (occ-forced slot) forced provenance)"
@@ -1569,14 +1571,16 @@
   ("edit-scripts: the provenance of a replace over the budget names the fallback"))
  ("diff does not check the budget"
   "src/edits.lisp"
-  "for datum in (list min-size threshold budget)"
-  "for datum in (list min-size threshold 0)"
+  "for datum in (list min-size threshold budget key)"
+  "for datum in (list min-size threshold 0 key)"
   ("edit-scripts: diff checks its arguments: a type error names the one that is wrong"))
  ("children left over facing each other are not replaced"
   "src/edits.lisp"
   "                       do (setf (gethash item replaced) slot))"
   "                       do (progn slot item))"
-  ("matching: nodes left over facing each other under the budget are replaced"))
+  ("matching: nodes left over facing each other under the budget are replaced"
+   "keyed-matching: without a key, forms that differ only in their names keep their places"
+   "keyed-matching: the key matters only for the children of the roots"))
  ("what is left over is never deleted"
   "src/edits.lisp"
   "(unless (or (occ-partner slot) (occ-edit slot))"
@@ -1649,7 +1653,8 @@
   "              (bad-edit edit :out-of-range))
             (when (and (eq occ root)"
   ("applying-edits: a path that leads nowhere is an edit error"
-   "applying-edits: an edit changed by hand into one that makes no sense is an edit error"))
+   "applying-edits: an edit changed by hand into one that makes no sense is an edit error"
+   "source-patching: patch-source refuses a script that doesn't fit its base"))
  ("a gap out of range is no such node"
   "src/edits.lisp"
   "                 (bad-edit edit :out-of-range))
@@ -1690,7 +1695,7 @@
   ("applying-edits: a place that is not a place, or an insert inside an insert, is malformed"))
  ("an insert of what is not a node is allowed"
   "src/edits.lisp"
-  "(or (member kind '(:delete :move)) (typep (edit-tree edit) 'node))"
+  "(or (member kind '(:delete :move :trivia)) (typep (edit-tree edit) 'node))"
   "t"
   ("applying-edits: an edit changed by hand into one that makes no sense is an edit error"))
  ("a script that is not a list names itself in a list"
@@ -1709,8 +1714,8 @@
    "rendering: edits that don't fit, and what is not a node or a script, are errors"))
  ("invert makes the script the wrong way round"
   "src/edits.lisp"
-  "(script-from-matching new-base new-target provenance level)"
-  "(script-from-matching new-target new-base provenance level)"
+  "(script-from-matching new-base new-target provenance level t)"
+  "(script-from-matching new-target new-base provenance level t)"
   ("inverting: the inverse of a diff makes the target back into the base"
    "inverting: the inverse of a script made by hand undoes it"
    "properties: trials: the inverse of (diff a b) makes b back into a"))
@@ -1722,8 +1727,8 @@
    "inverting: the inverse of no edits is no edits"))
  ("every two edits overlap"
   "src/edits.lisp"
-  "(or (and source (edit-source b) (equal source (edit-source b)))"
-  "(or t"
+  "(or (and source (edit-source b) (equal source (edit-source b))"
+  "(or (and t"
   ("overlapping: edits on different nodes don't overlap"))
  ("two edits on one node overlap only when their paths are one object"
   "src/edits.lisp"
@@ -1810,7 +1815,8 @@
   "src/edits.lisp"
   "(let ((edits (if (typep script 'edit-script) (script-edits script) script)))"
   "(let ((edits (if (typep script 'edit-script) (or (script-edits script) (list :none)) script)))"
-  ("applying-edits: an edit list and an empty script leave the tree as it is"))
+  ("applying-edits: an edit list and an empty script leave the tree as it is"
+   "source-rendering: an empty text shows as nothing"))
 
  ;;; The marker tree.
  ("an insert is marked with two pluses"
@@ -1932,7 +1938,8 @@
   "(make-node kind :label (subseq *text* start end)"
   "(make-node kind :label (string-upcase (subseq *text* start end))"
   ("source: a label is the text as written, so case and escapes are kept"
-   "source: a number token keeps its text and is never reprinted"))
+   "source: a number token keeps its text and is never reprinted"
+   "source-diff: diff-source gives the script and the trees of both texts"))
  (",. is read as a comma and a token"
   "src/source.lisp"
   "(find (char *text* (1+ start)) \"@.\")"
@@ -2106,7 +2113,8 @@
   "(write-pieces (getf trivia :end) stream)
        (write-char #\\) stream)"
   "(write-char #\\) stream)"
-  ("source: write-source writes a node made of others, and refuses what isn't source"))
+  ("source: write-source writes a node made of others, and refuses what isn't source"
+   "source-pair-generator: the texts of its pairs read without fail and round-trip"))
  ("the root's :end trivia is not written"
   "src/source.lisp"
   "(unless (member (node-kind node) '(:list :dotted-list :vector))
@@ -2227,4 +2235,887 @@
   "tests/generators/source.lisp"
   "'((:quote \"'\" 1) (:function \"#'\" 1))"
   "'((:quote \"'\" 1))"
-  ("source-generators: standard text draws every one of its kinds")))
+  ("source-generators: standard text draws every one of its kinds"))
+
+ ;;; Keys and :TRIVIA edits in matching and edit scripts, and the source
+ ;;; diff.
+ ("an identical subtree at the same index under the partner of the parent is not preferred"
+  "src/matching.lisp"
+  "(= (occ-index candidate) (occ-index occ))"
+  "t"
+  ("matching: of equal subtrees under the partner of the parent, the one at the same index comes before the others"))
+ ("the key is not used"
+  "src/matching.lisp"
+  "(let ((keyed (and key (match-keys base-root target-root key))))"
+  "(let ((keyed nil))"
+  ("keyed-matching: with a key, the children of the roots with the same key are paired first"
+   "keyed-matching: a key that comes more than once pairs the first with the first"
+   "source-diff: definitions that change places move whole, keyed by name"
+   "source-rendering: side by side, long lines wrap within their column"))
+ ("a key that comes more than once pairs the first with the last"
+  "src/matching.lisp"
+  "(setf (gethash k by-key) (nreverse list))"
+  "(setf (gethash k by-key) list)"
+  ("keyed-matching: a key that comes more than once pairs the first with the first"))
+ ("children with the same key are paired even when they may not be"
+  "src/matching.lisp"
+  "(when (and y (pairable-p x y))"
+  "(when y"
+  ("keyed-matching: children with the same key that can't be paired are left to the other steps"))
+ ("children paired by key are not matched inside"
+  "src/matching.lisp"
+  "(loop for (x . y) in keyed
+              do (match-pair x y context))"
+  "nil"
+  ("keyed-matching: with a key, the children of the roots with the same key are paired first"
+   "keyed-matching: a key that comes more than once pairs the first with the first"
+   "source-diff-properties: trials: definitions in another order give only moves and trivia edits"))
+ ("diff does not check its key"
+  "src/edits.lisp"
+  "(integer 0) (or function symbol))"
+  "(integer 0) t)"
+  ("keyed-matching: diff checks its key: a type error names it"))
+ ("a :trivia edit gives the old trivia"
+  "src/edits.lisp"
+  "(emit :trivia (occ-path b) nil (node-trivia (occ-node y)))"
+  "(emit :trivia (occ-path b) nil (node-trivia (occ-node b)))"
+  ("trivia-edits: with :trivia, each node that stays and whose trivia differs gets a :trivia edit"
+   "trivia-edits: a moved node takes its new trivia with it"
+   "trivia-edits: apply-edits gives a node its new trivia"))
+ ("every node that stays gets a :trivia edit"
+  "src/edits.lisp"
+  "(not (equal (node-trivia (occ-node b)) (node-trivia (occ-node y)))))"
+  "t)"
+  ("trivia-edits: with :trivia, each node that stays and whose trivia differs gets a :trivia edit"
+   "source-diff: keyword arguments go on to diff"
+   "source-diff: definitions that change places move whole, keyed by name"))
+ ("diff always makes :trivia edits"
+  "src/edits.lisp"
+  "(when (and trivia
+"
+  "(when (and t
+"
+  ("trivia-edits: without :trivia, a change of trivia is no edit, as before"))
+ ("two :trivia edits of one node are allowed"
+  "src/edits.lisp"
+  "(when (gethash occ retrivia)"
+  "(when nil"
+  ("trivia-edits: apply-edits refuses a :trivia edit of no node, twice on one node, or on what is deleted"))
+ ("a :trivia edit of no node is not refused"
+  "src/edits.lisp"
+  "(unless occ
+              (bad-edit edit :no-such-node))
+            (when (gethash occ retrivia)"
+  "(when (gethash occ retrivia)"
+  ("trivia-edits: apply-edits refuses a :trivia edit of no node, twice on one node, or on what is deleted"))
+ ("the look up of a :trivia edit starts at its parent"
+  "src/edits.lisp"
+  "(loop for occ = (and source (if (eq (edit-kind edit) :trivia)"
+  "(loop for occ = (and source (if nil"
+  ("trivia-edits: apply-edits refuses a :trivia edit of no node, twice on one node, or on what is deleted"
+   "source-diff-properties: trials: patching with (diff-source a b) gives b exactly"))
+ ("a :trivia edit counts as removing its node"
+  "src/edits.lisp"
+  "(unless (member kind '(:insert :trivia))"
+  "(unless (member kind '(:insert))"
+  ("trivia-edits: apply-edits gives a node its new trivia"
+   "source-patching: the script diff-source makes gives the target text exactly"
+   "source-diff-properties: trials: patching with (diff-source a b) gives b exactly"))
+ ("apply-edits leaves out new trivia"
+  "src/edits.lisp"
+  "(cons (if edit"
+  "(cons (if nil"
+  ("trivia-edits: a moved node takes its new trivia with it"
+   "trivia-edits: a :trivia edit and a move of one node don't overlap, and apply together"
+   "trivia-edits: apply-edits gives a node its new trivia"))
+ ("apply-edits gives the old trivia"
+  "src/edits.lisp"
+  ":trivia (edit-tree edit)
+                                                :children"
+  ":trivia (node-trivia node)
+                                                :children"
+  ("trivia-edits: a moved node takes its new trivia with it"
+   "trivia-edits: a :trivia edit and a move of one node don't overlap, and apply together"
+   "trivia-edits: apply-edits gives a node its new trivia"))
+ ("invert makes no :trivia edits"
+  "src/edits.lisp"
+  "(script-from-matching new-base new-target provenance level t)"
+  "(script-from-matching new-base new-target provenance level nil)"
+  ("trivia-edits: invert takes the trivia back"))
+ ("a :trivia edit and a move of one node overlap"
+  "src/edits.lisp"
+  "(not (and (member (edit-kind a) '(:trivia :move))"
+  "(not (and nil"
+  ("trivia-edits: a :trivia edit and a move of one node don't overlap, and apply together"))
+ ("two :trivia edits of one node don't overlap"
+  "src/edits.lisp"
+  "(not (eq (edit-kind a) (edit-kind b))))))"
+  "t)))"
+  ("trivia-edits: two :trivia edits of one node overlap, and so do a :trivia edit and a delete of it"))
+ ("a :trivia edit prints its trivia as a tree"
+  "src/edits.lisp"
+  "(if (eq (edit-kind edit) :trivia)
+                                (printable (edit-tree edit))"
+  "(if nil
+                                (printable (edit-tree edit))"
+  ("trivia-edits: a script with :trivia edits prints and reads back"))
+ ("sexp-to-script takes a :trivia edit with a place or a shape"
+  "src/edits.lisp"
+  "(and (null (third form)) (null (fifth form)))"
+  "t"
+  ("trivia-edits: sexp-to-script refuses a :trivia edit with a place or a shape"))
+ ("sexp-to-script reads the trivia of a :trivia edit as a tree"
+  "src/edits.lisp"
+  "(if (eq (first form) :trivia)
+                 (fourth form)"
+  "(if nil
+                 (fourth form)"
+  ("trivia-edits: a script with :trivia edits prints and reads back"))
+ ("fold-token does not make letters upper case"
+  "src/source-diff.lisp"
+  "(write-char (if (char<= #\\a char #\\z) (char-upcase char) char) out)"
+  "(write-char char out)"
+  ("source-keys: a definition is keyed by its operator and its name"
+   "source-keys: in-package is keyed by its argument"
+   "source-keys: trivia is no part of a key"))
+ ("fold-token keeps backslashes"
+  "src/source-diff.lisp"
+  "((and (char= char #\\\\) (< (1+ index) length))"
+  "((and nil (< (1+ index) length))"
+  ("source-keys: symbols are folded as the standard reader folds them, and the operator loses its package"))
+ ("fold-token ignores vertical bars"
+  "src/source-diff.lisp"
+  "(setf escaped (not escaped)))"
+  "(setf escaped escaped))"
+  ("source-keys: symbols are folded as the standard reader folds them, and the operator loses its package"))
+ ("fold-token finds no package marker"
+  "src/source-diff.lisp"
+  "(setf after-marker count)"
+  "(setf after-marker 0)"
+  ("source-keys: symbols are folded as the standard reader folds them, and the operator loses its package"
+   "source-diff: a respelled operator or name still pairs its form"))
+ ("fold-token makes escaped letters upper case"
+  "src/source-diff.lisp"
+  "(escaped
+                      (write-char char out)"
+  "(escaped
+                      (write-char (char-upcase char) out)"
+  ("source-keys: symbols are folded as the standard reader folds them, and the operator loses its package"))
+ ("canonical leaves out the dot"
+  "src/source-diff.lisp"
+  "(write-string \". \" out)"
+  "(write-string \"\" out)"
+  ("source-keys: a method is keyed by its qualifiers and required specializers too"))
+ ("canonical puts a dash between children"
+  "src/source-diff.lisp"
+  "(write-char #\\Space out))
+                             (when (and (eq (node-kind node) :dotted-list)"
+  "(write-char #\\- out))
+                             (when (and (eq (node-kind node) :dotted-list)"
+  ("source-keys: a definition is keyed by its operator and its name"
+   "source-keys: each #+ or #- around a form comes first in its key"
+   "source-keys: a method is keyed by its qualifiers and required specializers too"))
+ ("canonical does not fold symbols"
+  "src/source-diff.lisp"
+  "(:symbol (write-string (fold-token label) out))"
+  "(:symbol (write-string label out))"
+  ("source-keys: a definition is keyed by its operator and its name"
+   "source-keys: in-package is keyed by its argument"
+   "source-keys: trivia is no part of a key"))
+ ("canonical leaves out the labels of other nodes"
+  "src/source-diff.lisp"
+  "(when label
+                      (write-string label out))
+                    (loop"
+  "(loop"
+  ("source-keys: in-package is keyed by its argument"))
+ ("method-key does not stop at a lambda list keyword"
+  "src/source-diff.lisp"
+  "(char= (char (node-label parameter) 0) #\\&))"
+  "nil)"
+  ("source-keys: a method is keyed by its qualifiers and required specializers too"))
+ ("method-key gives an unspecialized parameter's name"
+  "src/source-diff.lisp"
+  "(push \"T\" specializers)"
+  "(push (canonical parameter) specializers)"
+  ("source-keys: a method is keyed by its qualifiers and required specializers too"))
+ ("method-key leaves out the qualifiers"
+  "src/source-diff.lisp"
+  "(push (canonical child) qualifiers)"
+  "nil"
+  ("source-keys: trivia is no part of a key"
+   "source-keys: a method is keyed by its qualifiers and required specializers too"))
+ ("a method is keyed like a function"
+  "src/source-diff.lisp"
+  "(and (string= operator \"DEFMETHOD\")"
+  "(and nil"
+  ("source-keys: trivia is no part of a key"
+   "source-keys: a method is keyed by its qualifiers and required specializers too"))
+ ("in-package has no key"
+  "src/source-diff.lisp"
+  "((string= operator \"IN-PACKAGE\")"
+  "((string= operator \"NO-SUCH-OPERATOR\")"
+  ("source-keys: in-package is keyed by its argument"))
+ ("any operator keys its form"
+  "src/source-diff.lisp"
+  "(string= operator \"DEF\" :end1 3)"
+  "t"
+  ("source-keys: other forms have no key"))
+ ("a name of any kind keys its form"
+  "src/source-diff.lisp"
+  "(member (node-kind name) '(:symbol :list))"
+  "t"
+  ("source-keys: other forms have no key"
+   "source-keys: a definition is keyed by its operator and its name"))
+ ("the operator keeps its package prefix"
+  "src/source-diff.lisp"
+  "(subseq text after)"
+  "text"
+  ("source-keys: symbols are folded as the standard reader folds them, and the operator loses its package"
+   "source-diff: a respelled operator or name still pairs its form"))
+ ("a guard's feature expression is left out of the key"
+  "src/source-diff.lisp"
+  "(push (list (node-label node) (canonical (aref (node-children node) 0))) guards)"
+  "(push (list (node-label node)) guards)"
+  ("source-keys: each #+ or #- around a form comes first in its key"))
+ ("guards come last first"
+  "src/source-diff.lisp"
+  "(and key (append (nreverse guards) key))"
+  "(and key (append guards key))"
+  ("source-keys: each #+ or #- around a form comes first in its key"))
+ ("top-level-key does not check its argument"
+  "src/source-diff.lisp"
+  "(check-node node)
+  (let ((guards"
+  "(let ((guards"
+  ("source-keys: top-level-key checks its argument"))
+ ("any node is taken as a tree of source"
+  "src/source-diff.lisp"
+  "((and (typep object 'node) (eq (node-kind object) :source)) object)"
+  "((typep object 'node) object)"
+  ("source-diff: diff-source checks its texts"))
+ ("diff-source pairs no forms by key"
+  "src/source-diff.lisp"
+  ":key #'top-level-key"
+  ":key nil"
+  ("source-diff: definitions that change places move whole, keyed by name"
+   "source-diff: the same definition under another guard is another form"
+   "source-diff: a respelled operator or name still pairs its form"))
+ ("diff-source makes no :trivia edits"
+  "src/source-diff.lisp"
+  ":trivia t)))"
+  ":trivia nil)))"
+  ("source-diff-properties: trials: definitions in another order give only moves and trivia edits"
+   "source-diff: definitions that change places move whole, keyed by name"
+   "source-diff: the same definition under another guard is another form"))
+ ("diff-source drops its keyword arguments"
+  "src/source-diff.lisp"
+  "(append keys (list :definition :common-lisp"
+  "(append nil (list :definition :common-lisp"
+  ("source-diff: keyword arguments go on to diff"))
+ ("diff-source diffs the wrong way round"
+  "src/source-diff.lisp"
+  "(values (apply #'diff base target"
+  "(values (apply #'diff target base"
+  ("source-patching: no space goes between a prefix and its object"
+   "source-patching: a dot moves with the last element of a dotted list"
+   "source-patching: part of a script keeps the rest of the text as it was"))
+ ("a carriage return and a line feed count as one character of line end"
+  "src/source-diff.lisp"
+  "(char= (char string (1+ index)) #\\Linefeed)) 2)"
+  "(char= (char string (1+ index)) #\\Linefeed)) 1)"
+  ("source-rendering: lines end at a line feed, a carriage return or both, inline and side by side"))
+ ("a carriage return alone is no line end"
+  "src/source-diff.lisp"
+  "          (t 1))))"
+  "          (t 0))))"
+  ("source-rendering: lines end at a line feed, a carriage return or both, inline and side by side"))
+ ("ranges count columns from the start of the text"
+  "src/source-diff.lisp"
+  "(values (1+ low) (- offset (aref starts low)))"
+  "(values (1+ low) offset)"
+  ("source-changes: ranges count code points and lines end at a line feed, a carriage return or both"
+   "source-diff-properties: trials: every range's lines and columns agree with its offsets"
+   "source-changes: the changed comment of a moved form is one change, with both sides"))
+ ("old layout is text of the target"
+  "src/source-diff.lisp"
+  "(member kind '(:delete :move-from :layout-old))"
+  "(member kind '(:delete :move-from))"
+  ("source-patching: no edits give the base back, and a tree works as well as a text"
+   "source-patching: the script diff-source makes gives the target text exactly"
+   "source-diff-properties: trials: what no change covers is the same text in both"))
+ ("new layout is text of the base"
+  "src/source-diff.lisp"
+  "(member kind '(:insert :move-to :layout-new))"
+  "(member kind '(:insert :move-to))"
+  ("source-diff-properties: trials: what no change covers is the same text in both"
+   "source-changes: the changed comment of a moved form is one change, with both sides"
+   "source-rendering: side by side, layout is marked on its own side when asked for"))
+ ("empty text is put in the view"
+  "src/source-diff.lisp"
+  "(when (plusp (length text))"
+  "(when t"
+  ("source-patching: the script diff-source makes gives the target text exactly"
+   "source-diff-properties: trials: patching with (diff-source a b) gives b exactly"
+   "source-changes: each change is a kind, the ranges of both sides and a move number"))
+ ("pieces of trivia are not checked"
+  "src/source-diff.lisp"
+  "(unless (and (consp piece) (consp (cdr piece)) (stringp (second piece)))"
+  "(unless t"
+  ("source-rendering: a tree that is not source signals a type error"))
+ ("every change of trivia counts as layout"
+  "src/source-diff.lisp"
+  "(equal (others old) (others new))))"
+  "t))"
+  ("source-changes: with layout, changes of white space are listed too"
+   "source-changes: the changed comment of a moved form is one change, with both sides"
+   "source-rendering: side by side, the base is on the left and the target on the right"))
+ ("a token goes on after a quote"
+  "src/source-diff.lisp"
+  "(member char '(#\\( #\\) #\\' #\\; #\\\" #\\` #\\,))"
+  "(member char '(#\\( #\\)))"
+  ("source-diff-properties: trials: what no change covers is the same text in both"
+   "source-diff-properties: trials: patching with (diff-source a b) gives b exactly"
+   "source-diff-properties: trials: the plain inline view holds both texts, and the target with layout hidden"))
+ ("a token goes on after white space"
+  "src/source-diff.lisp"
+  "(member char '(#\\Space #\\Tab #\\Linefeed #\\Return #\\Page))"
+  "nil"
+  ("source-patching: no space goes between a prefix and its object"
+   "source-patching: a dot moves with the last element of a dotted list"
+   "source-patching: a space goes before a dot that would otherwise join the token before it"))
+ ("each part of trivia is a change of its own each time it is shown"
+  "src/source-diff.lisp"
+  "(or (gethash (cons edit part) table)"
+  "(or nil"
+  ("source-changes: the changed comment of a moved form is one change, with both sides"))
+ ("every change of trivia counts as a comment"
+  "src/source-diff.lisp"
+  "(list :trivia (if layout :layout :comment))"
+  "(list :trivia :comment)"
+  ("source-changes: with layout, changes of white space are listed too"
+   "source-changes: the changed comment of a moved form is one change, with both sides"
+   "source-changes: each change is a kind, the ranges of both sides and a move number"))
+ ("the old trivia shows in the target's mode"
+  "src/source-diff.lisp"
+  "(unless (eq mode :new)
+            (put (pieces-text old-pieces)"
+  "(unless nil
+            (put (pieces-text old-pieces)"
+  ("source-changes: with layout, changes of white space are listed too"
+   "source-rendering: with layout, changes of white space are marked too"
+   "source-rendering: a moved form shows its old comment where it leaves, and its new comment and what lands in it where it lands"))
+ ("the new trivia shows in the base's mode"
+  "src/source-diff.lisp"
+  "(unless (eq mode :old)
+            (put (pieces-text new-pieces)"
+  "(unless nil
+            (put (pieces-text new-pieces)"
+  ("source-rendering: a moved form shows its old comment where it leaves, and its new comment and what lands in it where it lands"))
+ ("old layout shows as deleted"
+  "src/source-diff.lisp"
+  "(cons (list (if layout :layout-old :delete)) styles)"
+  "(cons (list :delete) styles)"
+  ("source-rendering: side by side, two marks next to each other close and open in turn"
+   "source-rendering: side by side, layout is marked on its own side when asked for"
+   "source-rendering: with colour, ANSI colours stand for the marks, and stop at line ends"))
+ ("no gaps are marked"
+  "src/source-diff.lisp"
+  "(push (make-segment \"\" (cons (list :layout-new) styles) :gap) *segments*))"
+  "nil)"
+  ("source-patching: a character after a backslash ends no token, so a space goes after it"
+   "source-patching: a space goes before a dot that would otherwise join the token before it"
+   "source-diff-properties: trials: part of a script patches to text that reads as the tree apply-edits makes"))
+ ("no gap before the dot"
+  "src/source-diff.lisp"
+  "(when (and (eql index target-last) previous-target)"
+  "(when nil"
+  ("source-patching: a space goes before a dot that would otherwise join the token before it"))
+ ("no gap between siblings"
+  "src/source-diff.lisp"
+  "(when (and target-p previous-target)
+               (gap-mark styles))"
+  "(progn)"
+  ("source-diff-properties: trials: part of a script patches to text that reads as the tree apply-edits makes"
+   "source-patching: a space goes between two neighbours that would run together"))
+ ("no gap before the closing trivia"
+  "src/source-diff.lisp"
+  "(when previous-target
+      (gap-mark styles))))"
+  "nil))"
+  ("source-patching: a character after a backslash ends no token, so a space goes after it"
+   "source-diff-properties: trials: part of a script patches to text that reads as the tree apply-edits makes"
+   "source-patching: the target's own text decides where a space goes, and one space is enough"))
+ ("a dot that stays is deleted and inserted"
+  "src/source-diff.lisp"
+  "(cond ((and base-last (eql base-last target-last) (= index base-last))"
+  "(cond ((and nil base-last (eql base-last target-last) (= index base-last))"
+  ("source-rendering: a dot that stays shows once, and one that moves is deleted and inserted"))
+ ("a deleted dot counts as inserted"
+  "src/source-diff.lisp"
+  "(let ((dot (list :dot :delete)))"
+  "(let ((dot (list :dot :insert)))"
+  ("source-changes: a dot taken away is listed as a delete, and one put in as an insert"))
+ ("the base's dot shows in the target's mode"
+  "src/source-diff.lisp"
+  "(let ((base-last (and dotted (not (eq mode :new))"
+  "(let ((base-last (and dotted"
+  ("source-diff-properties: trials: patching with (diff-source a b) gives b exactly"))
+ ("a label that is not a string is not refused"
+  "src/source-diff.lisp"
+  "(unless (or (null label) (stringp label))"
+  "(unless t"
+  ("source-rendering: a tree that is not source signals a type error"))
+ ("the text's closing trivia is left out"
+  "src/source-diff.lisp"
+  "(emit-items items styles change nil mode trivia)
+       (funcall trivia :end mode))
+      ((:list"
+  "(emit-items items styles change nil mode trivia))
+      ((:list"
+  ("source-rendering: a tree that is not source signals a type error"
+   "source-diff-properties: trials: definitions in another order give only moves and trivia edits"
+   "source-patching: part of a script keeps the rest of the text as it was"))
+ ("a vector opens with a parenthesis"
+  "src/source-diff.lisp"
+  "(put (or label \"(\") styles change)"
+  "(put \"(\" styles change)"
+  ("source-diff-properties: trials: part of a script patches to text that reads as the tree apply-edits makes"
+   "source-diff-properties: trials: every range's lines and columns agree with its offsets"
+   "source-diff-properties: trials: what no change covers is the same text in both"))
+ ("every move lands as move 0"
+  "src/source-diff.lisp"
+  "(cons (cons :move-to (gethash edit (state :numbers))) styles)"
+  "(cons (cons :move-to 0) styles)"
+  ("source-rendering: side by side, two marks next to each other close and open in turn"
+   "source-changes: the changed comment of a moved form is one change, with both sides"
+   "source-rendering: with layout, changes of white space are marked too"))
+ ("an insert lands unmarked"
+  "src/source-diff.lisp"
+  "(emit-tree edit (edit-tree edit) '() (cons (list :insert) styles) edit)"
+  "(emit-tree edit (edit-tree edit) '() styles edit)"
+  ("source-changes: an insert is listed for each stretch it adds"
+   "source-rendering: a dot that stays shows once, and one that moves is deleted and inserted"
+   "source-rendering: side by side, blank lines and the shorter side are padded"))
+ ("an opaque region loses its last line"
+  "src/source-diff.lisp"
+  "(push (subseq text start) lines)"
+  "nil"
+  ("source-rendering: a replaced region that can't be read is shown as a diff of its lines"
+   "source-rendering: a line diff of opaque regions shows lines added or taken at the end"))
+ ("a line diff puts inserted lines first"
+  "src/source-diff.lisp"
+  "(>= (aref table (1+ i) j) (aref table i (1+ j)))"
+  "(> (aref table (1+ i) j) (aref table i (1+ j)))"
+  ("source-rendering: a replaced region that can't be read is shown as a diff of its lines"
+   "source-rendering: a line diff of opaque regions shows lines added or taken at the end"))
+ ("a line diff shows the lines it keeps as deleted"
+  "src/source-diff.lisp"
+  "(put (aref xs i) styles change)"
+  "(put (aref xs i) (cons (list :delete) styles) change)"
+  ("source-rendering: a replaced region that can't be read is shown as a diff of its lines"
+   "source-rendering: a line diff of opaque regions shows lines added or taken at the end"))
+ ("the trivia before a replaced node is never shared"
+  "src/source-diff.lisp"
+  "(shared (equal before (getf (node-trivia new) :before))))"
+  "(shared nil))"
+  ("source-changes: ranges count code points and lines end at a line feed, a carriage return or both"
+   "source-rendering: a dot that stays shows once, and one that moves is deleted and inserted"
+   "source-rendering: with context, the view is in hunks under a header of lines and counts"))
+ ("opaque regions are never shown as a line diff"
+  "src/source-diff.lisp"
+  "(if (and (eq (node-kind old) :opaque) (eq (node-kind new) :opaque))"
+  "(if nil"
+  ("source-rendering: a replaced region that can't be read is shown as a diff of its lines"
+   "source-rendering: a line diff of opaque regions shows lines added or taken at the end"))
+ ("what replaces a child in the target's mode is unmarked"
+  "src/source-diff.lisp"
+  "(cons (list :insert) styles) edit))))
+                (t nil)))"
+  "styles edit))))
+                (t nil)))"
+  ("source-rendering: side by side, a move shows its number where it starts, with the changes inside it"))
+ ("a deleted child is unmarked"
+  "src/source-diff.lisp"
+  "(:delete (list t nil (lambda ()
+                                       (emit-occ child :old (cons (list :delete) styles) edit))))"
+  "(:delete (list t nil (lambda ()
+                                       (emit-occ child :old styles edit))))"
+  ("source-patching: the target's own text decides where a space goes, and one space is enough"
+   "source-diff-properties: trials: every range's lines and columns agree with its offsets"
+   "source-rendering: side by side, blank lines and the shorter side are padded"))
+ ("what lands in a node shows in the base's mode"
+  "src/source-diff.lisp"
+  "(unless (eq mode :old)
+        (dolist (item (landing-items"
+  "(unless nil
+        (dolist (item (landing-items"
+  ("source-rendering: a moved form shows its old comment where it leaves, and its new comment and what lands in it where it lands"))
+ ("a node's new trivia is not shown"
+  "src/source-diff.lisp"
+  "(new (if edit (edit-tree edit) old)))"
+  "(new old))"
+  ("source-diff-properties: trials: definitions in another order give only moves and trivia edits"
+   "source-patching: no edits give the base back, and a tree works as well as a text"
+   "source-diff-properties: trials: every range's lines and columns agree with its offsets"))
+ ("shared trivia shows twice in the base"
+  "src/source-diff.lisp"
+  "(unless skip-before
+        (trivia :before mode))"
+  "(trivia :before mode)"
+  ("source-changes: ranges count code points and lines end at a line feed, a carriage return or both"
+   "source-rendering: side by side, lines the two share line up and tabs become spaces"
+   "source-diff-properties: trials: every range's lines and columns agree with its offsets"))
+ ("shared trivia shows twice in the target"
+  "src/source-diff.lisp"
+  "(unless skip-before
+      (put (pieces-text (getf trivia :before)) styles change))"
+  "(put (pieces-text (getf trivia :before)) styles change)"
+  ("source-patching: a dot moves with the last element of a dotted list"
+   "source-patching: part of a script keeps the rest of the text as it was"
+   "source-changes: ranges count code points and lines end at a line feed, a carriage return or both"))
+ ("nothing lands inside an insert"
+  "src/source-diff.lisp"
+  "(dolist (item (landing-items (list :in insert path gap) styles))"
+  "(dolist (item nil)"
+  ("source-changes: an insert is listed for each stretch it adds"
+   "source-diff-properties: trials: every range's lines and columns agree with its offsets"
+   "source-diff-properties: trials: what no change covers is the same text in both"))
+ ("an escaped last character is not inside a token"
+  "src/source-diff.lisp"
+  "(or (oddp slashes) (token-end-p (char recent (1- end)))))))"
+  "(token-end-p (char recent (1- end))))))"
+  ("source-patching: a character after a backslash ends no token, so a space goes after it"))
+ ("a separator goes in before what no token goes on with"
+  "src/source-diff.lisp"
+  "(when (and next (inside-token-p) (token-end-p next))"
+  "(when (and next (inside-token-p))"
+  ("source-patching: no space goes between a prefix and its object"
+   "source-patching: a dot moves with the last element of a dotted list"
+   "source-patching: a space goes before a dot that would otherwise join the token before it"))
+ ("a separator is part of no change"
+  "src/source-diff.lisp"
+  "(segment-styles segment) (list :separator))"
+  "(segment-styles segment) nil)"
+  ("source-changes: a space put in between two neighbours is listed as layout"))
+ ("a separator does not count as text of the target"
+  "src/source-diff.lisp"
+  "(setf recent \" \"))))"
+  "nil)))"
+  ("source-patching: the target's own text decides where a space goes, and one space is enough"
+   "source-changes: a space put in between two neighbours is listed as layout"))
+ ("text of the base counts as text the target ends with"
+  "src/source-diff.lisp"
+  "(when (in-target-p segment)
+                        (let ((text (concatenate"
+  "(when t
+                        (let ((text (concatenate"
+  ("source-patching: the target's own text decides where a space goes, and one space is enough"))
+ ("every move gets the number of moves"
+  "src/source-diff.lisp"
+  "(setf (gethash edit numbers) (incf count))))
+    (multiple-value-bind"
+  "(incf count)))
+    (multiple-value-bind"
+  ("source-rendering: side by side, two marks next to each other close and open in turn"
+   "source-changes: the changed comment of a moved form is one change, with both sides"
+   "source-diff-properties: trials: the plain inline view holds both texts, and the target with layout hidden"))
+ ("a replaced root is not shown"
+  "src/source-diff.lisp"
+  "(if replacement
+              (progn"
+  "(if nil
+              (progn"
+  ("source-patching: a script that replaces the whole text gives the new text"))
+ ("text of the base does not move on"
+  "src/source-diff.lisp"
+  "(when in-base (incf base length))"
+  "nil"
+  ("source-changes: a delete is listed for each stretch it takes, without what moves out of it"
+   "source-changes: a dot taken away is listed as a delete, and one put in as an insert"
+   "source-changes: ranges count code points and lines end at a line feed, a carriage return or both"))
+ ("a separator counts as a comment"
+  "src/source-diff.lisp"
+  "(:separator :layout))"
+  "(:separator :comment))"
+  ("source-changes: a space put in between two neighbours is listed as layout"))
+ ("a dot counts as replaced"
+  "src/source-diff.lisp"
+  "(:dot (second change))"
+  "(:dot :replace)"
+  ("source-changes: a dot taken away is listed as a delete, and one put in as an insert"))
+ ("stretches that touch are not merged"
+  "src/source-diff.lisp"
+  "(if (and merged (= (cdr (first merged)) (car span)))"
+  "(if nil"
+  ("source-changes: a delete is listed for each stretch it takes, without what moves out of it"
+   "source-changes: a dot taken away is listed as a delete, and one put in as an insert"
+   "source-changes: an insert is listed for each stretch it adds"))
+ ("text inside a move does not count for the move"
+  "src/source-diff.lisp"
+  "when (member kind '(:move-from :move-to))"
+  "when nil"
+  ("source-changes: the changed comment of a moved form is one change, with both sides"
+   "source-changes: each change is a kind, the ranges of both sides and a move number"))
+ ("layout is listed without being asked for"
+  "src/source-diff.lisp"
+  "(:layout (when layout (add (whole bases) (whole targets))))"
+  "(:layout (add (whole bases) (whole targets)))"
+  ("source-changes: the changed comment of a moved form is one change, with both sides"
+   "source-changes: each change is a kind, the ranges of both sides and a move number"))
+ ("a delete is listed as one change"
+  "src/source-diff.lisp"
+  "(:delete (dolist (span bases) (add span nil)))"
+  "(:delete (add (whole bases) nil))"
+  ("source-changes: a delete is listed for each stretch it takes, without what moves out of it"))
+ ("an insert is listed as one change"
+  "src/source-diff.lisp"
+  "(:insert (dolist (span targets) (add nil span)))"
+  "(:insert (add nil (whole targets)))"
+  ("source-changes: an insert is listed for each stretch it adds"))
+ ("moves are listed without numbers"
+  "src/source-diff.lisp"
+  ":move number)
+                         changes))"
+  ":move nil)
+                         changes))"
+  ("source-changes: a delete is listed for each stretch it takes, without what moves out of it"
+   "source-changes: an insert is listed for each stretch it adds"
+   "source-changes: the changed comment of a moved form is one change, with both sides"))
+ ("old layout shows unasked"
+  "src/source-diff.lisp"
+  "(:layout-old (if layout (push (cons :delete nil) shown) (return :hidden)))"
+  "(:layout-old (push (cons :delete nil) shown))"
+  ("source-rendering: with colour, ANSI colours stand for the marks, and stop at line ends"
+   "source-rendering: a moved form shows its old comment where it leaves, and its new comment and what lands in it where it lands"
+   "source-rendering: the inline view marks deletions, insertions and the two ends of a move"))
+ ("new layout is marked unasked"
+  "src/source-diff.lisp"
+  "(:layout-new (when layout (push (cons :insert nil) shown)))"
+  "(:layout-new (push (cons :insert nil) shown))"
+  ("source-rendering: a moved form shows its old comment where it leaves, and its new comment and what lands in it where it lands"
+   "source-rendering: the inline view marks deletions, insertions and the two ends of a move"
+   "source-rendering: the header counts the lines of each side, and a side with none is at line 0, as in diff -u"))
+ ("deleted text is green"
+  "src/source-diff.lisp"
+  "((:delete) 31)"
+  "((:delete) 32)"
+  ("source-rendering: side by side, colour stands for the marks there too"
+   "source-rendering: side by side, blank lines and the shorter side are padded"
+   "source-rendering: with colour, ANSI colours stand for the marks, and stop at line ends"))
+ ("a move's start mark has no space"
+  "src/source-diff.lisp"
+  "(:move-from (format nil \"[<~D \" number))"
+  "(:move-from (format nil \"[<~D\" number))"
+  ("source-rendering: side by side, two marks next to each other close and open in turn"
+   "source-diff-properties: trials: the plain inline view holds both texts, and the target with layout hidden"
+   "source-rendering: with layout, changes of white space are marked too"))
+ ("colour is never reset"
+  "src/source-diff.lisp"
+  "(format nil \"~C[0m\" (code-char 27))
+      (ecase (car style)"
+  "\"\"
+      (ecase (car style)"
+  ("source-rendering: side by side, colour stands for the marks there too"
+   "source-rendering: side by side, blank lines and the shorter side are padded"
+   "source-rendering: with colour, ANSI colours stand for the marks, and stop at line ends"))
+ ("an insert closes with a brace alone"
+  "src/source-diff.lisp"
+  "(:insert \"+}\")"
+  "(:insert \"}\")"
+  ("source-rendering: to a stream, it writes the view and returns nil"
+   "source-rendering: a hunk that ends without a line end gets one"
+   "source-rendering: side by side, lines the two share line up and tabs become spaces"))
+ ("a last line without a line end is left out"
+  "src/source-diff.lisp"
+  "(when line
+      (push (nreverse line) lines))
+    (nreverse lines)))"
+  "(nreverse lines)))"
+  ("source-rendering: to a stream, it writes the view and returns nil"
+   "source-rendering: a hunk that ends without a line end gets one"
+   "source-rendering: side by side, colour stands for the marks there too"))
+ ("pieces after the first on a line start where the line starts"
+  "src/source-diff.lisp"
+  "(when base-offset (incf base-offset length))"
+  "nil"
+  ("source-rendering: the header counts the lines of each side, and a side with none is at line 0, as in diff -u"))
+ ("hunks have no context before"
+  "src/source-diff.lisp"
+  "(let ((start (max 0 (- i context)))"
+  "(let ((start (max 0 i))"
+  ("source-rendering: with context, the view is in hunks under a header of lines and counts"
+   "source-rendering: changes far apart make hunks of their own"
+   "source-rendering: hunks whose context would touch are one"))
+ ("hunks that touch are kept apart"
+  "src/source-diff.lisp"
+  "(if (and hunks (<= start (cdr (first hunks))))"
+  "(if (and hunks (< start (cdr (first hunks))))"
+  ("source-rendering: hunks whose context would touch are one"
+   "source-rendering: the header counts the lines of each side, and a side with none is at line 0, as in diff -u"))
+ ("the header gives the target first"
+  "src/source-diff.lisp"
+  "(header stream colour base-line base-count target-line target-count)"
+  "(header stream colour target-line target-count base-line base-count)"
+  ("source-rendering: the header counts the lines of each side, and a side with none is at line 0, as in diff -u"))
+ ("a hunk counts one line too few"
+  "src/source-diff.lisp"
+  "(values first (1+ (- (line-of starts (1- end)) first)))))"
+  "(values first (- (line-of starts (1- end)) first))))"
+  ("source-rendering: a hunk that ends without a line end gets one"
+   "source-rendering: with context, the view is in hunks under a header of lines and counts"
+   "source-rendering: changes far apart make hunks of their own"))
+ ("a hunk counts its end as a line"
+  "src/source-diff.lisp"
+  "(line-of starts (1- end))"
+  "(line-of starts end)"
+  ("source-rendering: with context, the view is in hunks under a header of lines and counts"
+   "source-rendering: changes far apart make hunks of their own"
+   "source-rendering: hunks whose context would touch are one"))
+ ("a side with no text in a hunk starts at line 1"
+  "src/source-diff.lisp"
+  "(values 0 0)))))"
+  "(values 1 0)))))"
+  ("source-rendering: the header counts the lines of each side, and a side with none is at line 0, as in diff -u"))
+ ("a hunk without a line end gets none"
+  "src/source-diff.lisp"
+  "(when (and context (zerop (line-end-at last (1- (length last)))))"
+  "(when nil"
+  ("source-rendering: a hunk that ends without a line end gets one"
+   "source-rendering: the header counts the lines of each side, and a side with none is at line 0, as in diff -u"))
+ ("colour goes on over line ends"
+  "src/source-diff.lisp"
+  "(when (member (char text i) '(#\\Linefeed #\\Return))"
+  "(when nil"
+  ("source-rendering: with colour, ANSI colours stand for the marks, and stop at line ends"))
+ ("every move is tagged 0 in colour"
+  "src/source-diff.lisp"
+  "(format stream \"<~D>\" (cdr style))"
+  "(format stream \"<~D>\" 0)"
+  ("source-rendering: with colour, ANSI colours stand for the marks, and stop at line ends"))
+ ("plain marks are not closed"
+  "src/source-diff.lisp"
+  "do (let ((style (pop open)))
+                     (unless colour"
+  "do (let ((style (pop open)))
+                     (when colour"
+  ("source-rendering: to a stream, it writes the view and returns nil"
+   "source-rendering: a hunk that ends without a line end gets one"
+   "source-rendering: a replaced region that can't be read is shown as a diff of its lines"))
+ ("the colour is written again for each piece"
+  "src/source-diff.lisp"
+  "(unless (equal code current)"
+  "(progn"
+  ("source-rendering: with colour, ANSI colours stand for the marks, and stop at line ends"))
+ ("a line end alone takes its own styles"
+  "src/source-diff.lisp"
+  "(when (every (lambda (char) (member char '(#\\Linefeed #\\Return))) text)"
+  "(when nil"
+  ("source-rendering: side by side, blank lines and the shorter side are padded"
+   "source-rendering: side by side, a run of changed lines shows the lines of each side in turn, and a hunk starts at the lines of each"
+   "source-rendering: side by side, the base is on the left and the target on the right"))
+ ("tabs stop every 4 columns"
+  "src/source-diff.lisp"
+  "until (zerop (mod column 8))))"
+  "until (zerop (mod column 4))))"
+  ("source-rendering: side by side, lines the two share line up and tabs become spaces"))
+ ("a move's number shows on every piece"
+  "src/source-diff.lisp"
+  "(when (and (cdr style) (not (member style open :test #'equal)))"
+  "(when (cdr style)"
+  ("source-rendering: side by side, a move shows its number where it starts, with the changes inside it"))
+ ("marks left open at the end of a line are not closed"
+  "src/source-diff.lisp"
+  "(unless colour
+        (loop while open
+              do (loop for char across (close-mark (pop open) nil) do (add char nil)))))"
+  "nil)"
+  ("source-rendering: side by side, lines the two share line up and tabs become spaces"
+   "source-rendering: side by side, blank lines and the shorter side are padded"
+   "source-rendering: side by side, a run of changed lines shows the lines of each side in turn, and a hunk starts at the lines of each"))
+ ("columns are not padded"
+  "src/source-diff.lisp"
+  "(loop repeat (- width (length cells)) do (write-char #\\Space stream))))"
+  "nil))"
+  ("source-rendering: side by side, colour stands for the marks there too"
+   "source-rendering: side by side, lines the two share line up and tabs become spaces"
+   "source-rendering: side by side, blank lines and the shorter side are padded"))
+ ("colour is not reset at the end of a column"
+  "src/source-diff.lisp"
+  "(when (and colour current)"
+  "(when nil"
+  ("source-rendering: side by side, a move shows its number where it starts, with the changes inside it"))
+ ("a blank line has no row"
+  "src/source-diff.lisp"
+  "(if (null cells)
+      (list '())"
+  "(if (null cells)
+      nil"
+  ("source-rendering: side by side, blank lines and the shorter side are padded"))
+ ("own layout is always marked side by side"
+  "src/source-diff.lisp"
+  "unless (and (eq (car style) own) (not layout))"
+  "unless (and nil (eq (car style) own) (not layout))"
+  ("source-rendering: side by side, two marks next to each other close and open in turn"
+   "source-rendering: side by side, layout is marked on its own side when asked for"))
+ ("lines that differ are not joined in one run"
+  "src/source-diff.lisp"
+  "(loop while (and merged (some #'second (first merged)))
+                                    append (pop merged))"
+  "(pop merged)"
+  ("source-rendering: side by side, a run of changed lines shows the lines of each side in turn, and a hunk starts at the lines of each"))
+ ("the target's line is taken from the base"
+  "src/source-diff.lisp"
+  ":target-line (line-of target-starts (or (start #'fourth) 0))"
+  ":target-line (line-of target-starts (or (start #'third) 0))"
+  ("source-rendering: side by side, a run of changed lines shows the lines of each side in turn, and a hunk starts at the lines of each"))
+ ("each column is half the width"
+  "src/source-diff.lisp"
+  "(column (max 1 (floor (- width 3) 2)))"
+  "(column (max 1 (floor width 2)))"
+  ("source-rendering: side by side, colour stands for the marks there too"
+   "source-rendering: side by side, lines the two share line up and tabs become spaces"
+   "source-rendering: side by side, blank lines and the shorter side are padded"))
+ ("the columns are parted by a bar without a space after it"
+  "src/source-diff.lisp"
+  "(write-string \" | \" stream)"
+  "(write-string \" |\" stream)"
+  ("source-rendering: side by side, colour stands for the marks there too"
+   "source-rendering: side by side, lines the two share line up and tabs become spaces"
+   "source-rendering: side by side, blank lines and the shorter side are padded"))
+ ("render-source-diff takes any style"
+  "src/source-diff.lisp"
+  "(unless (member style '(:inline :side-by-side))"
+  "(unless t"
+  ("source-rendering: render-source-diff checks its arguments"))
+ ("render-source-diff takes any width"
+  "src/source-diff.lisp"
+  "(unless (typep width '(integer 5))"
+  "(unless (typep width 'integer)"
+  ("source-rendering: render-source-diff checks its arguments"))
+ ("render-source-diff takes a negative context"
+  "src/source-diff.lisp"
+  "(unless (typep context '(or null (integer 0)))"
+  "(unless (typep context '(or null integer))"
+  ("source-rendering: render-source-diff checks its arguments"))
+ ("render-source-diff returns a string when it writes to a stream"
+  "src/source-diff.lisp"
+  "(progn (render stream) nil)"
+  "(progn (render stream) \"\")"
+  ("source-rendering: to a stream, it writes the view and returns nil"))
+ ("marks open inside out"
+  "src/source-diff.lisp"
+  "collect (list (segment-text segment) (reverse shown)"
+  "collect (list (segment-text segment) shown"
+  ("source-rendering: with layout, changes of white space are marked too"
+   "source-rendering: a moved form shows its old comment where it leaves, and its new comment and what lands in it where it lands"))
+ ("random-source-pair never edits"
+  "tests/generators/source.lisp"
+  "(dotimes (i (rng-below rng 5))"
+  "(dotimes (i 0)"
+  ("source-pair-generator: random-source-pair gives two descriptions of source, the second most often edited"))
+ ("random-source-pair forgets standard"
+  "tests/generators/source.lisp"
+  "(setf target (mutate rng target standard))"
+  "(setf target (mutate rng target nil))"
+  ("source-pair-generator: with standard, the target's top-level forms are what cl:read reads")))

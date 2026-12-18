@@ -150,8 +150,9 @@ implementation.
 
 ### Source text
 
-Two more functions of the same package make random Common Lisp source
-text, for the trials of the [source front end](source.md). Like the
+Three more functions of the same package make random Common Lisp source
+text, for the trials of the [source front end](source.md) and the
+[source diff](source-diff.md). Like the
 others, they don't use the library: the reader is held to a description
 of what the text holds, made before the text was printed.
 
@@ -159,6 +160,7 @@ of what the text holds, made before the text was printed.
 | --- | --- |
 | `(random-source rng size &key standard)` | The description of a random text of source with at most `size` nodes outside opaque regions. With `standard`, only the syntax `cl:read` reads with nothing defined and nothing evaluated: lists, vectors, plain symbols, integers, plain strings, `'` and `#'`, with white space and no comments. |
 | `(source-text description)` | Two values: the text a description stands for, and the start and end of every node in code points, the root's first and the others in the order a reader meets them. |
+| `(random-source-pair rng size &key standard)` | Two descriptions: a random one as `random-source` makes it, and the same after up to four random edits, each a child deleted, inserted, moved or replaced, or the trivia before a child changed. Their texts are a base and a target for the source diff. |
 
 A description is a list `(kind label children before dot end)`: the kind
 and label the reader should give the node, the descriptions of its
@@ -176,6 +178,15 @@ generator put it, the text round-trips, a change of layout alone gives an
 equal tree, and on standard text the tree has the shape `cl:read` gives.
 The group `source-generators` tests the generator itself, against answers
 worked out by hand.
+
+The group `source-diff-properties` holds the source diff to the same
+pairs of texts: the whole script patches the base to the target exactly,
+the plain inline view gives back both texts once its marks are taken out,
+what no change covers is the same text on both sides, every range's lines
+and columns agree with its offsets, a part of a script patches to text
+that reads as the tree `apply-edits` makes, and definitions put in another
+order give only moves and `:trivia` edits. The group
+`source-pair-generator` tests the generator of pairs.
 
 The group `source-files` reads files: every `.lisp` and `.asd` file of the
 checkout, which must round-trip with nothing opaque, and two files kept
@@ -270,6 +281,48 @@ The opaque regions are code written for a readtable of its own: cxml's
 unparseable ones are tokens of dots such as `...`, and a `#b"..."` that a
 library redefines.
 
+## The source diff over Quicklisp (SBCL)
+
+```sh
+sbcl --non-interactive --no-userinit --load tests/tools/diff-corpus.lisp [count [seed]]
+```
+
+This script runs the source diff over real changes. It takes the latest
+Quicklisp dist and the one before it, keeps the projects whose release
+changed between the two, and draws `count` of them (100 by default) with
+the harness's generator seeded with `seed` (20261218 by default). It
+downloads and unpacks both releases of each, as the round trip does, and
+pairs the files that have the same path in both. For each pair whose text
+changed, it diffs the two with `diff-source` and checks that
+`patch-source` gives the newer text exactly, that `source-changes` and the
+side-by-side view run, and, where neither text holds a bracket that could
+make the plain marks ambiguous (see
+[`render-source-diff`](source-diff.md#render-source-diff)), that the
+inline view gives back both texts once its marks are taken out. It exits
+with status 0 only when every pair passed. The two scripts share their
+code for Quicklisp, in `tests/tools/quicklisp.lisp`.
+
+The results with every changed project (`count` 400), on SBCL 2.6.11,
+between the dists of 2026-01-01 and 2026-11-29:
+
+| Measure | Result |
+| --- | --- |
+| Projects | 399 changed, all drawn |
+| Files in both releases | 11,894 |
+| Unchanged | 9,332 |
+| Not UTF-8 | 0 |
+| Diffed | 2,562 |
+| Inline views taken apart | 1,699 |
+| Passed | 2,562 |
+| Edits | 24,774 inserts, 9,703 deletes, 20,653 replaces, 17,174 moves, 61,374 `:trivia` edits |
+| Time to diff | 12.5 s in all, 0.005 s on average, 1.03 s at most |
+
+The longest diffs were of two versions of lemmy-api's `definitions.lisp`,
+of about half a million characters each, and of fset's `wb-trees.lisp`, of
+about 300,000.
+The times are one run's on a shared machine, and they don't count reading
+the files.
+
 ## Branch coverage (SBCL)
 
 ```sh
@@ -290,10 +343,15 @@ It covers everything under `src/` and `tests/` except the scripts in
 count every `and`, `or` or `case` clause, so "every branch" claims no more
 than sb-cover measures.
 
-Two branches are listed. Both turn a code point into the two surrogates
-of UTF-16 where the implementation's characters stop at `#xFFFF`, as on
-ABCL and CMUCL. SBCL's reach `#x10FFFF`, so on SBCL those branches are
-taken one way only, and the other way on those two Lisps in CI.
+Four branches are listed. Two, in the source front end and in the
+generator of source text, turn a code point into the two surrogates of
+UTF-16 where the implementation's characters stop at `#xFFFF`, as on ABCL
+and CMUCL. The other two are in the tests of the source diff, which count
+code points on their own and so read a surrogate pair as one code point
+where there can be one. SBCL's characters reach `#x10FFFF`, so on SBCL
+these branches are taken one way only. The test runner prints
+`char-code-limit` with the implementation, so a CI log shows which Lisps
+take them the other way.
 
 ## Deliberate breaks (SBCL)
 

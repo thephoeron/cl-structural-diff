@@ -291,20 +291,19 @@ when LAYOUT is true and :COMMENT otherwise."
   "Show the PART of the trivia of a node, OLD in the base and NEW in the
 target, by MODE: :OLD shows the base side, :NEW the target side, and
 :KEPT both."
-  (let* ((old-pieces (getf old part))
-         (new-pieces (getf new part))
-         (same (equal old-pieces new-pieces))
-         (layout (layout-only-p old-pieces new-pieces))
-         (change (if (and edit (not same)) (trivia-change edit part layout) change)))
-    (cond (same
-           (put (pieces-text old-pieces) styles change))
-          (t
-           (unless (eq mode :new)
-             (put (pieces-text old-pieces)
-                  (cons (list (if layout :layout-old :delete)) styles) change))
-           (unless (eq mode :old)
-             (put (pieces-text new-pieces)
-                  (cons (list (if layout :layout-new :insert)) styles) change))))))
+  (let ((old-pieces (getf old part))
+        (new-pieces (getf new part)))
+    (if (equal old-pieces new-pieces)
+        (put (pieces-text old-pieces) styles change)
+        ;; Only a :TRIVIA edit, EDIT, makes the two differ.
+        (let* ((layout (layout-only-p old-pieces new-pieces))
+               (change (trivia-change edit part layout)))
+          (unless (eq mode :new)
+            (put (pieces-text old-pieces)
+                 (cons (list (if layout :layout-old :delete)) styles) change))
+          (unless (eq mode :old)
+            (put (pieces-text new-pieces)
+                 (cons (list (if layout :layout-new :insert)) styles) change))))))
 
 (defun gap-mark (styles)
   "Mark a place between two siblings of the target where a space may have
@@ -352,13 +351,14 @@ that shows that part of the node's trivia."
                           (progn
                             (funcall trivia :dot mode)
                             (put "." styles change))))))
-             (when (and target-p previous-target (not (eq mode :old)))
+             ;; In mode :OLD no item is in the target.
+             (when (and target-p previous-target)
                (gap-mark styles))
              (funcall thunk)
              (when target-p
                (setf previous-target t)))
     ;; Nor may the trivia that closes the node.
-    (when (and previous-target (not (eq mode :old)))
+    (when previous-target
       (gap-mark styles))))
 
 (defun emit-shell (node items styles change mode trivia)
@@ -410,8 +410,8 @@ trivia TRIVIA gives for its :END and :DOT parts, by MODE."
                      (setf index (+ index end)
                            start index))
                    (incf index))))
-    (when (< start length)
-      (push (subseq text start) lines))
+    ;; The last line, empty when TEXT ends with a line end.
+    (push (subseq text start) lines)
     (coerce (nreverse lines) 'vector)))
 
 (defun emit-line-diff (old new styles change)
@@ -557,7 +557,9 @@ the trivia before it is left out."
   "SEGMENTS, in order, with each mark of a gap replaced by a space of
 layout where the target would otherwise run two tokens together, and
 dropped elsewhere."
-  (let ((recent "")
+  ;; RECENT starts with a space, which no token goes on after, so it is
+  ;; never empty.
+  (let ((recent " ")
         (out '()))
     (flet ((inside-token-p ()
              ;; True if the target text so far ends inside a token: with a
@@ -567,8 +569,7 @@ dropped elsewhere."
                     (slashes (loop for i from (- end 2) downto 0
                                    while (char= (char recent i) #\\)
                                    count t)))
-               (and (plusp end)
-                    (or (oddp slashes) (token-end-p (char recent (1- end))))))))
+               (or (oddp slashes) (token-end-p (char recent (1- end)))))))
       (loop for tail on segments
             for segment = (car tail)
             do (cond ((eq (segment-change segment) :gap)
@@ -844,11 +845,9 @@ NIL.  Hunks that touch or overlap are joined."
 
 (defun span-lines (starts start end)
   "The first line and the number of lines of the text from the code point
-START below END, by the line starts STARTS."
-  (if (< start end)
-      (let ((first (line-of starts start)))
-        (values first (1+ (- (line-of starts (1- end)) first))))
-      (values (line-of starts start) 0)))
+START below END, which is after it, by the line starts STARTS."
+  (let ((first (line-of starts start)))
+    (values first (1+ (- (line-of starts (1- end)) first)))))
 
 (defun write-marked (pieces stream colour)
   "Write PIECES, a list of (text styles ...), with their marks: brackets,
@@ -912,6 +911,10 @@ number of a move where it starts, and no colour on line ends."
       (let* ((in-hunk (loop for i from (car hunk) below (cdr hunk) append (aref lines i))))
         (when context
           (flet ((side (key starts)
+                   ;; A side shows no text in a hunk only when it shows
+                   ;; none before it either: what a hunk changes starts on
+                   ;; a line with text of both, or at the start.  So, as in
+                   ;; diff -u, such a side is at line 0 with no lines.
                    (let ((offsets (remove nil (mapcar key in-hunk)))
                          (ends (loop for piece in in-hunk
                                      when (funcall key piece)
@@ -919,13 +922,13 @@ number of a move where it starts, and no colour on line ends."
                                                   (code-point-length (first piece))))))
                      (if offsets
                          (span-lines starts (reduce #'min offsets) (reduce #'max ends))
-                         (values 1 0)))))
+                         (values 0 0)))))
             (multiple-value-bind (base-line base-count) (side #'third base-starts)
               (multiple-value-bind (target-line target-count) (side #'fourth target-starts)
                 (header stream colour base-line base-count target-line target-count)))))
         (write-marked in-hunk stream colour)
         (let ((last (first (car (last in-hunk)))))
-          (when (and context last (zerop (line-end-at last (1- (length last)))))
+          (when (and context (zerop (line-end-at last (1- (length last)))))
             (terpri stream)))))))
 
 (defun cells (pieces colour)
@@ -954,11 +957,13 @@ the line end left out."
               (dolist (style (nthcdr shared (reverse styles)))
                 (loop for char across (open-mark style nil) do (add char nil))
                 (push style open))))
-          (when (and colour styles (not (equal styles open)))
-            (setf open styles)
-            (when (and (consp (first styles)) (cdr (first styles)))
-              (loop for char across (format nil "<~D>" (cdr (first styles)))
-                    do (add char (first styles)))))
+          (when colour
+            ;; A move's number shows where its text starts.
+            (dolist (style styles)
+              (when (and (cdr style) (not (member style open :test #'equal)))
+                (loop for char across (format nil "<~D>" (cdr style))
+                      do (add char style))))
+            (setf open styles))
           (loop for char across text
                 do (cond ((member char '(#\Linefeed #\Return)))
                          ((char= char #\Tab)
