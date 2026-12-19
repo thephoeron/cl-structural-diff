@@ -41,6 +41,21 @@ ends nor outputs.")
   (append *layer-packages* '("CL-STRUCTURAL-DIFF"))
   "The names of every package of the library.")
 
+;;; Some Lisps, ECL and CLISP among them, keep no documentation for the
+;;; reader of a structure's slot (CLHS DOCUMENTATION lets them).  This
+;;; structure's reader is given some, and the check below asks for the
+;;; documentation of a function only where the reader kept it.
+(defstruct (documentation-probe (:constructor make-documentation-probe ())
+                                (:copier nil) (:predicate nil))
+  slot)
+
+(setf (documentation 'documentation-probe-slot 'function) "A probe.")
+
+(defun readers-keep-documentation-p ()
+  "True when this Lisp keeps the documentation given to a structure's
+reader."
+  (stringp (documentation 'documentation-probe-slot 'function)))
+
 (defun layer-symbols ()
   "Every external symbol of the layers' packages."
   (loop for name in *layer-packages*
@@ -90,6 +105,7 @@ ends nor outputs.")
               ;; A function, a macro, a variable, a class, a condition type
               ;; or a structure: each has its own kind of documentation.
               (remove-if (lambda (symbol)
-                           (some (lambda (kind) (stringp (documentation symbol kind)))
-                                 '(function variable type structure)))
+                           (or (some (lambda (kind) (stringp (documentation symbol kind)))
+                                     '(function variable type structure))
+                               (and (fboundp symbol) (not (readers-keep-documentation-p)))))
                          (external-symbols "CL-STRUCTURAL-DIFF"))))

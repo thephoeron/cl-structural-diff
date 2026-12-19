@@ -11,12 +11,17 @@
 ;;;;    "the source line the branch starts on, without the spaces around it"
 ;;;;    "why no test can take the branch both ways")
 ;;;;
-;;;; Coverage is measured on SBCL, whose characters reach #x10FFFF.  The
-;;;; branches below are taken the other way only where characters stop at
-;;;; #xFFFF, as on ABCL and CMUCL, so the tests take them both ways only
-;;;; across the seven Lisps of CI and not on SBCL alone.
+;;;; Coverage is measured on SBCL, whose characters reach #x10FFFF and
+;;;; whose structure readers keep their documentation.  The branches below
+;;;; are taken the other way only where characters stop at #xFFFF, as on
+;;;; ABCL and CMUCL, or where a structure's reader keeps no documentation,
+;;;; as on ECL and CLISP, so the tests take them both ways only across the
+;;;; seven Lisps of CI and not on SBCL alone.
 
-(("src/source.lisp"
+(("tests/packages.lisp"
+  "(and (fboundp symbol) (not (readers-keep-documentation-p)))))"
+  "A function is let off having documentation only where a structure's reader keeps none, as on ECL and CLISP, which SBCL's does.")
+ ("src/source.lisp"
   "(if (< code char-code-limit)"
   "A code point decoded from UTF-8 is past the last character only where characters stop at #xFFFF, which SBCL's don't.")
  ("src/source.lisp"
