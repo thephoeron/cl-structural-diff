@@ -60,6 +60,14 @@ OURS and THEIRS are the edits of each side that conflict, as they apply
 with the merged script."
   kind ours theirs)
 
+(setf (documentation 'conflict-kind 'function)
+      "The kind of a CONFLICT: :OVERLAP, :SAME-GAP or :WHOLE."
+      (documentation 'conflict-ours 'function)
+      "Our edits that a CONFLICT holds, as they apply with the merged script."
+      (documentation 'conflict-theirs 'function)
+      "Their edits that a CONFLICT holds, as they apply with the merged
+script.")
+
 (defun take-ours (&optional condition)
   "Resolve the merge conflict being handled by taking our side's edits.
 Returns NIL when no such restart is active."
@@ -463,9 +471,9 @@ of lines put in a conflict's place."
                              ours (append ours (second resolution))))
                       (t (push conflict kept))))
                   (setf taken (append taken edits)))))
-          (flet ((version (extra)
+          (flet ((version (extra &optional (shared both))
                    (mapcar (lambda (edit) (gethash edit substitute edit))
-                           (assemble ours theirs (append both taken extra) first-side)))
+                           (assemble ours theirs (append shared taken extra) first-side)))
                  (side-table (edits)
                    ;; Each edit of EDITS, or the replace put in its place,
                    ;; with the side it came from.
@@ -476,8 +484,31 @@ of lines put in a conflict's place."
                                      (:theirs :theirs)
                                      (t :both))))
                          (setf (gethash edit table) side
-                               (gethash (gethash edit substitute edit) table) side))))))
-            (let ((merged (version '())))
+                               (gethash (gethash edit substitute edit) table) side)))))
+                 (gone-layout (edits shared)
+                   ;; The edit of SHARED, layout, that EDITS take the node
+                   ;; of away, or NIL.
+                   (handler-case (progn (apply-edits base edits) nil)
+                     (edit-error (condition)
+                       (let ((edit (edit-error-edit condition)))
+                         (and edit
+                              (eq (edit-error-reason condition) :inside-removed)
+                              (eq (edit-kind edit) :trivia)
+                              (find-if (lambda (shared)
+                                         (and (eq (edit-kind shared) :trivia)
+                                              (equal (edit-path shared) (edit-path edit))))
+                                       shared)))))))
+            (let* ((common
+                     ;; Layout both sides gave a node gives way too, when
+                     ;; the merge takes the node away because the moves
+                     ;; that kept it are in a conflict.  Each side's
+                     ;; version keeps it.
+                     (let ((common both))
+                       (loop for gone = (gone-layout (version '() common) common)
+                             while gone
+                             do (setf common (remove gone common)))
+                       common))
+                   (merged (version '() common)))
               (if (handler-case (progn (apply-edits base merged) t)
                     (edit-error () nil))
                   (let ((kept (nreverse kept)))

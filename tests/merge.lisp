@@ -477,6 +477,18 @@ hang on what the trials draw."
                       1)))
   (check "two different new layouts of one node conflict"
          (eql (nth-value 1 (merged-text "(f 1)" "(f  1)" "(f   1)")) 1))
+  (check "layout both sides gave a form gives way where the moves that keep the form conflict"
+         ;; Both sides move (h a b) into a new form, each its own, and give
+         ;; it the same new layout.  The new forms conflict, so the merge
+         ;; keeps the base there, and the layout has no form to go on; each
+         ;; side's version keeps it.
+         (equal (multiple-value-list
+                 (merged-text (lines "(f (g (h a" "      b)))" "(k)")
+                              (lines "(f)" "(k (p (h a" "         b)))")
+                              (lines "(f)" "(k (q (h a" "         b)))")))
+                (list (lines "(f)" "<<<<<<< ours" "(k (p (h a" "         b)))" "======="
+                             "(k (q (h a" "         b)))" ">>>>>>> theirs")
+                      1)))
   (check "the same change on both sides is made once, and so is the same delete"
          (equal (list (merged-text "(defun f () 1)" "(defun f () 2)" "(defun f () 2)")
                       (merged-text (lines "(f)" "(g)") (lines "(g)") (lines "(g)")))
