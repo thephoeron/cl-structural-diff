@@ -227,8 +227,8 @@ would conflict.
 Git replaces `%O`, `%A` and `%B` with the files of the base, ours and
 theirs, `%L` with the length of the conflict markers and `%P` with the
 path. From version 2.44 it replaces `%S`, `%X` and `%Y` with the labels of
-the base, ours and theirs (such as `HEAD` and the branch merged), which
-then name the markers. git before 2.44 passes `%S`, `%X` and `%Y` as they
+the base, ours and theirs (theirs is the branch merged, as git 2.56.1
+was seen to pass), which then name the markers. git before 2.44 passes `%S`, `%X` and `%Y` as they
 are, and the driver then uses the labels `base`, `ours` and `theirs`.
 
 The driver writes the merged text over our file. Its exit status is 0 for
@@ -253,9 +253,8 @@ Three cases are merged more primitively, each with a
 | A side is not UTF-8 | Merges the lines as `diff3` does, each octet read as one character, and writes the octets back as they were | `:not-utf-8`, to `:lines` |
 | The structural merge signals an error | Merges the lines as `diff3` does | `:error`, to `:lines` |
 
-To merge one file by hand, git runs the driver for you with
-`git checkout -m <path>` after a conflict, or you can run the command with
-three files of your own:
+To merge three files by hand, run the command on them, with a copy of
+ours, which it writes over:
 
 ```sh
 cp ours.lisp merged.lisp
