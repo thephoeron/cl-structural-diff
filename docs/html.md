@@ -95,6 +95,28 @@ the default stylesheet shows.
 | `csd-layout` | a `del` or an `ins` | white space that changed, only when `layout` is true |
 | `csd-link` | an `a` | the link from one end of a move to the other |
 
+## A merge
+
+[`render-merge-html`](merge.md#render-merge-html) shows a merge with the
+same elements and classes, in a `div` of the classes `csd-diff`,
+`csd-merge` and `csd-inline`. Each change's element also has
+`data-side`: `ours`, `theirs` or `both`, which the default stylesheet
+shows as a small raised word after it. Each conflict is three `span`
+elements, one after the other:
+
+| Class | `id` | Holds |
+| --- | --- | --- |
+| `csd-conflict csd-conflict-kept` | `csd-x1-kept` | the lines the merge keeps there, the base |
+| `csd-conflict csd-conflict-ours` | `csd-x1-ours` | our lines |
+| `csd-conflict csd-conflict-theirs` | `csd-x1-theirs` | their lines |
+
+The `1` is the conflict's number, and each `span` has it in
+`data-conflict` too. Each `span` starts with a link of class
+`csd-conflict-label`, whose text is the label of the text view (`[?1
+kept`, `|?1 ours` or `|?1 theirs`) and which goes to the next part. The
+last part ends with the label `?1]`, a link back to the first. The ids
+start with `id-prefix` like every other id.
+
 ## Escaping
 
 All compared text is escaped: `&`, `<`, `>`, `"` and `'` as character
@@ -112,14 +134,13 @@ replacing it if it exists, and returns `pathname`.
 The default stylesheet has light colours, and dark ones when the reader's
 system asks for them (`prefers-color-scheme: dark`). Deleted text is red
 and struck through, inserted text green, moves blue with their number
-raised before them, wraps and unwraps purple, and layout yellow. It is
+raised before them, wraps and unwraps purple, layout yellow, and the
+parts of a conflict orange, each with its label in bold. It is
 ASCII, so the file reads the same in any encoding.
 
 ## Limits
 
 - HTML is for source. A diff of trees of the in-memory front end shows
   through the [marker tree](rendering.md#render-markers).
-- A merge and its conflicts have no HTML (D11 in
-  [BUILD-PLAN.md](../BUILD-PLAN.md)).
 - The page needs no script, so there is nothing to fold hunks or follow
   moves but the links.

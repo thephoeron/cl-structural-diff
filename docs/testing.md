@@ -412,6 +412,14 @@ the merge driver on the seven Lisps with the files in `tests/fixtures/`
 named `merge-*.lisp`, and compares the result with
 `tests/fixtures/merge-expected.lisp`.
 
+The groups `merge-description`, `merge-views` and `merge-target-checks`
+test the [merge on the output targets](merge.md#the-merge-on-the-output-targets):
+the side of each change, the conflicts and their lines, the four views
+of a merge, and `check-merge-targets`. Their seeded trials merge random
+texts made from one base and check that every target shows what the
+description holds, that the conflicts are where `merge-source` writes
+git's markers, and that the HTML is well formed.
+
 On SBCL a script replays real merges:
 
 ```sh
@@ -450,6 +458,22 @@ or the line feed at the end of the file. The merges took 3.2 s in all.
 A second run, with a new comment kept as a conflict, gave the same
 counts in 2.7 s, and so did a third, for version 0.0.8, after the comments
 that open a file became the file's, in 2.4 s.
+
+## The example pages (SBCL)
+
+The [example pages](examples/index.md) of the site are made by a script
+from this repository's own history:
+
+```sh
+sbcl --non-interactive --no-userinit --load tests/tools/examples.lisp
+```
+
+It reads the files with `git show`, so it needs the whole history. It
+writes each page of `docs/examples/` over, with
+`docs/assets/css/cl-structural-diff.css`, the library's stylesheet. CI
+runs it on SBCL and fails when the pages it writes differ from the ones
+committed, so a change to how the library shows a diff comes with the
+pages made again.
 
 ## Branch coverage (SBCL)
 

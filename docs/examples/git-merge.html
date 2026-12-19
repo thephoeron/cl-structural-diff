@@ -1,0 +1,55 @@
+---
+layout: default
+title: A form put around another
+---
+
+<link rel="stylesheet" href="../assets/css/cl-structural-diff.css">
+
+<h2>A form put around another</h2>
+
+<p>Commit e5edabe taught the script the git command runs to call the
+merge as well as the diff.  An <code>if</code> was put around the name of
+the function to call, so <code>"GIT-DIFF"</code> shows as moved into the
+new form, and the comment at the top of the file shows as changed.</p>
+
+<ul>
+<li>Old: <code>bin/git-diff.lisp</code> at <a href="https://github.com/thephoeron/cl-structural-diff/commit/5323ff03d9ad35db6b0b0ed0e5e9ebbe6f763cb6">5323ff0</a></li>
+<li>New: <code>bin/git-diff.lisp</code> at <a href="https://github.com/thephoeron/cl-structural-diff/commit/e5edabe9c9f109974b0c16cd108411b635159791">e5edabe</a></li>
+</ul>
+
+{% raw %}
+<div class="csd-diff csd-inline" data-definition="common-lisp" data-level="1">
+<p class="csd-head">Compared as Common Lisp at level 1 (layout): 3 insertions, 2 moves and 1 changed comment.</p>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -8,11 +8,12 @@</p><pre class="csd-text">;;;; What bin/cl-structural-diff-git runs in the Lisp it starts.  It loads
+;;;; cl-structural-diff from the checkout CL_STRUCTURAL_DIFF_HOME names,
+;;;; calls GIT-DIFF with the words in CL_STRUCTURAL_DIFF_ARG_1 and on
+<del class="csd-change csd-delete csd-kind-comment" id="csd-c1" data-change="1" data-kind="comment" data-level="1" data-definition="common-lisp">;;;; (CL_STRUCTURAL_DIFF_ARGC of them), and writes what it printed, in
+;;;; UTF-8, to the files CL_STRUCTURAL_DIFF_OUTPUT and
+;;;; CL_STRUCTURAL_DIFF_ERRORS, and then its exit status to the file
+;;;; CL_STRUCTURAL_DIFF_STATUS.  The launcher takes the status file as the
+;;;; sign that GIT-DIFF returned.</del><ins class="csd-change csd-insert csd-kind-comment" data-change="1" data-kind="comment" data-level="1" data-definition="common-lisp">;;;; (CL_STRUCTURAL_DIFF_ARGC of them), or GIT-MERGE with the words after
+;;;; the first when the first is --merge, and writes what it printed, in
+;;;; UTF-8, to the files CL_STRUCTURAL_DIFF_OUTPUT and
+;;;; CL_STRUCTURAL_DIFF_ERRORS, and then its exit status to the file
+;;;; CL_STRUCTURAL_DIFF_STATUS.  The launcher takes the status file as the
+;;;; sign that the function returned.</ins>
+;;;;
+;;;; Like the test runner, this script uses UIOP, which comes with ASDF,
+;;;; for what standard Common Lisp has no way to do: read the environment,
+</pre></div>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -78,8 +79,10 @@</p><pre class="csd-text">                      collect (setting (format nil &quot;CL_STRUCTURAL_DIFF_ARG_~D&quot; i))))
+         (output (make-string-output-stream))
+         (errors (make-string-output-stream))
+         <ins class="csd-change csd-insert csd-kind-insert" id="csd-c3" data-change="3" data-kind="insert" data-level="1" data-definition="common-lisp">(merging (and words (string= (first words) &quot;--merge&quot;)))</ins>
+         (status (funcall (uiop:find-symbol* <ins class="csd-change csd-insert csd-kind-insert" id="csd-c5" data-change="5" data-kind="insert" data-level="1" data-definition="common-lisp">(if merging &quot;GIT-MERGE&quot; <ins class="csd-change csd-move-to csd-kind-move" id="csd-c7-to" data-change="7" data-kind="move" data-level="1" data-group="move-1" data-definition="common-lisp"><a class="csd-link" href="#csd-c7-from" data-label="1"></a>&quot;GIT-DIFF&quot;</ins>)</ins> <del class="csd-change csd-move-from csd-kind-move" id="csd-c7-from" data-change="7" data-kind="move" data-level="1" data-group="move-1" data-definition="common-lisp"><a class="csd-link" href="#csd-c7-to" data-label="1"></a>&quot;GIT-DIFF&quot;</del>
+                                             &quot;CL-STRUCTURAL-DIFF/GIT&quot;)
+                          <ins class="csd-change csd-insert csd-kind-insert" id="csd-c11" data-change="11" data-kind="insert" data-level="1" data-definition="common-lisp">(if merging (rest <ins class="csd-change csd-move-to csd-kind-move" id="csd-c13-to" data-change="13" data-kind="move" data-level="1" data-group="move-2" data-definition="common-lisp"><a class="csd-link" href="#csd-c13-from" data-label="2"></a>words</ins>) words)</ins>
+                          <del class="csd-change csd-move-from csd-kind-move" id="csd-c13-from" data-change="13" data-kind="move" data-level="1" data-group="move-2" data-definition="common-lisp"><a class="csd-link" href="#csd-c13-to" data-label="2"></a>words</del>
+                          :stream output :error-stream errors
+                          :path-parser #&#39;uiop:parse-native-namestring)))
+    (write-file-octets (setting &quot;CL_STRUCTURAL_DIFF_OUTPUT&quot;) (get-output-stream-string output))
+</pre></div>
+</div>
+{% endraw %}
+
+<p><a href="index.html">All the examples</a></p>

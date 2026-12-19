@@ -77,6 +77,10 @@ Structure. One change of a description. Read it with:
   a list of [source ranges](source.md#source-ranges); for any other tree,
   the path of its edit in the base and its place in the target.
 - `change-edits`: the edits it stands for.
+- `change-side`: in the description of a merge, the side it came from,
+  `:ours`, `:theirs` or `:both`, or `nil` (see
+  [three-way merge](merge.md#merge-description)); always `nil` in the
+  description of a diff.
 
 | Kind | What changed |
 | --- | --- |
@@ -192,9 +196,9 @@ in-memory front end does not make.
 ### marker
 
 Structure. A change in a marker tree. Read it with `marker-kind`,
-`marker-number` and `marker-parts`. A marker prints as shown here. When
-`*print-readably*` is true it prints as a structure, `#S(...)`, which reads
-back as a marker with the same kind, number and parts.
+`marker-number`, `marker-parts` and `marker-side`. A marker prints as
+shown here. When `*print-readably*` is true it prints as a structure,
+`#S(...)`, which reads back as a marker with the same kind, number and parts.
 
 | Kind | Prints as | Parts | Meaning |
 | --- | --- | --- | --- |
@@ -209,7 +213,15 @@ back as a marker with the same kind, number and parts.
 | `:layout` | `{layout x}` or `{layout}` | `(x)` or `()` | Only the white space of `x`, or at the end of a list, changed. |
 | `:instance` | `{instance C p ...}` | `(C p ...)` | An instance of class `C`, with parts `p ...`. |
 
-`marker-number` is the number of a move, and `nil` for any other marker.
+`marker-number` is the number of a move or a conflict, and `nil` for any
+other marker. `marker-side` is the side a marker of a merge came from,
+`:ours`, `:theirs` or `:both`, and `nil` in a diff. A marker of a merge
+prints its side as a letter after its sign, `o`, `t` or `b`: `{+t x}`,
+`{<1o x}`, `{b x => y}`. A merge has one more kind of marker, `:conflict`,
+which prints as `{?1 x |ours a |theirs b}`: conflict 1, where the merge
+keeps the forms `x`, and the sides have the texts `a` and `b`. Its parts
+are `((x) "a" "b")`. See
+[render-merge-markers](merge.md#render-merge-markers).
 
 The moves of a wrap or an unwrap shown as one change are not marked. A
 wrap shows the nodes it takes in inside it, where they end up, and an

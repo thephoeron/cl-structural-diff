@@ -116,19 +116,55 @@ same as `git diff`'s. That was seen with git 2.43.
 Two environment variables choose the Lisp:
 
 - `CL_STRUCTURAL_DIFF_LISP`: `sbcl` (the default), `ccl`, `ecl`, `abcl`,
-  `clasp`, `clisp` or `cmucl`.
+  `clasp`, `clisp`, `cmucl` or `lispworks`.
 - `CL_STRUCTURAL_DIFF_LISP_PROGRAM`: the command that starts it, which
   may be several words, such as `java -jar /opt/abcl/abcl.jar`. Its
-  default is `sbcl`, `ccl`, `ecl`, `abcl`, `clasp`, `clisp` or `lisp`.
+  default is `sbcl`, `ccl`, `ecl`, `abcl`, `clasp`, `clisp`, `lisp` or
+  `lispworks`.
 
 ```sh
 export CL_STRUCTURAL_DIFF_LISP=ccl
 export CL_STRUCTURAL_DIFF_LISP_PROGRAM=/opt/ccl/lx86cl64
 ```
 
-The command is a POSIX shell script. It passes git's words to the Lisp in
+The command is a POSIX shell script. It starts LispWorks with `-init -
+-siteinit - -build`, which loads no init file and quits when the file is
+loaded. It passes git's words to the Lisp in
 the environment, and takes back what the Lisp printed in files, so that
 nothing a Lisp prints while it starts reaches git.
+
+### On Windows
+
+On Windows the command is `bin/cl-structural-diff-git.ps1`, a PowerShell
+script that does the same. It runs in Windows PowerShell 5.1, which comes
+with Windows, and in PowerShell 7. git for Windows runs a configured
+command through its own shell, so the command names PowerShell, and the
+path of the checkout is written with forward slashes:
+
+```sh
+git config --global diff.lisp.command \
+  "powershell -NoProfile -ExecutionPolicy Bypass -File C:/path/to/cl-structural-diff/bin/cl-structural-diff-git.ps1"
+git config --global merge.lisp.driver \
+  "powershell -NoProfile -ExecutionPolicy Bypass -File C:/path/to/cl-structural-diff/bin/cl-structural-diff-git.ps1 --merge %O %A %B %L %P %S %X %Y"
+```
+
+Use `pwsh` in place of `powershell` for PowerShell 7. `-ExecutionPolicy
+Bypass` lets the script run where the policy would stop scripts that are
+not signed; it holds for this one call only. The attributes are the same
+as above.
+
+The two environment variables are the same, except that
+`CL_STRUCTURAL_DIFF_LISP_PROGRAM` is one program, a file name or a path,
+which may have spaces in it. With LispWorks 8.1 on the `PATH`:
+
+```powershell
+$env:CL_STRUCTURAL_DIFF_LISP = 'lispworks'
+$env:CL_STRUCTURAL_DIFF_LISP_PROGRAM = 'lw81.exe'
+```
+
+or, to keep them, set them in the system settings for environment
+variables. git for Windows names a file that doesn't exist on a side
+`nul`, where git elsewhere writes `/dev/null`; the command takes either.
 
 ## What it prints
 
@@ -303,14 +339,16 @@ exit status, 0, 1 or 2.
   passes. For a file in the work tree git passes zeros.
 - Paths are printed as git passes them, without the quoting git gives a
   path with unusual characters.
-- The launcher is checked on Linux with the seven Lisps of continuous
-  integration. It is not checked on Windows (where git runs it through its
-  own shell) or on macOS, or with LispWorks, which it doesn't name.
+- Continuous integration checks the shell script on Linux with seven
+  Lisps, and with SBCL on macOS, and the PowerShell script with SBCL on
+  Windows, in both Windows PowerShell and PowerShell 7. Neither script is
+  checked with LispWorks there.
 - A comment before a form is part of that form, as in the source diff.
   When a form moves to the top of a file, the comments that start the
   file show as inserted inside the move and deleted where they were.
-- The merge driver was checked under `git merge` on Linux, by
-  [tests/tools/git-check.lisp](testing.md), with git 2.43 and with git
-  2.56.1 in continuous integration. git 2.56.1 filled `%Y` with the
+- The merge driver was checked under `git merge`, by
+  [tests/tools/git-check.lisp](testing.md), with git 2.43 on Linux, and
+  in continuous integration with git 2.56.1 on Linux and the git of the
+  macOS and Windows runners. git 2.56.1 filled `%Y` with the
   branch merged, and git 2.43 passed `%S`, `%X` and `%Y` as they are.
 - Each file git merges starts a Lisp, as for the diff.

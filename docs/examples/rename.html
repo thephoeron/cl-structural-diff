@@ -1,0 +1,83 @@
+---
+layout: default
+title: A rename
+---
+
+<link rel="stylesheet" href="../assets/css/cl-structural-diff.css">
+
+<h2>A rename</h2>
+
+<p>Commit 8a6f283 renamed a function of the test generators,
+<code>edit-tree</code>, to <code>edited-tree</code>.  Each place where the
+name is used is one change, and the comment and the documentation string
+that name it show as changed text.  Nothing else in the file changed, so
+nothing else is marked.</p>
+
+<ul>
+<li>Old: <code>tests/generators/edits.lisp</code> at <a href="https://github.com/thephoeron/cl-structural-diff/commit/75404c1b6a42a2e7de32e1beabd71e49989077c1">75404c1</a></li>
+<li>New: <code>tests/generators/edits.lisp</code> at <a href="https://github.com/thephoeron/cl-structural-diff/commit/8a6f283eec5131ae26987d7bd6d4fd1b193a58ef">8a6f283</a></li>
+</ul>
+
+{% raw %}
+<div class="csd-diff csd-inline" data-definition="common-lisp" data-level="1">
+<p class="csd-head">Compared as Common Lisp at level 1 (layout): 6 replacements and 1 changed comment.</p>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -21,7 +21,7 @@</p><pre class="csd-text">;;;; taken out.  In a list of edits, each is applied to the result of the
+;;;; one before.
+;;;;
+<del class="csd-change csd-delete csd-kind-comment" id="csd-c1" data-change="1" data-kind="comment" data-level="1" data-definition="common-lisp">;;;; EDIT-TREE applies a description, and RANDOM-EDIT picks one that fits a</del><ins class="csd-change csd-insert csd-kind-comment" data-change="1" data-kind="comment" data-level="1" data-definition="common-lisp">;;;; EDITED-TREE applies a description, and RANDOM-EDIT picks one that fits a</ins>
+;;;; tree and applies it.  No edit changes the tree it is given: the result
+;;;; is a new tree that may share the parts that stayed.  Children are only
+;;;; added to and taken from proper lists and vectors, never dotted lists,
+</pre></div>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -54,7 +54,7 @@</p><pre class="csd-text">          (lambda (parent)
+            (rebuild parent (funcall function (tree-children parent))))))
+
+(defun <del class="csd-change csd-delete csd-kind-replace" id="csd-c2" data-change="2" data-kind="replace" data-level="1" data-definition="common-lisp">edit-tree</del><ins class="csd-change csd-insert csd-kind-replace" data-change="2" data-kind="replace" data-level="1" data-definition="common-lisp">edited-tree</ins> (tree edit)
+  &quot;The tree that the edit described by EDIT makes of TREE.  TREE is not
+changed.  An edit of a kind that is not known is an error.&quot;
+  (destructuring-bind (kind path &amp;rest arguments) edit
+</pre></div>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -75,7 +75,7 @@</p><pre class="csd-text">                            (append (subseq children 0 place)
+                                    (subseq children (1+ place))))))
+        (:move
+         (<del class="csd-change csd-delete csd-kind-replace" id="csd-c3" data-change="3" data-kind="replace" data-level="1" data-definition="common-lisp">edit-tree</del><ins class="csd-change csd-insert csd-kind-replace" data-change="3" data-kind="replace" data-level="1" data-definition="common-lisp">edited-tree</ins> (<del class="csd-change csd-delete csd-kind-replace" id="csd-c4" data-change="4" data-kind="replace" data-level="1" data-definition="common-lisp">edit-tree</del><ins class="csd-change csd-insert csd-kind-replace" data-change="4" data-kind="replace" data-level="1" data-definition="common-lisp">edited-tree</ins> tree (list :delete path))
+                    (list :insert (first arguments) (second arguments)
+                          (tree-ref tree path))))
+        (:wrap
+</pre></div>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -106,11 +106,11 @@</p><pre class="csd-text">                   (tree-paths tree))))
+
+(defun random-edit (rng tree size)
+  <del class="csd-change csd-delete csd-kind-replace" id="csd-c5" data-change="5" data-kind="replace" data-level="1" data-definition="common-lisp" data-fallback="over-budget">&quot;Apply one random edit to TREE.  Two values: the new tree, and the
+description of the edit, which EDIT-TREE applies to TREE to the same
+effect.  A tree that an edit brings in has at most SIZE nodes.  The kind
+of edit is drawn first; when TREE has no place for an edit of that kind, a
+node is replaced instead.  TREE is not changed.&quot;</del><ins class="csd-change csd-insert csd-kind-replace" data-change="5" data-kind="replace" data-level="1" data-definition="common-lisp" data-fallback="over-budget">&quot;Apply one random edit to TREE.  Two values: the new tree, and the
+description of the edit, which EDITED-TREE applies to TREE to the same
+effect.  A tree that an edit brings in has at most SIZE nodes.  The kind
+of edit is drawn first; when TREE has no place for an edit of that kind, a
+node is replaced instead.  TREE is not changed.&quot;</ins>
+  (let* ((containers (container-paths tree))
+         (members (member-paths tree))
+         (nested (remove-if-not (lambda (path)
+</pre></div>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -133,7 +133,7 @@</p><pre class="csd-text">                    (:move
+                     (and members
+                          (let* ((path (pick members))
+                                 (without (<del class="csd-change csd-delete csd-kind-replace" id="csd-c6" data-change="6" data-kind="replace" data-level="1" data-definition="common-lisp">edit-tree</del><ins class="csd-change csd-insert csd-kind-replace" data-change="6" data-kind="replace" data-level="1" data-definition="common-lisp">edited-tree</ins> tree (list :delete path)))
+                                 (to (pick (container-paths without))))
+                            (list :move path to (rng-below rng (places without to))))))
+                    (:wrap
+</pre></div>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -145,7 +145,7 @@</p><pre class="csd-text">                     nil))))
+        (unless edit
+          (setf edit (list :replace (pick (cons &#39;() members)) (random-tree rng size))))
+        (values (<del class="csd-change csd-delete csd-kind-replace" id="csd-c7" data-change="7" data-kind="replace" data-level="1" data-definition="common-lisp">edit-tree</del><ins class="csd-change csd-insert csd-kind-replace" data-change="7" data-kind="replace" data-level="1" data-definition="common-lisp">edited-tree</ins> tree edit) edit)))))
+
+(defun random-edits (rng tree count size)
+  &quot;Apply COUNT random edits to TREE, one after the other.  Two values: the
+</pre></div>
+</div>
+{% endraw %}
+
+<p><a href="index.html">All the examples</a></p>

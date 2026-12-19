@@ -20,6 +20,8 @@ on:
       - '.github/ci/**'
       - 'bin/**'
       - '**/*.ps1'
+      - 'docs/examples/**'
+      - 'docs/assets/**'
   pull_request:
     paths:
       - '**/*.lisp'
@@ -28,6 +30,8 @@ on:
       - '.github/ci/**'
       - 'bin/**'
       - '**/*.ps1'
+      - 'docs/examples/**'
+      - 'docs/assets/**'
   workflow_dispatch:
 
 permissions:
@@ -115,6 +119,19 @@ jobs:
           run-lisp tests/tools/git-check.lisp 2>&1 | tee git-check.log
           grep -qE '^[0-9]+ checks: [0-9]+ passed, 0 failed\.$' git-check.log
 
+      # The example pages of the documentation site, on SBCL only:
+      # tests/tools/examples.lisp writes them again from this repository's
+      # history, and they must be the pages committed.
+      - name: Check the example pages
+        if: matrix.lisp == 'sbcl'
+        timeout-minutes: 10
+        run: |
+          run-lisp tests/tools/examples.lisp
+          git status --porcelain -- docs/examples docs/assets
+          git diff --exit-code -- docs/examples docs/assets
+          test -z "$(git status --porcelain -- docs/examples docs/assets)"
+          echo "EXAMPLES-PASSED" >> test.log
+
       - name: Summarize
         if: always()
         run: |
@@ -125,6 +142,7 @@ jobs:
             if grep -qx 'GIT-COMMAND-PASSED' test.log 2>/dev/null; then echo "Git command: passed"; else echo "Git command: failed"; fi
             if grep -qx 'MERGE-DRIVER-PASSED' test.log 2>/dev/null; then echo "Merge driver: passed"; else echo "Merge driver: failed"; fi
             grep -E '^[0-9]+ checks: ' git-check.log 2>/dev/null | sed 's/^/Real git: /' || true
+            if grep -qx 'EXAMPLES-PASSED' test.log 2>/dev/null; then echo "Example pages: up to date"; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   # SBCL on macOS, from Homebrew's prebuilt package (sbcl.org's newest

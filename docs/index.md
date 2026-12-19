@@ -29,9 +29,12 @@ the others export, so code that uses the library needs only that one.
 | [Rendering](rendering.md) | `cl-structural-diff/rendering` | The description of a diff that every output target is made from, the marker tree, the text view, the changed ranges and the check of all four. |
 | [HTML](html.md) | `cl-structural-diff/rendering` | HTML and CSS output, its class names and its stylesheet. |
 | [The source diff](source-diff.md) | `cl-structural-diff/source-diff` | The diff of two texts of Common Lisp, and the patch of the text. |
-| [Three-way merge](merge.md) | `cl-structural-diff/merge` | The merge of two edit scripts, of two trees and of two texts of Common Lisp, with conflicts and their restarts. |
-| [The git command](git.md) | `cl-structural-diff/git` | The command git calls as an external diff and as a merge driver, and git difftool's command, with their setup. |
+| [Three-way merge](merge.md) | `cl-structural-diff/merge` | The merge of two edit scripts, of two trees and of two texts of Common Lisp, with conflicts and their restarts, and a merge shown on the four output targets. |
+| [The git command](git.md) | `cl-structural-diff/git` | The command git calls as an external diff and as a merge driver, and git difftool's command, with their setup on Linux, macOS and Windows. |
 | [Testing](testing.md) | `cl-structural-diff/tests`, `cl-structural-diff/harness`, `cl-structural-diff/generators` | The harness, the generators of trees, edits and source text, the runner, the coverage script, the deliberate-break script, the measure against the tree edit distance, the round trip and the source diff over Quicklisp, the git command under real git, and merges replayed from real repositories. |
+
+[Examples](examples/index.md) shows diffs and merges of this
+repository's own Lisp files, as the library shows them in HTML.
 
 ## Loading
 
