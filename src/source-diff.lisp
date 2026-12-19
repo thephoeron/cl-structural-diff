@@ -231,7 +231,7 @@ and the CHANGE it belongs to, or NIL."
   text styles change)
 
 (defun base-only-p (kind)
-  (member kind '(:delete :move-from :layout-old)))
+  (member kind '(:delete :move-from :layout-old :space-old)))
 
 (defun target-only-p (kind)
   (member kind '(:insert :move-to :layout-new)))
@@ -287,23 +287,78 @@ when LAYOUT is true and :COMMENT otherwise."
     (or (gethash (cons edit part) table)
         (setf (gethash (cons edit part) table) (list :trivia (if layout :layout :comment))))))
 
-(defun put-trivia (part old new edit mode styles change)
+(defun leading-count (pieces)
+  "How many pieces of white space PIECES starts with."
+  (loop for piece in pieces
+        while (and (consp piece) (eq (first piece) :whitespace))
+        count t))
+
+(defun trailing-count (pieces)
+  "How many pieces of white space PIECES ends with."
+  (leading-count (reverse pieces)))
+
+(defun put-space (pieces styles style)
+  "Show PIECES, white space, in STYLES with STYLE, a layout style, as a
+change of layout of its own."
+  (put (pieces-text pieces) (cons (list style) styles) (list :space)))
+
+(defun put-trivia (part old new edit mode styles change &optional skip-leading)
   "Show the PART of the trivia of a node, OLD in the base and NEW in the
 target, by MODE: :OLD shows the base side, :NEW the target side, and
-:KEPT both."
+:KEPT both.  With SKIP-LEADING, the white space each side starts with is
+left out: it is shown outside a mark.  Where the two differ in their
+comments, what they share at either end is shown once, the white space
+at either end of the rest is layout, and only what is between is marked,
+so that a mark holds the comments and never starts with white space."
   (let ((old-pieces (getf old part))
         (new-pieces (getf new part)))
-    (if (equal old-pieces new-pieces)
-        (put (pieces-text old-pieces) styles change)
-        ;; Only a :TRIVIA edit, EDIT, makes the two differ.
-        (let* ((layout (layout-only-p old-pieces new-pieces))
-               (change (trivia-change edit part layout)))
-          (unless (eq mode :new)
-            (put (pieces-text old-pieces)
-                 (cons (list (if layout :layout-old :delete)) styles) change))
-          (unless (eq mode :old)
-            (put (pieces-text new-pieces)
-                 (cons (list (if layout :layout-new :insert)) styles) change))))))
+    (when skip-leading
+      (setf old-pieces (nthcdr (leading-count old-pieces) old-pieces)
+            new-pieces (nthcdr (leading-count new-pieces) new-pieces)))
+    (cond ((equal old-pieces new-pieces)
+           (put (pieces-text old-pieces) styles change))
+          ;; Only a :TRIVIA edit, EDIT, makes the two differ.
+          ((layout-only-p old-pieces new-pieces)
+           (let ((change (trivia-change edit part t)))
+             (unless (eq mode :new)
+               (put (pieces-text old-pieces) (cons (list :layout-old) styles) change))
+             (unless (eq mode :old)
+               (put (pieces-text new-pieces) (cons (list :layout-new) styles) change))))
+          (t
+           (let* ((change (trivia-change edit part nil))
+                  (head (or (mismatch old-pieces new-pieces :test #'equal) 0))
+                  (old-rest (nthcdr head old-pieces))
+                  (new-rest (nthcdr head new-pieces))
+                  (tail (loop for a in (reverse old-rest)
+                              for b in (reverse new-rest)
+                              while (equal a b)
+                              count t))
+                  (old-middle (butlast old-rest tail))
+                  (new-middle (butlast new-rest tail)))
+             (flet ((parts (pieces)
+                      ;; The white space at the start, the rest up to the
+                      ;; white space at the end, and that.
+                      (let* ((lead (leading-count pieces))
+                             (trail (min (trailing-count pieces) (- (length pieces) lead))))
+                        (list (subseq pieces 0 lead)
+                              (subseq pieces lead (- (length pieces) trail))
+                              (subseq pieces (- (length pieces) trail))))))
+               (destructuring-bind (old-lead old-core old-trail) (parts old-middle)
+                 (destructuring-bind (new-lead new-core new-trail) (parts new-middle)
+                   (put (pieces-text (subseq old-pieces 0 head)) styles nil)
+                   (unless (eq mode :new)
+                     (put-space old-lead styles :layout-old))
+                   (unless (eq mode :old)
+                     (put-space new-lead styles :layout-new))
+                   (unless (eq mode :new)
+                     (put (pieces-text old-core) (cons (list :delete) styles) change))
+                   (unless (eq mode :old)
+                     (put (pieces-text new-core) (cons (list :insert) styles) change))
+                   (unless (eq mode :new)
+                     (put-space old-trail styles :layout-old))
+                   (unless (eq mode :old)
+                     (put-space new-trail styles :layout-new))
+                   (put (pieces-text (last old-rest tail)) styles nil)))))))))
 
 (defun gap-mark (styles)
   "Mark a place between two siblings of the target where a space may have
@@ -334,8 +389,10 @@ that shows that part of the node's trivia."
                     (when (eql index base-last)
                       (if (eq mode :kept)
                           (progn
-                            (let ((dot (list :dot :delete)))
-                              (put (pieces-text (getf (funcall trivia :old nil) :dot))
+                            (let ((dot (list :dot :delete))
+                                  (pieces (getf (funcall trivia :old nil) :dot)))
+                              (put-space (subseq pieces 0 (leading-count pieces)) styles :space-old)
+                              (put (pieces-text (nthcdr (leading-count pieces) pieces))
                                    (cons (list :delete) styles) dot)
                               (put "." (cons (list :delete) styles) dot)))
                           (progn
@@ -344,8 +401,10 @@ that shows that part of the node's trivia."
                     (when (eql index target-last)
                       (if (eq mode :kept)
                           (progn
-                            (let ((dot (list :dot :insert)))
-                              (put (pieces-text (getf (funcall trivia :new nil) :dot))
+                            (let ((dot (list :dot :insert))
+                                  (pieces (getf (funcall trivia :new nil) :dot)))
+                              (put-space (subseq pieces 0 (leading-count pieces)) styles :layout-new)
+                              (put (pieces-text (nthcdr (leading-count pieces) pieces))
                                    (cons (list :insert) styles) dot)
                               (put "." (cons (list :insert) styles) dot)))
                           (progn
@@ -383,12 +442,32 @@ trivia TRIVIA gives for its :END and :DOT parts, by MODE."
        (emit-items items styles change nil mode trivia)
        (funcall trivia :end mode)))))
 
+(defun emit-marked-occ (occ mode styles mark edit)
+  "Show the node of the base at OCC by MODE, :OLD or :NEW, in STYLES and
+inside the mark MARK, for EDIT.  The white space the node starts with is
+shown before the mark, so that the mark hugs the node: as new layout in
+mode :NEW, and in mode :OLD as old white space that is shown all the
+same."
+  (let* ((retrivia (gethash occ (state :retrivia)))
+         (trivia (if (and retrivia (eq mode :new)) (edit-tree retrivia) (node-trivia (occ-node occ))))
+         (pieces (getf trivia :before)))
+    (put-space (subseq pieces 0 (leading-count pieces)) styles (if (eq mode :new) :layout-new :space-old))
+    (emit-occ occ mode (cons mark styles) edit :leading)))
+
+(defun emit-marked-tree (insert node styles mark edit)
+  "Show NODE, the root of a tree that INSERT, or a replace when INSERT is
+NIL, brings in, in STYLES and inside the mark MARK, for EDIT, with the
+white space it starts with before the mark, as new layout."
+  (let ((pieces (getf (node-trivia node) :before)))
+    (put-space (subseq pieces 0 (leading-count pieces)) styles :layout-new)
+    (emit-tree insert node '() (cons mark styles) edit :leading)))
+
 (defun emit-landed (edit styles)
   "Show what EDIT, an insert or a move, brings to where it lands."
   (if (eq (edit-kind edit) :insert)
-      (emit-tree edit (edit-tree edit) '() (cons (list :insert) styles) edit)
-      (emit-occ (occ-at (state :root) (edit-path edit)) :new
-                (cons (cons :move-to (gethash edit (state :numbers))) styles) edit)))
+      (emit-marked-tree edit (edit-tree edit) styles (list :insert) edit)
+      (emit-marked-occ (occ-at (state :root) (edit-path edit)) :new styles
+                       (cons :move-to (gethash edit (state :numbers))) edit)))
 
 (defun landing-items (key styles)
   "The items of what lands in the gap KEY."
@@ -417,7 +496,15 @@ trivia TRIVIA gives for its :END and :DOT parts, by MODE."
 (defun emit-line-diff (old new styles change)
   "Show the text OLD replaced by the text NEW as a diff of their lines: the
 lines of the longest common subsequence in both, and the others as
-deleted or inserted."
+deleted or inserted, each with the white space it starts with before its
+mark.  A deleted line with no line end, the last, that an inserted line
+follows shares its place with it: the white space of the new line is
+shown there, and that of the old is layout."
+  (flet ((lead (line)
+           (or (position-if-not (lambda (char) (member char '(#\Space #\Tab #\Page))) line)
+               (length line)))
+         (space (text style)
+           (put text (cons (list style) styles) (list :space))))
   (let* ((xs (opaque-lines old))
          (ys (opaque-lines new))
          (n (length xs))
@@ -429,18 +516,38 @@ deleted or inserted."
                             (if (string= (aref xs i) (aref ys j))
                                 (1+ (aref table (1+ i) (1+ j)))
                                 (max (aref table (1+ i) j) (aref table i (1+ j)))))))
-    (let ((i 0) (j 0))
+    (let ((i 0) (j 0) (ops '()))
       (loop while (or (< i n) (< j m))
             do (cond ((and (< i n) (< j m) (string= (aref xs i) (aref ys j)))
-                      (put (aref xs i) styles change)
+                      (push (list :keep (aref xs i)) ops)
                       (incf i)
                       (incf j))
                      ((and (< i n) (or (= j m) (>= (aref table (1+ i) j) (aref table i (1+ j)))))
-                      (put (aref xs i) (cons (list :delete) styles) change)
+                      (push (list :delete (aref xs i)) ops)
                       (incf i))
                      (t
-                      (put (aref ys j) (cons (list :insert) styles) change)
-                      (incf j)))))))
+                      (push (list :insert (aref ys j)) ops)
+                      (incf j))))
+      (loop for tail on (nreverse ops)
+            for (kind line) = (first tail)
+            for next = (second tail)
+            do (flet ((core (line mark)
+                        (put (subseq line (lead line)) (cons (list mark) styles) change)))
+                 (cond ((eq kind :keep)
+                        (put line styles change))
+                       ((and (eq kind :delete) (eq (first next) :insert) (plusp (length line))
+                             (zerop (line-end-at line (1- (length line)))))
+                        (space (subseq line 0 (lead line)) :layout-old)
+                        (space (subseq (second next) 0 (lead (second next))) :layout-new)
+                        (core line :delete)
+                        (core (second next) :insert)
+                        (pop (cdr tail)))
+                       ((eq kind :delete)
+                        (space (subseq line 0 (lead line)) :space-old)
+                        (core line :delete))
+                       (t
+                        (space (subseq line 0 (lead line)) :layout-new)
+                        (core line :insert)))))))))
 
 (defun node-text (node)
   "The text of NODE, as WRITE-SOURCE writes it."
@@ -449,7 +556,9 @@ deleted or inserted."
 (defun emit-replace (occ edit styles)
   "Show the replace EDIT of the node at OCC, in a node that stays.  When
 the old node and the new have the same trivia before them, it is shown
-once, as text of both."
+once, as text of both.  Otherwise the white space each starts with is
+layout, outside the marks: the old is hidden and the new shown, as where
+a change of layout alone is shown."
   (let* ((old (occ-node occ))
          (new (edit-tree edit))
          (before (getf (node-trivia old) :before))
@@ -457,13 +566,26 @@ once, as text of both."
     (when shared
       (put (pieces-text before) styles nil))
     (if (and (eq (node-kind old) :opaque) (eq (node-kind new) :opaque))
-        (flet ((text (node)
-                 (let ((text (node-text node)))
-                   (if shared (subseq text (length (pieces-text before))) text))))
-          (emit-line-diff (text old) (text new) styles edit))
-        (progn
-          (emit-occ occ :old (cons (list :delete) styles) edit shared)
-          (emit-tree nil new '() (cons (list :insert) styles) edit shared)))))
+        (flet ((text (node space)
+                 (let* ((pieces (getf (node-trivia node) :before))
+                        (lead (if shared pieces (subseq pieces 0 (leading-count pieces)))))
+                   (unless shared
+                     (put-space lead styles space))
+                   (subseq (node-text node) (length (pieces-text lead))))))
+          (let ((old-text (text old :layout-old)))
+            (emit-line-diff old-text (text new :layout-new) styles edit)))
+        (if shared
+            (progn
+              (emit-occ occ :old (cons (list :delete) styles) edit t)
+              (emit-tree nil new '() (cons (list :insert) styles) edit t))
+            (let ((old-before (getf (node-trivia old) :before))
+                  (new-before (getf (node-trivia new) :before)))
+              ;; Both leads first, so that the marks of the old and the
+              ;; new stand together.
+              (put-space (subseq old-before 0 (leading-count old-before)) styles :layout-old)
+              (put-space (subseq new-before 0 (leading-count new-before)) styles :layout-new)
+              (emit-occ occ :old (cons (list :delete) styles) edit :leading)
+              (emit-tree nil new '() (cons (list :insert) styles) edit :leading))))))
 
 (defun child-items (occ mode styles change)
   "The items of the children of the base node at OCC, with what lands
@@ -486,35 +608,35 @@ among them, by MODE."
                     (lambda ()
                       (case kind
                         ((nil) (emit-occ child :old styles change))
-                        ((:delete :replace) (emit-occ child :old (cons (list :delete) styles) edit))
-                        (:move (emit-occ child :old
-                                         (cons (cons :move-from (gethash edit (state :numbers))) styles)
-                                         edit))))))
+                        ((:delete :replace) (emit-marked-occ child :old styles (list :delete) edit))
+                        (:move (emit-marked-occ child :old styles
+                                                (cons :move-from (gethash edit (state :numbers)))
+                                                edit))))))
              (:new
               (case kind
                 ((nil) (list t t (lambda () (emit-occ child :new styles change))))
                 (:replace (list t t (lambda ()
-                                      (emit-tree nil (edit-tree edit) '()
-                                                 (cons (list :insert) styles) edit))))
+                                      (emit-marked-tree nil (edit-tree edit) styles (list :insert)
+                                                        edit))))
                 (t nil)))
              (:kept
               (case kind
                 ((nil) (list t t (lambda () (emit-occ child :kept styles change))))
                 (:replace (list t t (lambda () (emit-replace child edit styles))))
                 (:delete (list t nil (lambda ()
-                                       (emit-occ child :old (cons (list :delete) styles) edit))))
+                                       (emit-marked-occ child :old styles (list :delete) edit))))
                 (:move (list t nil (lambda ()
-                                     (emit-occ child :old
-                                               (cons (cons :move-from (gethash edit (state :numbers)))
-                                                     styles)
-                                               edit)))))))
+                                     (emit-marked-occ child :old styles
+                                                      (cons :move-from (gethash edit (state :numbers)))
+                                                      edit)))))))
            items))))
     (remove nil (nreverse items))))
 
 (defun emit-occ (occ mode styles change &optional skip-before)
   "Show the node of the base at OCC, with what is under it, by MODE: :OLD
 as the base has it, :NEW as the target has it, and :KEPT with both.  With
-SKIP-BEFORE, the trivia before it is left out."
+SKIP-BEFORE true, the trivia before it is left out, and with SKIP-BEFORE
+:LEADING the white space that trivia starts with."
   (let* ((node (occ-node occ))
          (edit (gethash occ (state :retrivia)))
          (old (node-trivia node))
@@ -524,19 +646,23 @@ SKIP-BEFORE, the trivia before it is left out."
                (:old old)
                (:new new)
                (t (put-trivia part old new edit mode styles change)))))
-      (unless skip-before
-        (trivia :before mode))
+      (case skip-before
+        ((nil) (trivia :before mode))
+        (:leading (put-trivia :before old new edit mode styles change t)))
       (emit-shell node (child-items occ mode styles change) styles change mode #'trivia))))
 
 (defun emit-tree (insert node path styles change &optional skip-before)
   "Show NODE, at PATH in the tree INSERT brings in, or a tree a replace
-brings in when INSERT is NIL, with what lands in it.  With SKIP-BEFORE,
-the trivia before it is left out."
+brings in when INSERT is NIL, with what lands in it.  With SKIP-BEFORE
+true, the trivia before it is left out, and with SKIP-BEFORE :LEADING the
+white space that trivia starts with."
   (let ((trivia (node-trivia node))
         (children (node-children node))
         (items '()))
-    (unless skip-before
-      (put (pieces-text (getf trivia :before)) styles change))
+    (case skip-before
+      ((nil) (put (pieces-text (getf trivia :before)) styles change))
+      (:leading (let ((pieces (getf trivia :before)))
+                  (put (pieces-text (nthcdr (leading-count pieces) pieces)) styles change))))
     (dotimes (gap (1+ (length children)))
       (when insert
         (dolist (item (landing-items (list :in insert path gap) styles))
@@ -652,7 +778,7 @@ on a side it is not part of."
       (ecase (first change)
         (:trivia (second change))
         (:dot (second change))
-        (:separator :layout))
+        ((:separator :space) :layout))
       (edit-kind change)))
 
 ;;; SOURCE-CHANGES.
@@ -741,14 +867,26 @@ others."
 
 (defun shown-styles (styles layout)
   "The styles of STYLES a rendering marks, outermost first, or :HIDDEN
-when the text is not shown at all: layout changes are left unmarked, and
-the old layout hidden, unless LAYOUT is true."
+when the text is not shown at all.  Changes of layout are left unmarked,
+and the old layout hidden, unless LAYOUT is true; the white space a
+deleted or moved node starts with is shown unmarked.  Layout inside a mark
+of its own side is plain text of that mark."
   (let ((shown '()))
-    (dolist (style styles shown)
-      (case (car style)
-        (:layout-old (if layout (push (cons :delete nil) shown) (return :hidden)))
-        (:layout-new (when layout (push (cons :insert nil) shown)))
-        (t (push style shown))))))
+    (loop for (style . outer) on styles
+          do (flet ((inside (test)
+                      ;; Inside a mark of the same side, layout is plain
+                      ;; text of that mark.
+                      (some (lambda (style) (funcall test (car style))) outer)))
+               (case (car style)
+                 (:layout-old (cond ((inside #'base-only-p))
+                                    (layout (push (cons :delete nil) shown))
+                                    (t (return-from shown-styles :hidden))))
+                 (:space-old (when (and layout (not (inside #'base-only-p)))
+                               (push (cons :delete nil) shown)))
+                 (:layout-new (when (and layout (not (inside #'target-only-p)))
+                                (push (cons :insert nil) shown)))
+                 (t (push style shown)))))
+    shown))
 
 (defun open-mark (style colour)
   "The text that starts a mark of STYLE, plain or in COLOUR."
@@ -1001,10 +1139,10 @@ the line end left out."
   "The styles of STYLES the SIDE, :BASE or :TARGET, of the side-by-side
 view marks: the layout of that side is left unmarked unless LAYOUT is
 true."
-  (let ((own (if (eq side :base) :layout-old :layout-new)))
+  (let ((own (if (eq side :base) '(:layout-old :space-old) '(:layout-new))))
     (loop for style in styles
-          unless (and (eq (car style) own) (not layout))
-            collect (if (eq (car style) own)
+          unless (and (member (car style) own) (not layout))
+            collect (if (member (car style) own)
                         (list (if (eq side :base) :delete :insert))
                         style))))
 

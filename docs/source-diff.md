@@ -25,18 +25,16 @@ The last form gives this text, the old text with each change marked where
 it is:
 
 ```
-(in-package #:shapes){>1 
+(in-package #:shapes)
 
-(defun perimeter (r)
+{>1 (defun perimeter (r)
   (* 2 pi r))>}
 
-(defun area (r)[-
-  ;; Area of a circle.
-  -]{+
-  ;; The area of a circle.
-  +}(* pi{+ (expt{>2  r>} 2)+}[<2  r<][- r-]))[<1 
+(defun area (r)
+  [-;; Area of a circle.-]{+;; The area of a circle.+}
+  (* pi {+(expt {>2 r>} 2)+} [<2 r<] [-r-]))
 
-(defun perimeter (r)
+[<1 (defun perimeter (r)
   (* 2 pi r))<]
 ```
 
@@ -58,10 +56,20 @@ first `r` is move 2 into the new `(expt r 2)`, and the second is deleted.
 - **White space** that changes, and nothing else, is a change of layout.
   It shows only when `layout` is true. Otherwise the new layout is shown,
   unmarked, and the old is left out.
+- **Marks hug what they mark.** The white space before a form that is
+  inserted, deleted, replaced or moved stays outside its mark, as layout,
+  and so does the white space around a changed comment. The white space
+  before a deleted form, or before where a form moves from, still shows,
+  unmarked, so that `(* 2 n)` becomes `(* {+n+} 2 [-n-])` and not
+  `(* {+n+} 2[-n-])`. A mark holds white space only inside what it marks,
+  such as between a comment and the form after it, or, when `layout` is
+  true, white space that came or went, which is then marked with the mark
+  next to it.
 
 With `layout` true, every character of both texts is somewhere in the
 view: text that stays is shown once, and the rest is marked with the side
-it belongs to.
+it belongs to. Without it, taking the marks out gives the new text but for
+white space.
 
 ## diff-source
 
@@ -131,6 +139,8 @@ returns the text as a string.
 
 Moves are numbered from 1 in the order of the script. A replace shows as
 the old text deleted and the new inserted, and so does a changed comment.
+A mark starts and ends with what it marks, not with white space (see
+[What is a change](#what-is-a-change)).
 Colour stops at the end of each line, so a pager shows each line on its
 own. Side by side, tabs become spaces to the next multiple of 8, and long
 lines wrap within their column.
@@ -153,9 +163,8 @@ Side by side, the example above, with a width of 64:
                                | {>1   (* 2 pi r))>}           
                                |                               
 (defun area (r)                | (defun area (r)               
-[-  ;; Area of a circle.-]     | {+  ;; The area of a circle.+}
-[-  -](* pi[<2  r<][- r-]))    | {+  +}(* pi{+ (expt{>2  r>} 2)
-                               | +}))                          
+  [-;; Area of a circle.-]     |   {+;; The area of a circle.+}
+  (* pi [<2 r<] [-r-]))        |   (* pi {+(expt {>2 r>} 2)+}))
                                |                               
 [<1 (defun perimeter (r)<]     |                               
 [<1   (* 2 pi r))<]            |                               
@@ -173,8 +182,10 @@ lists in the order they come in the text:
 ```
 
 - The kind is `:delete`, `:insert`, `:replace`, `:move`, `:comment` for
-  trivia whose comments changed, or `:layout` for trivia that changed in
-  white space only, which is listed only when `layout` is true.
+  trivia whose comments changed, or `:layout` for white space that
+  changed, which is listed only when `layout` is true: trivia that
+  changed in white space only, and the white space the text view keeps
+  outside a mark.
 - The ranges are [source ranges](source.md#source-ranges): six integers,
   the start and end offsets in code points, then the line from 1 and the
   column from 0 of each. `:base` is in the text of `base`, and `:target`
@@ -183,18 +194,20 @@ lists in the order they come in the text:
 - A delete gives one entry for each stretch of text it takes away, and an
   insert one for each it adds, so what moves out of a deleted form, or
   into an inserted one, is not part of them. A move's ranges hold
-  whatever changed inside it.
+  whatever changed inside it. As in the text view, a range starts and ends
+  with what changed: the white space before a form, and around a changed
+  comment, is layout.
 - `number` numbers the moves from 1, in the order of the script, as the
   text view numbers them. It is `nil` for the other kinds.
 
 ```lisp
 (source-changes *old* *script*)
-;; => ((:KIND :MOVE :BASE (75 111 5 13 8 13) :TARGET (21 57 1 21 4 13) :MOVE 1)
-;;     (:KIND :COMMENT :BASE (38 64 3 15 5 2) :TARGET (74 104 6 15 8 2) :MOVE NIL)
-;;     (:KIND :INSERT :BASE NIL :TARGET (109 115 8 7 8 13) :MOVE NIL)
+;; => ((:KIND :MOVE :BASE (77 111 7 0 8 13) :TARGET (23 57 3 0 4 13) :MOVE 1)
+;;     (:KIND :COMMENT :BASE (41 61 4 2 4 22) :TARGET (77 101 7 2 7 26) :MOVE NIL)
+;;     (:KIND :INSERT :BASE NIL :TARGET (110 115 8 8 8 13) :MOVE NIL)
 ;;     (:KIND :INSERT :BASE NIL :TARGET (117 120 8 15 8 18) :MOVE NIL)
-;;     (:KIND :MOVE :BASE (69 71 5 7 5 9) :TARGET (115 117 8 13 8 15) :MOVE 2)
-;;     (:KIND :DELETE :BASE (71 73 5 9 5 11) :TARGET NIL :MOVE NIL))
+;;     (:KIND :MOVE :BASE (70 71 5 8 5 9) :TARGET (116 117 8 14 8 15) :MOVE 2)
+;;     (:KIND :DELETE :BASE (72 73 5 10 5 11) :TARGET NIL :MOVE NIL))
 ```
 
 An error of type `edit-error` is signalled when the edits don't fit
@@ -243,8 +256,8 @@ not a node.
   Showing it as one change is part of milestone 8 of
   [BUILD-PLAN.md](../BUILD-PLAN.md).
 - The view is of tokens, not lines: a change starts where its first token
-  or its trivia starts, so an insert that begins with a line end starts
-  at the end of the line before.
+  or comment starts, so a form inserted on a line of its own is marked on
+  that line, with the line end before it outside the mark.
 - Side by side, the two columns line up only at line ends that both texts
   have, so a block of changed lines shows its old lines on the left and
   its new lines on the right, one after the other.

@@ -181,8 +181,9 @@ worked out by hand.
 
 The group `source-diff-properties` holds the source diff to the same
 pairs of texts: the whole script patches the base to the target exactly,
-the plain inline view gives back both texts once its marks are taken out,
-what no change covers is the same text on both sides, every range's lines
+the plain inline view with layout gives back both texts once its marks
+are taken out, and without layout the target but for white space, no mark
+of the view without layout starts with white space, what no change covers is the same text on both sides, every range's lines
 and columns agree with its offsets, a part of a script patches to text
 that reads as the tree `apply-edits` makes, and definitions put in another
 order give only moves and `:trivia` edits. The group
@@ -315,7 +316,7 @@ between the dists of 2026-01-01 and 2026-11-29:
 | Inline views taken apart | 1,699 |
 | Passed | 2,562 |
 | Edits | 24,774 inserts, 9,703 deletes, 20,653 replaces, 17,174 moves, 61,374 `:trivia` edits |
-| Time to diff | 12.5 s in all, 0.005 s on average, 1.03 s at most |
+| Time to diff | 11.6 s in all, 0.0045 s on average, 1.05 s at most |
 
 The longest diffs were of two versions of lemmy-api's `definitions.lisp`,
 of about half a million characters each, and of fset's `wb-trees.lisp`, of

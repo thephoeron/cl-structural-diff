@@ -34,8 +34,9 @@ other output formats are still to come.** What exists:
 - the marker tree, which shows a script on its tree;
 - the source diff: top-level forms paired by name, `#+` and `#-` guards
   included; a changed comment shown as a change of its own and a change of
-  white space only when asked for; the text shown inline or side by side,
-  with optional ANSI colour, and the changed ranges as data for editors;
+  white space only when asked for; marks that hug what they mark; the
+  text shown inline or side by side, with optional ANSI colour, and the
+  changed ranges as data for editors;
   and a patch of the old text that changes only what the edits touch;
 - the system definitions, the packages, the condition hierarchy, a test
   suite with no dependencies and its generators of random trees, edits and
@@ -73,7 +74,7 @@ milestone 6.
 (render-source-diff *text* *source-script* :context nil)
 ;; => "(defun twice (n)
 ;;      ;; Double it.
-;;      (*{+ n+} 2[- n-]))
+;;      (* {+n+} 2 [-n-]))
 ;;    "
 (string= (patch-source *text* *source-script*) *changed*)
 ;; => T

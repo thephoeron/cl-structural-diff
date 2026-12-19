@@ -78,7 +78,7 @@ The source diff shows what changed on the text itself, and patches it:
 (render-source-diff *text* *source-script* :context nil)
 ;; => "(defun twice (n)
 ;;      ;; Double it.
-;;      (*{+ n+} 2[- n-]))
+;;      (* {+n+} 2 [-n-]))
 ;;    "
 (string= (patch-source *text* *source-script*) *changed*)   ; => T
 ```
