@@ -3407,7 +3407,13 @@
   "(if (dev-null-p file) \"/dev/null\" (concatenate 'string prefix name))"
   "(concatenate 'string prefix name)"
   ("git-command: a deleted path: its mode, and /dev/null for the new side"
-   "git-command: /dev/null names a side that does not exist in git difftool's form too"))
+   "git-command: an added path: its mode, and /dev/null for the old side"))
+ ("/dev/null reads as an x"
+  "src/git.lisp"
+  "(make-array 0 :element-type '(unsigned-byte 8))"
+  "(make-array 1 :element-type '(unsigned-byte 8) :initial-element 120)"
+  ("git-command: /dev/null names a side that does not exist in git difftool's form too"
+   "git-command: an added path: its mode, and /dev/null for the old side"))
  ("the path parser is not used"
   "src/git.lisp"
   "(with-open-file (in (funcall path-parser file)"
