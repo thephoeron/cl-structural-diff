@@ -16,6 +16,7 @@
     "CL-STRUCTURAL-DIFF/SOURCE"
     "CL-STRUCTURAL-DIFF/SOURCE-DIFF"
     "CL-STRUCTURAL-DIFF/RENDERING"
+    "CL-STRUCTURAL-DIFF/MERGE"
     "CL-STRUCTURAL-DIFF/GIT")
   "The names of the packages of the library's layers.")
 
@@ -25,9 +26,10 @@
 make trees of something.")
 
 (defparameter *output-packages*
-  '("CL-STRUCTURAL-DIFF/SOURCE-DIFF" "CL-STRUCTURAL-DIFF/RENDERING" "CL-STRUCTURAL-DIFF/GIT")
-  "The names of the packages that show diffs.  They build on the front
-ends, so they are not part of the core.")
+  '("CL-STRUCTURAL-DIFF/SOURCE-DIFF" "CL-STRUCTURAL-DIFF/RENDERING" "CL-STRUCTURAL-DIFF/MERGE"
+    "CL-STRUCTURAL-DIFF/GIT")
+  "The names of the packages that show or merge diffs.  They build on the
+front ends, so they are not part of the core.")
 
 (defparameter *core-packages*
   (set-difference *layer-packages* (append *front-end-packages* *output-packages*)

@@ -11,7 +11,9 @@
 ;;;; asked.  DIFF-FALLBACK (a working name) is not an error and not a
 ;;;; warning: it tells a caller that a result was reached by a more
 ;;;; primitive comparison than the one asked for.  Signalled with SIGNAL,
-;;;; it does nothing unless a handler is listening.
+;;;; it does nothing unless a handler is listening.  MERGE-CONFLICT is not
+;;;; an error either: a merge signals it for each conflict, and a handler
+;;;; may resolve the conflict with a restart.
 ;;;;
 ;;;;   structural-diff-condition
 ;;;;     structural-diff-error
@@ -20,6 +22,7 @@
 ;;;;       edit-error
 ;;;;       source-encoding-error
 ;;;;     diff-fallback
+;;;;     merge-conflict
 
 (in-package #:cl-structural-diff/conditions)
 
@@ -105,3 +108,17 @@ octet that does not start a well-formed UTF-8 sequence."))
                      (source-encoding-error-offset condition))))
   (:documentation "Signalled when a file of source is not well-formed UTF-8, the encoding
 the source front end reads.  The offset says where, in octets."))
+
+(define-condition merge-conflict (structural-diff-condition)
+  ((conflict :initarg :conflict :initform nil :reader merge-conflict-conflict
+             :documentation "The conflict: a CONFLICT, which says its kind and the edits of
+each side."))
+  (:report (lambda (condition stream)
+             (declare (ignore condition))
+             ;; The edits are left out of the report: they can hold whole trees.
+             (write-string "The two sides of a merge conflict." stream)))
+  (:documentation "Signalled by a merge for each conflict between the two sides.  It is
+not an error: signalled with SIGNAL, it returns unless a handler transfers
+control, and the conflict is then kept.  A handler may resolve it with the
+restarts TAKE-OURS, TAKE-THEIRS, TAKE-BASE and, for a conflict of kind
+:SAME-GAP, TAKE-BOTH."))

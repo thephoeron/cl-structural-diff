@@ -122,7 +122,7 @@
  ("the library's version is not three numbers"
   "cl-structural-diff.asd"
   "with no dependencies.\"
-  :version \"0.0.6\""
+  :version \"0.0.7\""
   "with no dependencies.\"
   :version \"0.1\""
   ("system: the library's version follows Semantic Versioning"
@@ -130,9 +130,9 @@
  ("the test system's version drifts from the library's"
   "cl-structural-diff.asd"
   "and no dependencies.\"
-  :version \"0.0.6\""
-  "and no dependencies.\"
   :version \"0.0.7\""
+  "and no dependencies.\"
+  :version \"0.0.8\""
   ("system: the test system has the library's version"))
  ("the library gains a dependency"
   "cl-structural-diff.asd"
@@ -3445,14 +3445,18 @@
   ("git-fallbacks: only a NUL in the first 8000 octets makes a file binary"))
  ("a binary file signals no fallback"
   "src/git.lisp"
-  "(signal 'diff-fallback :reason :binary :from :common-lisp :to :binary)"
-  "nil"
+  "(signal 'diff-fallback :reason :binary :from :common-lisp :to :binary)
+           (format stream \"Binary files"
+  "nil
+           (format stream \"Binary files"
   ("git-fallbacks: a binary file: git's line, and a fallback for the reason :binary"
    "git-fallbacks: only a NUL in the first 8000 octets makes a file binary"))
  ("a file that is not UTF-8 signals no fallback"
   "src/git.lisp"
-  "(signal 'diff-fallback :reason :not-utf-8 :from :common-lisp :to :lines)"
-  "nil"
+  "(signal 'diff-fallback :reason :not-utf-8 :from :common-lisp :to :lines)
+                   (format stream \"Not UTF-8"
+  "nil
+                   (format stream \"Not UTF-8"
   ("git-fallbacks: a file that is not UTF-8: a note, a diff of lines, each octet one character"))
  ("a file that is not UTF-8 gets no note"
   "src/git.lisp"
@@ -3466,8 +3470,10 @@
   ("git-fallbacks: a file that is not UTF-8: a note, a diff of lines, each octet one character"))
  ("a failed structural diff signals no fallback"
   "src/git.lisp"
-  "(signal 'diff-fallback :reason :error :from :common-lisp :to :lines)"
-  "nil"
+  "(signal 'diff-fallback :reason :error :from :common-lisp :to :lines)
+                          (format stream \"The structural diff failed"
+  "nil
+                          (format stream \"The structural diff failed"
   ("git-fallbacks: a structural diff that fails: a note naming the error, and a diff of lines"))
  ("a failed structural diff gets no note"
   "src/git.lisp"
@@ -3482,7 +3488,7 @@
   ("git-fallbacks: a change of white space alone: one line that says so, unless --layout"))
  ;;; The diff of lines.
  ("lines in common are not kept"
-  "src/git.lisp"
+  "src/merge.lisp"
   "(string= (aref xs (+ head i)) (aref ys (+ head j))))
                             (push (list :keep"
   "nil)
@@ -3495,12 +3501,12 @@
   ("git-line-diff: lines in common are kept, the others deleted and inserted"
    "git-fallbacks: a structural diff that fails: a note naming the error, and a diff of lines"))
  ("lines lose their line feed"
-  "src/git.lisp"
+  "src/merge.lisp"
   "(push (subseq text start (1+ index)) lines)"
   "(push (subseq text start index) lines)"
   ("git-line-diff: a last line without a line feed differs from one with it"))
  ("a last line without a line feed is dropped"
-  "src/git.lisp"
+  "src/merge.lisp"
   "(when (< start (length text))
       (push (subseq text start) lines))"
   "nil"
@@ -3512,17 +3518,17 @@
   "nil"
   ("git-line-diff: a last line without a line feed differs from one with it"))
  ("the common tail is not kept"
-  "src/git.lisp"
+  "src/merge.lisp"
   "(string= (aref xs (- n k 1)) (aref ys (- m k 1))))"
   "nil)"
   ("git-line-diff: the lines both texts start and end with stay out of the table"))
  ("the common head is not kept"
-  "src/git.lisp"
+  "src/merge.lisp"
   "(head (or (mismatch xs ys :test #'string=) n))"
   "(head 0)"
   ("git-line-diff: the lines both texts start and end with stay out of the table"))
  ("the table has no limit"
-  "src/git.lisp"
+  "src/merge.lisp"
   "(if (> (* (1+ n1) (1+ m1)) +line-diff-cells+)"
   "(if nil"
   ("git-line-diff: past the size of its table, the lines that differ are deleted and inserted whole"))
@@ -3605,8 +3611,9 @@
   ("git-options: --help shows the usage and returns 0"))
  ("-- does not end the options"
   "src/git.lisp"
-  "((string= word \"--\") (pop words) (return))"
-  ""
+  "((string= word \"--\") (pop words) (return))
+                ((string= word \"--inline\")"
+  "((string= word \"--inline\")"
   ("git-options: -- ends the options, so a file may be named like one"))
  ;;; Mistakes.
  ("an unknown option is taken as a word"
@@ -3640,8 +3647,10 @@
    "git-mistakes: a file that can't be read: its name, without the usage, and status 2"))
  ("a mistake shows no usage"
   "src/git.lisp"
-  "(when (command-problem-usage problem)"
-  "(when nil"
+  "(when (command-problem-usage problem)
+        (format error-stream \"~%~A\" *usage*))"
+  "(when nil
+        (format error-stream \"~%~A\" *usage*))"
   ("git-mistakes: a mistake in the words shows the usage after it"))
  ("a file that can't be read shows the usage"
   "src/git.lisp"
@@ -3655,4 +3664,777 @@
   "(format stream \"--- ~A~%+++ ~A~%\" old-label new-label)"
   "(format stream \"--- ~A~%+++  ~A~%\" old-label new-label)"
   ("git-command: git difftool's two words: the file names and the source diff"
-   "git-trials: for pairs of texts from the generator, git difftool's form shows the source diff")))
+   "git-trials: for pairs of texts from the generator, git difftool's form shows the source diff"))
+
+ ;;; Three-way merge.
+ ("take-ours finds take-theirs"
+  "src/merge.lisp"
+  "(find-restart 'take-ours condition)"
+  "(find-restart 'take-theirs condition)"
+  ("merge-scripts: the functions take-ours, take-theirs, take-base and take-both invoke their restarts"))
+ ("take-theirs finds take-base"
+  "src/merge.lisp"
+  "(find-restart 'take-theirs condition)"
+  "(find-restart 'take-base condition)"
+  ("merge-source: new layout that comes with an insert goes with it when the insert is not taken"
+   "merge-source: a handler of merge-conflict sees each conflict and may resolve it"))
+ ("take-base finds take-ours"
+  "src/merge.lisp"
+  "(find-restart 'take-base condition)"
+  "(find-restart 'take-ours condition)"
+  ("merge-scripts: the functions take-ours, take-theirs, take-base and take-both invoke their restarts"))
+ ("take-both ignores first"
+  "src/merge.lisp"
+  "(invoke-restart restart first)"
+  "(invoke-restart restart :ours)"
+  ("merge-scripts: the functions take-ours, take-theirs, take-base and take-both invoke their restarts"))
+ ("same-tree-p ignores trivia"
+  "src/merge.lisp"
+  "(equal (node-trivia a) (node-trivia b))"
+  "t"
+  ("merge-source: the same form landed with different layout on each side conflicts"))
+ ("same-tree-p ignores labels"
+  "src/merge.lisp"
+  "(label-equal (node-label a) (node-label b))"
+  "t"
+  ("merge-scripts: two edits of one node conflict, and the base stays there"
+   "merge-scripts: two different landings in one gap conflict as :same-gap"
+   "merge-scripts: an edit under a node its own side moves goes with the move only when the other side deletes above it"
+   "merge-scripts: take-ours, take-theirs and take-base resolve a conflict"
+   "merge-scripts: take-both lands ours first, or theirs first when asked"
+   "merge-scripts: take-both is offered only for a conflict of kind :same-gap"
+   "merge-scripts: take-both refuses a side that is neither :ours nor :theirs"
+   "merge-trees: a conflict keeps the base there and is returned"
+   "merge-source: a form moved and changed on one side, and changed on the other, conflicts where it moved"
+   "merge-source: a conflict is written with git's markers on lines of their own"
+   "merge-source: the :diff3 style shows the base's lines too"
+   "merge-source: the labels and the length of the markers can be set, and an empty label leaves a bare marker"
+   "merge-source: two changes to opaque text merge by lines when they touch lines apart"
+   "merge-source: two changes to one line of opaque text conflict"
+   "git-merge: a conflict is written with git's markers and the labels, with status 1"
+   "git-merge: the labels default, and %S, %X and %Y as git before 2.44 leaves them count as not given"
+   "git-merge: --diff3 and the marker size"))
+ ("same-edit-p ignores paths"
+  "src/merge.lisp"
+  "(equal (edit-path a) (edit-path b))
+       (let ((ta"
+  "t
+       (let ((ta"
+  ("merge-scripts: different moves into an insert both sides made conflict, and the insert is taken"
+   "merge-properties: trials: edits that share no node merge without conflict, as if made together"
+   "merge-properties: trials: source edits that share no node merge as if made together, text and all"
+   "merge-properties: trials: with no conflict, swapping the sides gives the same tree"
+   "merge-properties: trials: any three texts merge, and markers are written just when conflicts are kept"
+   "git-merge: a clean merge is written over our file, with status 0"))
+ ("same-edit-p ignores trivia"
+  "src/merge.lisp"
+  "(equal ta tb)"
+  "t"
+  ("merge-source: two different new layouts of one node conflict"))
+ ("same-edit-p ignores trees"
+  "src/merge.lisp"
+  "(and ta tb (same-tree-p ta tb))"
+  "(and ta tb)"
+  ("merge-scripts: two edits of one node conflict, and the base stays there"
+   "merge-scripts: two different landings in one gap conflict as :same-gap"))
+ ("landing-key ignores mapping"
+  "src/merge.lisp"
+  "(gethash (second place) mapping (second place))"
+  "(second place)"
+  ("merge-scripts: a move into an insert both sides made is taken once too"
+   "merge-properties: trials: merging two identical changes gives the change, with no conflict"))
+ ("ancestors leaves out the root"
+  "src/merge.lisp"
+  "collect (reverse tail)
+        while tail"
+  "while tail
+        collect (reverse tail)"
+  ("merge-scripts: a replace of the whole tree conflicts with any edit under it"))
+ ("join joins nothing"
+  "src/merge.lisp"
+  "(setf (gethash ra parents) rb)"
+  "nil"
+  ("merge-scripts: an edit under a node the other side deletes conflicts, and so does a move out of it"
+   "merge-source: lines that both sides' versions of a conflict share are written once, outside the markers"))
+ ("gaps of the base are not shared"
+  "src/merge.lisp"
+  "(share-gaps :at)
+"
+  ""
+  ("merge-scripts: two sides that land the same things in one gap, in the same order, land them once"
+   "merge-scripts: a move into an insert both sides made, by one side only, is taken"
+   "merge-properties: trials: a source merge against an unchanged side, or of two identical sides, gives that side's text"))
+ ("gaps in inserts are not shared"
+  "src/merge.lisp"
+  "(share-gaps :in)
+"
+  ""
+  ("merge-scripts: a move into an insert both sides made is taken once too"
+   "merge-properties: trials: merging two identical changes gives the change, with no conflict"))
+ ("a shared gap ignores order"
+  "src/merge.lisp"
+  "(every #'same-edit-p as bs)"
+  "(every #'same-edit-p as (reverse bs))"
+  ("merge-scripts: two sides that land the same things in one gap, in the same order, land them once"
+   "merge-properties: trials: merging two identical changes gives the change, with no conflict"))
+ ("a shared gap ignores length"
+  "src/merge.lisp"
+  "(= (length as) (length bs))"
+  "t"
+  ("merge-scripts: two sides that land in one gap, one landing more, conflict"))
+ ("edits that don't land are not shared"
+  "src/merge.lisp"
+  "(when a (mark a b))"
+  "(when nil (mark a b))"
+  ("merge-scripts: an edit both sides made the same way is taken once"
+   "merge-scripts: a move out of a node both sides delete is taken"
+   "merge-scripts: moves out of a node both sides delete, one on each side, are both taken"))
+ ("inserts are not mapped"
+  "src/merge.lisp"
+  "(setf (gethash b mapping) a)"
+  "nil"
+  ("merge-scripts: a move into an insert both sides made is taken once too"
+   "merge-scripts: different moves into an insert both sides made conflict, and the insert is taken"))
+ ("mapped-copy maps nothing"
+  "src/merge.lisp"
+  "(if (and place (eq (first place) :in) (gethash (second place) mapping))"
+  "(if nil"
+  ("merge-scripts: a move into an insert both sides made, by one side only, is taken"))
+ ("shared edits count as the other side"
+  "src/merge.lisp"
+  "(and (not (eq side :shared)) (not (eq side (gethash edit sides))))"
+  "(not (eq side (gethash edit sides)))"
+  ("merge-scripts: moves out of a node both sides delete, one on each side, are both taken"))
+ ("new layout does not give way"
+  "src/merge.lisp"
+  "(push (cons edit other) yields)"
+  "(push (list edit other :overlap) pairs)"
+  ("merge-source: new layout gives way to an edit of the same node, and the edit takes the layout"
+   "merge-source: new layout gives way to a delete"
+   "merge-source: new layout gives way to a replace that has its own layout"))
+ ("an edit conflicts with new layout of its node"
+  "src/merge.lisp"
+  "(unless (and (eq (edit-kind other) :trivia) (not (eq (edit-kind edit) :trivia)))"
+  "(unless nil"
+  ("merge-source: lines that both sides' versions of a conflict share are written once, outside the markers"))
+ ("a move does not stop the walk"
+  "src/merge.lisp"
+  "((eq (edit-kind other) :move) (setf move other))"
+  "((eq (edit-kind other) :move) nil)"
+  ("merge-scripts: an edit under a node the other side moves out of a node it deletes is taken"))
+ ("a move out of its own deleted node goes alone"
+  "src/merge.lisp"
+  "((eq (gethash other sides) (gethash edit sides))
+                                   (join parents edit other))"
+  "((eq (gethash other sides) (gethash edit sides))
+                                   nil)"
+  ("merge-scripts: a move out of a node its own side deletes is in the delete's conflict"
+   "merge-scripts: the parts of an unwrap go together"))
+ ("an edit under its own move never goes with it"
+  "src/merge.lisp"
+  "(join parents edit move))"
+  "nil)"
+  ("merge-scripts: an edit under a node its own side moves goes with the move only when the other side deletes above it"
+   "merge-properties: trials: any three texts merge, and markers are written just when conflicts are kept"))
+ ("an edit under its own move always goes with it"
+  "src/merge.lisp"
+  "(when (and (eq (gethash move sides) (gethash edit sides))"
+  "(when (or (eq (gethash move sides) (gethash edit sides))"
+  ("merge-scripts: an edit under a node its own side moves goes with the move only when the other side deletes above it"
+   "merge-scripts: an edit under a node the other side moves out of a node it deletes is taken"))
+ ("a move into its own insert goes alone"
+  "src/merge.lisp"
+  "(join parents edit (second place)))"
+  "nil)"
+  ("merge-scripts: an edit that goes with one in a conflict is in the conflict too"))
+ ("new layout goes alone"
+  "src/merge.lisp"
+  "(equal (edit-place other) (list :at parent index)))
+                  (join parents edit other)"
+  "(equal (edit-place other) (list :at parent index)))
+                  nil"
+  ("merge-source: a delete on one side and an edit on the other conflict, with the layout around them"))
+ ("new layout ignores a landing before it"
+  "src/merge.lisp"
+  "(equal (edit-place other) (list :at parent index)))"
+  "nil)"
+  ("merge-source: new layout that comes with an insert goes with it when the insert is not taken"))
+ ("new layout ignores a removal before it"
+  "src/merge.lisp"
+  "(plusp index)"
+  "nil"
+  ("merge-source: a delete on one side and an edit on the other conflict, with the layout around them"))
+ ("a move and new layout of one node conflict"
+  "src/merge.lisp"
+  "(not (and (member kind '(:trivia :move))"
+  "(not (and nil (member kind '(:trivia :move))"
+  ("merge-scripts: new layout and a move of the same node don't conflict"))
+ ("landings in one gap don't conflict"
+  "src/merge.lisp"
+  "(push (list edit other :same-gap) pairs)"
+  "nil"
+  ("merge-scripts: a conflict both in one gap and of one node is of kind :overlap"))
+ ("moves into each other don't conflict"
+  "src/merge.lisp"
+  "(under-p (edit-path edit) (edit-landing other)))"
+  "nil)"
+  ("merge-scripts: two moves that each land inside what the other moves conflict"))
+ ("landings are not walked"
+  "src/merge.lisp"
+  "(walk edit landing t)"
+  "nil"
+  ("merge-scripts: an edit under a node the other side deletes conflicts, and so does a move out of it"
+   "merge-properties: trials: any three texts merge, and markers are written just when conflicts are kept"))
+ ("sources are not walked"
+  "src/merge.lisp"
+  "(walk edit source (eq kind :trivia))"
+  "nil"
+  ("merge-scripts: an edit under a node the other side deletes conflicts, and so does a move out of it"
+   "merge-scripts: an edit under a node its own side moves goes with the move only when the other side deletes above it"))
+ ("theirs never land first"
+  "src/merge.lisp"
+  "(if (eq (gethash key first) :theirs)"
+  "(if nil"
+  ("merge-scripts: take-both lands ours first, or theirs first when asked"
+   "merge-scripts: the functions take-ours, take-theirs, take-base and take-both invoke their restarts"))
+ ("take-both offered for every conflict"
+  "src/merge.lisp"
+  ":test (lambda (c) (declare (ignore c)) (eq (conflict-kind conflict) :same-gap))"
+  ":test (lambda (c) (declare (ignore c)) t)"
+  ("merge-scripts: take-both is offered only for a conflict of kind :same-gap"))
+ ("take-both takes any side"
+  "src/merge.lisp"
+  "(unless (member first '(:ours :theirs))"
+  "(unless (or t (member first '(:ours :theirs)))"
+  ("merge-scripts: take-both refuses a side that is neither :ours nor :theirs"))
+ ("merge-conflict not signalled"
+  "src/merge.lisp"
+  "(restart-case (progn (signal condition) nil)"
+  "(restart-case (progn condition nil)"
+  ("merge-scripts: an edit under a node its own side moves goes with the move only when the other side deletes above it"
+   "merge-source: new layout that comes with an insert goes with it when the insert is not taken"))
+ ("take-ours takes theirs"
+  "src/merge.lisp"
+  "(:ours (setf taken (append taken mine)))"
+  "(:ours (setf taken (append taken yours)))"
+  ("merge-scripts: take-ours, take-theirs and take-base resolve a conflict"
+   "merge-scripts: the functions take-ours, take-theirs, take-base and take-both invoke their restarts"))
+ ("take-theirs takes ours"
+  "src/merge.lisp"
+  "(:theirs (setf taken (append taken yours)))"
+  "(:theirs (setf taken (append taken mine)))"
+  ("merge-scripts: take-ours, take-theirs and take-base resolve a conflict"
+   "merge-scripts: the functions take-ours, take-theirs, take-base and take-both invoke their restarts"))
+ ("take-base takes ours"
+  "src/merge.lisp"
+  "(:base)"
+  "(:base (setf taken (append taken mine)))"
+  ("merge-scripts: take-ours, take-theirs and take-base resolve a conflict"
+   "merge-scripts: the functions take-ours, take-theirs, take-base and take-both invoke their restarts"))
+ ("take-both takes only ours"
+  "src/merge.lisp"
+  "(setf taken (append taken mine yours))"
+  "(setf taken (append taken mine))"
+  ("merge-scripts: take-both lands ours first, or theirs first when asked"
+   "merge-scripts: the functions take-ours, take-theirs, take-base and take-both invoke their restarts"))
+ ("take-both :theirs lands ours first"
+  "src/merge.lisp"
+  "(setf (gethash (landing-key e mapping) first-side) :theirs)"
+  "nil"
+  ("merge-scripts: take-both lands ours first, or theirs first when asked"
+   "merge-scripts: the functions take-ours, take-theirs, take-base and take-both invoke their restarts"))
+ ("a conflict is not kept"
+  "src/merge.lisp"
+  "(t (push conflict kept))"
+  "(t nil)"
+  ("merge-scripts: two moves of one node conflict"))
+ ("no group is a conflict"
+  "src/merge.lisp"
+  "(if (and mine yours)"
+  "(if nil"
+  ("merge-scripts: different moves into an insert both sides made conflict, and the insert is taken"
+   "merge-scripts: two edits of one node conflict, and the base stays there"))
+ ("the last kind of a group wins"
+  "src/merge.lisp"
+  "(when (or (eq (third pair) :overlap) (not (gethash root kinds)))"
+  "(when t"
+  ("merge-scripts: a conflict both in one gap and of one node is of kind :overlap"))
+ ("a replace never takes new layout"
+  "src/merge.lisp"
+  "(not (gethash other substitute))"
+  "nil"
+  ("merge-source: new layout gives way to an edit of the same node, and the edit takes the layout"))
+ ("layout that gives way is kept"
+  "src/merge.lisp"
+  "(setf ours-only (remove (car yield) ours-only)
+                          theirs-only (remove (car yield) theirs-only))"
+  "nil"
+  ("merge-source: new layout gives way to an edit of the same node, and the edit takes the layout"
+   "merge-source: new layout gives way to a delete"))
+ ("the whole conflict is an overlap"
+  "src/merge.lisp"
+  "(make-conflict :whole ours-only theirs-only)"
+  "(make-conflict :overlap ours-only theirs-only)"
+  ("merge-scripts: edits that don't apply together make one conflict of kind :whole"
+   "merge-scripts: a conflict of kind :whole holds every edit not shared"))
+ ("take-ours for the whole takes theirs"
+  "src/merge.lisp"
+  "(:ours ours-only)"
+  "(:ours theirs-only)"
+  ("merge-scripts: edits that don't apply together make one conflict of kind :whole"))
+ ("take-theirs for the whole takes ours"
+  "src/merge.lisp"
+  "(:theirs theirs-only)"
+  "(:theirs ours-only)"
+  ("merge-scripts: edits that don't apply together make one conflict of kind :whole"))
+ ("the whole conflict is never kept"
+  "src/merge.lisp"
+  "(if resolution '() (list conflict))"
+  "'()"
+  ("merge-scripts: edits that don't apply together make one conflict of kind :whole"))
+ ("the whole conflict's ours version is theirs"
+  "src/merge.lisp"
+  "(with ours-only)
+"
+  "(with theirs-only)
+"
+  ("merge-properties: trials: any three texts merge, and markers are written just when conflicts are kept"))
+ ("the scripts are not checked against the base"
+  "src/merge.lisp"
+  "(apply-edits base ours)
+    (apply-edits base theirs)"
+  ""
+  ("merge-scripts: a script that doesn't fit the base is an edit-error"))
+ ("merge-scripts returns no conflicts"
+  "src/merge.lisp"
+  "(values script conflicts)))"
+  "(values script nil)))"
+  ("merge-scripts: different moves into an insert both sides made conflict, and the insert is taken"
+   "merge-scripts: two edits of one node conflict, and the base stays there"))
+ ("merge-trees passes no keys"
+  "src/merge.lisp"
+  "(apply #'diff base ours keys) (apply #'diff base theirs keys)"
+  "(diff base ours) (diff base theirs)"
+  ("merge-trees: merge-trees passes its keys on to diff"))
+ ("text-lines drops a last line with no line feed"
+  "src/merge.lisp"
+  "(when (< start (length text))
+      (push (subseq text start) lines))"
+  ""
+  ("merge-source: two replaces merge by lines when the old form is opaque, or either new one is"
+   "merge-source: two replaces over the node budget merge by lines, when either was"
+   "merge-lines: the lines of a text keep their line feeds, and the last line may have none"))
+ ("without resolving, a chunk is stable"
+  "src/merge.lisp"
+  "((not resolve) (list :changed b o r))"
+  "((not resolve) (list :stable o))"
+  ("merge-lines: without resolving, every change is a changed chunk"))
+ ("two sides the same are a conflict"
+  "src/merge.lisp"
+  "((equal o r) (list :stable o))"
+  "((equal o r) (list :changed b o r))"
+  ("merge-lines: the same change on both sides is taken once"))
+ ("a change of theirs alone takes ours"
+  "src/merge.lisp"
+  "((equal b o) (list :stable r))"
+  "((equal b o) (list :stable o))"
+  ("merge-lines: changes on both sides to different lines are both taken"
+   "merge-lines: lines added at the start and at the end"
+   "git-merge: a side that is not UTF-8 is merged by lines, octet for octet, with a fallback for the reason :not-utf-8"
+   "git-merge: a structural merge that fails falls back to a merge of lines, with a fallback for the reason :error"))
+ ("a change of ours alone takes theirs"
+  "src/merge.lisp"
+  "((equal b r) (list :stable o))"
+  "((equal b r) (list :stable r))"
+  ("merge-lines: a change on one side is taken"))
+ ("the diff3 style shows no base"
+  "src/merge.lisp"
+  "(when (eq style :diff3)"
+  "(when nil"
+  ("merge-source: the :diff3 style shows the base's lines too"
+   "merge-source: the labels and the length of the markers can be set, and an empty label leaves a bare marker"))
+ ("an empty label is written"
+  "src/merge.lisp"
+  "(when (and label (plusp (length label)))"
+  "(when label"
+  ("merge-source: the labels and the length of the markers can be set, and an empty label leaves a bare marker"))
+ ("no line feed is added before a marker"
+  "src/merge.lisp"
+  "(when (and last (or (zerop (length last))"
+  "(when (and nil last (or (zerop (length last))"
+  ("merge-lines: a side whose last line has no line feed gets one before the next marker"))
+ ("changed chunks are not counted"
+  "src/merge.lisp"
+  "(incf count)
+              (marker #\\< ours-label)"
+  "(marker #\\< ours-label)"
+  ("git-merge: a merge of lines in a fallback writes the labels in its markers"))
+ ("the middle marker is dashes"
+  "src/merge.lisp"
+  "(marker #\\= nil)"
+  "(marker #\\- nil)"
+  ("merge-source: a form moved and changed on one side, and changed on the other, conflicts where it moved"
+   "merge-source: the same form landed with different layout on each side conflicts"))
+ ("a line merge with a conflict is taken"
+  "src/merge.lisp"
+  "(unless (find :changed chunks :key #'first)"
+  "(progn"
+  ("merge-source: two changes to one line of opaque text conflict"))
+ ("an opaque base node does not fall back"
+  "src/merge.lisp"
+  "(or (eq (node-kind old) :opaque)"
+  "(or nil"
+  ("merge-source: two replaces merge by lines when the old form is opaque, or either new one is"))
+ ("our opaque node does not fall back"
+  "src/merge.lisp"
+  "(eq (node-kind (edit-tree a)) :opaque)"
+  "nil"
+  ("merge-source: two replaces merge by lines when the old form is opaque, or either new one is"))
+ ("their opaque node does not fall back"
+  "src/merge.lisp"
+  "(eq (node-kind (edit-tree b)) :opaque)"
+  "nil"
+  ("merge-source: two replaces merge by lines when the old form is opaque, or either new one is"))
+ ("our replace over the budget does not fall back"
+  "src/merge.lisp"
+  "(eq (provenance-fallback (edit-provenance a)) :over-budget)"
+  "nil"
+  ("merge-source: two replaces over the node budget merge by lines, when either was"))
+ ("their replace over the budget does not fall back"
+  "src/merge.lisp"
+  "(eq (provenance-fallback (edit-provenance b)) :over-budget)"
+  "nil"
+  ("merge-source: two replaces over the node budget merge by lines, when either was"))
+ ("the merge of lines signals nothing"
+  "src/merge.lisp"
+  "(signal 'diff-fallback :reason reason :from :common-lisp :to :lines)"
+  "nil"
+  ("merge-source: two changes to opaque text merge by lines when they touch lines apart"))
+ ("any two edits fall back"
+  "src/merge.lisp"
+  "(when (and (eq (edit-kind a) :replace) (eq (edit-kind b) :replace)"
+  "(when (and t"
+  ("merge-source: a comment one side adds or changes above a form the other side deletes conflicts"
+   "merge-properties: trials: any three texts merge, and markers are written just when conflicts are kept"))
+ ("the merge of lines is not used"
+  "src/merge.lisp"
+  "(invoke-restart (find-restart 'use-edits condition) edits)"
+  "nil"
+  ("merge-source: two changes to opaque text merge by lines when they touch lines apart"))
+ ("the edits of the merge of lines are dropped"
+  "src/merge.lisp"
+  "(setf taken (append taken (second resolution))
+                             ours (append ours (second resolution)))"
+  "nil"
+  ("merge-source: two changes to opaque text merge by lines when they touch lines apart"))
+ ("lines both sides make the same are marked"
+  "src/merge.lisp"
+  "(equal (third chunk) (fourth chunk)))"
+  "nil)"
+  ("merge-source: lines that both sides' versions of a conflict share are written once, outside the markers"))
+ ("merge-source takes any style"
+  "src/merge.lisp"
+  "(unless (member style '(:merge :diff3))"
+  "(unless (or t (member style '(:merge :diff3)))"
+  ("merge-source: merge-source refuses a style, a marker size or a label it can't use"))
+ ("merge-source takes a marker size of 0"
+  "src/merge.lisp"
+  "(unless (typep marker-size '(integer 1))"
+  "(unless (typep marker-size 'integer)"
+  ("merge-source: merge-source refuses a style, a marker size or a label it can't use"))
+ ("merge-source takes any label"
+  "src/merge.lisp"
+  "(unless (stringp label)"
+  "(unless (or t (stringp label))"
+  ("merge-source: merge-source refuses a style, a marker size or a label it can't use"))
+ ("a clean source merge counts one"
+  "src/merge.lisp"
+  "(values merged '() 0)"
+  "(values merged '() 1)"
+  ("merge-source: edits to different forms merge, and the rest is kept as it was"
+   "git-merge: text that isn't ASCII is written back in UTF-8"))
+ ("merge-source swaps the labels"
+  "src/merge.lisp"
+  ":ours-label ours-label"
+  ":ours-label theirs-label"
+  ("merge-source: a form moved and changed on one side, and changed on the other, conflicts where it moved"
+   "merge-source: the same form landed with different layout on each side conflicts"))
+ ("merge-source ignores the style"
+  "src/merge.lisp"
+  "(write-merged chunks out :style style"
+  "(write-merged chunks out :style :merge"
+  ("merge-source: the :diff3 style shows the base's lines too"
+   "merge-source: the labels and the length of the markers can be set, and an empty label leaves a bare marker"))
+ ("--diff3 is ignored"
+  "src/git.lisp"
+  "(setf style :diff3)"
+  "(setf style :merge)"
+  ("git-merge: --diff3 and the marker size"))
+ ("--help for --merge prints nothing"
+  "src/git.lisp"
+  "(write-string *merge-usage* stream)"
+  "nil"
+  ("git-merge: --help prints the usage, with status 0"))
+ ("an unknown option for --merge is a file"
+  "src/git.lisp"
+  "(usage-problem \"There is no option ~A for --merge.\" word)"
+  "(return)"
+  ("git-merge: a mistake in the words, or a marker size that isn't one, gives status 2 and the usage"))
+ ("nine words are taken"
+  "src/git.lisp"
+  "(unless (<= 3 (length words) 8)"
+  "(unless (<= 3 (length words) 9)"
+  ("git-merge: a mistake in the words, or a marker size that isn't one, gives status 2 and the usage"))
+ ("%S %X %Y are labels"
+  "src/git.lisp"
+  "(if (member label '(\"%S\" \"%X\" \"%Y\") :test #'string=)"
+  "(if nil"
+  ("git-merge: the labels default, and %S, %X and %Y as git before 2.44 leaves them count as not given"))
+ ("the marker size is 8 unless given"
+  "src/git.lisp"
+  "(count-option \"The marker size\" size-word) 7)"
+  "(count-option \"The marker size\" size-word) 8)"
+  ("git-merge: the labels default, and %S, %X and %Y as git before 2.44 leaves them count as not given"))
+ ("a marker size of 0 is taken"
+  "src/git.lisp"
+  "(when (zerop size)"
+  "(when nil"
+  ("git-merge: a mistake in the words, or a marker size that isn't one, gives status 2 and the usage"))
+ ("a binary side gives status 0"
+  "src/git.lisp"
+  "                  1)
+                (let ((texts"
+  "                  0)
+                (let ((texts"
+  ("git-merge: a binary side keeps our file as it is, with status 1 and a fallback for the reason :binary"))
+ ("a binary side signals nothing"
+  "src/git.lisp"
+  "(signal 'diff-fallback :reason :binary :from :common-lisp :to :binary)
+                  (format error-stream"
+  "(format error-stream"
+  ("git-merge: a binary side keeps our file as it is, with status 1 and a fallback for the reason :binary"))
+ ("a side not UTF-8 signals nothing"
+  "src/git.lisp"
+  "(signal 'diff-fallback :reason :not-utf-8 :from :common-lisp :to :lines)
+                            (multiple-value-bind"
+  "(multiple-value-bind"
+  ("git-merge: a side that is not UTF-8 is merged by lines, octet for octet, with a fallback for the reason :not-utf-8"))
+ ("a failed structural merge signals nothing"
+  "src/git.lisp"
+  "(signal 'diff-fallback :reason :error :from :common-lisp :to :lines)
+                                  (apply"
+  "(apply"
+  ("git-merge: a structural merge that fails falls back to a merge of lines, with a fallback for the reason :error"))
+ ("a failed structural merge gives nothing"
+  "src/git.lisp"
+  "(apply #'merge-text-lines (append texts (list style size label-list))))"
+  "(values \"\" 0))"
+  ("git-merge: a structural merge that fails falls back to a merge of lines, with a fallback for the reason :error"))
+ ("a side not UTF-8 is written as UTF-8"
+  "src/git.lisp"
+  "(values (map '(vector (unsigned-byte 8)) #'char-code text) count)"
+  "(values (encode-utf-8 text) count)"
+  ("git-merge: a side that is not UTF-8 is merged by lines, octet for octet, with a fallback for the reason :not-utf-8"
+   "git-merge: a merge of lines in a fallback writes the labels in its markers"))
+ ("a conflict gives status 0"
+  "src/git.lisp"
+  "(if (zerop count) 0 1)"
+  "(if (zerop count) 0 0)"
+  ("git-merge: a conflict is written with git's markers and the labels, with status 1"
+   "git-merge: a merge of lines in a fallback writes the labels in its markers"))
+ ("the merge is not written"
+  "src/git.lisp"
+  "(write-sequence octets out))"
+  "nil)"
+  ("git-merge: a clean merge is written over our file, with status 0"
+   "git-merge: a conflict is written with git's markers and the labels, with status 1"))
+ ("a mistake for --merge shows no usage"
+  "src/git.lisp"
+  "(format error-stream \"~%~A\" *merge-usage*))"
+  "nil)"
+  ("git-merge: a mistake in the words, or a marker size that isn't one, gives status 2 and the usage"))
+ ("a mistake for --merge gives status 1"
+  "src/git.lisp"
+  "(format error-stream \"~%~A\" *merge-usage*))
+      2)))"
+  "(format error-stream \"~%~A\" *merge-usage*))
+      1)))"
+  ("git-merge: a file that can't be read, or written, gives status 2"
+   "git-merge: a word of one or two characters is a file and not an option"))
+ ("the structural merge swaps labels"
+  "src/git.lisp"
+  ":ours-label (second labels)
+                                     :theirs-label (third labels))"
+  ":ours-label (third labels)
+                                     :theirs-label (second labels))"
+  ("git-merge: a conflict is written with git's markers and the labels, with status 1"
+   "git-merge: the labels default, and %S, %X and %Y as git before 2.44 leaves them count as not given"))
+ ("the merge of lines swaps labels"
+  "src/git.lisp"
+  ":ours-label (second labels)
+                                            :theirs-label (third labels))"
+  ":ours-label (third labels)
+                                            :theirs-label (second labels))"
+  ("git-merge: a merge of lines in a fallback writes the labels in its markers"))
+ ("encode-utf-8 writes 2 octets wrong"
+  "src/source.lisp"
+  "(put (logior #xC0 (ash code -6)))"
+  "(put (logior #xC0 (ash code -5)))"
+  ("git-merge: text that isn't ASCII is written back in UTF-8"))
+ ("encode-utf-8 writes 3 octets wrong"
+  "src/source.lisp"
+  "(put (logior #xE0 (ash code -12)))"
+  "(put (logior #xF0 (ash code -12)))"
+  ("git-merge: text that isn't ASCII is written back in UTF-8"))
+ ("encode-utf-8 writes 4 octets wrong"
+  "src/source.lisp"
+  "(put (logior #xF0 (ash code -18)))"
+  "(put (logior #xE0 (ash code -18)))"
+  ("git-merge: text that isn't ASCII is written back in UTF-8"))
+ ("encode-utf-8 writes ASCII wrong"
+  "src/source.lisp"
+  "(cond ((< code #x80) (put code))"
+  "(cond ((< code #x40) (put code))"
+  ("git-merge: a clean merge is written over our file, with status 0"))
+ ("merge-conflict is an error"
+  "src/conditions.lisp"
+  "(define-condition merge-conflict (structural-diff-condition)"
+  "(define-condition merge-conflict (structural-diff-error)"
+  ("merge-scripts: different moves into an insert both sides made conflict, and the insert is taken"
+   "merge-trees: a conflict keeps the base there and is returned"))
+ ("merge-conflict has no report"
+  "src/conditions.lisp"
+  "The two sides of a merge conflict."
+  ""
+  ("merge-scripts: merge-conflict is a condition of the library, not an error, with a report"))
+ ("take-both is not exported"
+  "src/package.lisp"
+  "#:take-both"
+  ""
+  ("merge-scripts: take-both lands ours first, or theirs first when asked"
+   "exports: every exported symbol has a test that mentions it"))
+ ("a file not written gives another message"
+  "src/git.lisp"
+  "(format nil \"Can't write ~A: ~A\" file"
+  "(format nil \"Can't save ~A: ~A\" file"
+  ("git-merge: a file that can't be read, or written, gives status 2"))
+ ("a group that is not a conflict takes all but its first edit"
+  "src/merge.lisp"
+  "(setf taken (append taken edits))"
+  "(setf taken (append taken (rest edits)))"
+  ("merge-scripts: edits of different nodes are all taken, with no conflict"
+   "merge-scripts: an edit under a node the other side moves is taken, and goes with the move"
+   "merge-scripts: merge-scripts takes lists of edits as well as scripts"
+   "merge-trees: edits to different parts of two trees merge"
+   "merge-trees: two changes inside one list merge when they touch different elements"
+   "merge-source: an unwrap on one side and an edit inside on the other merge"
+   "merge-source: a move on one side and an edit of the moved form on the other merge"
+   "merge-source: a delete of a form on one side and an edit of the next on the other merge"
+   "merge-source: an unchanged side gives the other side's text exactly"
+   "merge-properties: trials: merging a change against an unchanged side gives the change"))
+ ("an edit under a node the other side moves conflicts with the move"
+  "src/merge.lisp"
+  "((eq (edit-kind other) :move) (setf move other))"
+  "((eq (edit-kind other) :move) (setf move other) (when (other-side-p other edit) (clash edit other)))"
+  ("merge-scripts: an edit under a node the other side moves is taken, and goes with the move"
+   "merge-scripts: an edit under a node its own side moves goes with the move only when the other side deletes above it"))
+ ("take-ours fails where its restart is not active"
+  "src/merge.lisp"
+  "(let ((restart (find-restart 'take-ours condition)))
+    (when restart (invoke-restart restart))))"
+  "(let ((restart (find-restart 'take-ours condition)))
+    (invoke-restart restart)))"
+  ("merge-scripts: the functions return NIL where their restart is not active"))
+ ("merge-scripts refuses lists of edits"
+  "src/merge.lisp"
+  "(let ((ours (edit-list ours))"
+  "(let ((ours (if (listp ours) (error \"No lists.\") (edit-list ours)))"
+  ("merge-scripts: merge-scripts takes lists of edits as well as scripts"
+   "merge-properties: trials: edits that share no node merge without conflict, as if made together"))
+ ("merge-scripts hides errors"
+  "src/merge.lisp"
+  "(multiple-value-bind (script conflicts) (merge-edits base ours theirs)"
+  "(multiple-value-bind (script conflicts) (ignore-errors (merge-edits base ours theirs))"
+  ("merge-scripts: take-both refuses a side that is neither :ours nor :theirs"))
+ ("merge-trees gives the base"
+  "src/merge.lisp"
+  "(values (apply-edits base script) conflicts)"
+  "(values base conflicts)"
+  ("merge-trees: edits to different parts of two trees merge"
+   "merge-trees: two changes inside one list merge when they touch different elements"))
+ ("merge-trees hides errors"
+  "src/merge.lisp"
+  "(merge-scripts base (apply #'diff base ours keys) (apply #'diff base theirs keys))"
+  "(ignore-errors (merge-scripts base (apply #'diff base ours keys) (apply #'diff base theirs keys)))"
+  ("merge-trees: merge-trees refuses sides that are not nodes"))
+ ("a clean source merge gives ours"
+  "src/merge.lisp"
+  "(if (null conflicts)
+            (values merged '() 0)"
+  "(if (null conflicts)
+            (values (patch-source tree (diff-source tree ours)) '() 0)"
+  ("merge-source: edits to different forms merge, and the rest is kept as it was"
+   "merge-source: an unwrap on one side and an edit inside on the other merge"))
+ ("an edit both sides made is taken twice"
+  "src/merge.lisp"
+  "(when (eq (gethash edit wanted) t)"
+  "(when (gethash edit wanted)"
+  ("merge-source: the same change on both sides is made once, and so is the same delete"))
+ ("every two replaces fall back"
+  "src/merge.lisp"
+  "(eq (provenance-fallback (edit-provenance b)) :over-budget))
+                                :over-budget))))"
+  "(eq (provenance-fallback (edit-provenance b)) :over-budget))
+                                :over-budget)
+                               (t :over-budget))))"
+  ("merge-source: two replaces of a node neither opaque nor over the budget don't fall back"))
+ ("different changes to one line take ours"
+  "src/merge.lisp"
+  "(t (list :changed b o r))"
+  "(t (list :stable o))"
+  ("merge-lines: different changes to one line are a conflict"))
+ ("independent-halves keeps nothing"
+  "tests/merge.lisp"
+  "(when (notany (lambda (other) (touch-p edit other)) (nth (- 1 side) halves))"
+  "(when nil"
+  ("merge-helpers: independent-halves keeps, on one side or the other, every edit that touches no other"))
+ ("edit-list names a list of the script it refuses"
+  "src/edits.lisp"
+  "(error 'structural-diff-type-error :datum script
+                                         :expected-type '(or edit-script list))"
+  "(error 'structural-diff-type-error :datum (list script)
+                                         :expected-type '(or edit-script list))"
+  ("merge-scripts: merge-scripts refuses a base that is not a node, and scripts that are not scripts"))
+ ("a new comment above a deleted form is dropped as before"
+  "src/merge.lisp"
+  "(push (list trivia other :overlap) pairs)
+                               (push trivia conflicting)"
+  "nil"
+  ("merge-source: a comment one side adds or changes above a form the other side deletes conflicts"
+   "merge-source: a comment added inside a form the other side deletes conflicts too"))
+ ("a comment in conflict is still taken out of the sides"
+  "src/merge.lisp"
+  "(push trivia conflicting)"
+  "nil"
+  ("merge-source: a comment one side adds or changes above a form the other side deletes conflicts"
+   "merge-source: a comment added inside a form the other side deletes conflicts too"))
+ ("a comment taken out conflicts too"
+  "src/merge.lisp"
+  "(when (set-difference (trivia-comments (edit-tree trivia))"
+  "(when (set-exclusive-or (trivia-comments (edit-tree trivia))"
+  ("merge-source: a comment taken out above a form the other side deletes gives way"))
+ ("a new comment conflicts where a replace keeps the layout"
+  "src/merge.lisp"
+  "(cond ((not keeps)"
+  "(cond ((or t (not keeps))"
+  ("merge-source: a comment added above a form the other side edits, or replaces keeping the layout, is kept"))
+ ("white space counts as a comment"
+  "src/merge.lisp"
+  "(member (first piece) '(:comment :block-comment))"
+  "(member (first piece) '(:comment :block-comment :whitespace))"
+  ("merge-source: new layout gives way to a delete"))
+ ("a block comment is not a comment"
+  "src/merge.lisp"
+  "(member (first piece) '(:comment :block-comment))"
+  "(member (first piece) '(:comment))"
+  ("merge-source: a comment one side adds or changes above a form the other side deletes conflicts")))

@@ -83,6 +83,25 @@ jobs:
           diff -u tests/fixtures/git-expected.txt git-command.log
           echo "GIT-COMMAND-PASSED" >> test.log
 
+      # The merge driver through its launcher on this Lisp: the merge of
+      # tests/fixtures/merge-ours.lisp and merge-theirs.lisp from
+      # merge-base.lisp, which has one conflict, so the status is 1,
+      # against tests/fixtures/merge-expected.lisp.
+      - name: Run the merge driver
+        timeout-minutes: 10
+        env:
+          CL_STRUCTURAL_DIFF_LISP: ${{ matrix.lisp }}
+          CL_STRUCTURAL_DIFF_LISP_PROGRAM: lisp-program
+        run: |
+          cp tests/fixtures/merge-ours.lisp merged.lisp
+          status=0
+          bin/cl-structural-diff-git --merge tests/fixtures/merge-base.lisp merged.lisp \
+            tests/fixtures/merge-theirs.lisp 7 merged.lisp || status=$?
+          echo "Status: $status"
+          test "$status" = 1
+          diff -u tests/fixtures/merge-expected.lisp merged.lisp
+          echo "MERGE-DRIVER-PASSED" >> test.log
+
       # The git command under real git, on SBCL only: tests/tools/git-check.lisp.
       - name: Check with real git
         if: matrix.lisp == 'sbcl'
@@ -101,5 +120,6 @@ jobs:
             grep -E '^[0-9]+ checks?: ' test.log 2>/dev/null | tail -n 1 || true
             if grep -qx 'CL-STRUCTURAL-DIFF-TESTS-PASSED' test.log 2>/dev/null && ! grep -q '^FAIL ' test.log; then echo "Result: passed"; else echo "Result: failed"; fi
             if grep -qx 'GIT-COMMAND-PASSED' test.log 2>/dev/null; then echo "Git command: passed"; else echo "Git command: failed"; fi
+            if grep -qx 'MERGE-DRIVER-PASSED' test.log 2>/dev/null; then echo "Merge driver: passed"; else echo "Merge driver: failed"; fi
             grep -E '^[0-9]+ checks: ' git-check.log 2>/dev/null | sed 's/^/Real git: /' || true
           } >> "$GITHUB_STEP_SUMMARY"

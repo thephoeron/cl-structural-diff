@@ -23,6 +23,7 @@
                   #:cl-structural-diff/source
                   #:cl-structural-diff/source-diff
                   #:cl-structural-diff/rendering
+                  #:cl-structural-diff/merge
                   #:cl-structural-diff/git))
     (do-external-symbols (symbol (find-package name))
       (export (list symbol) '#:cl-structural-diff))))

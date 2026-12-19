@@ -13,11 +13,12 @@ extends the same core to free text, Markdown, LaTeX, other Lisp dialects
 and other languages, with a fallback to more primitive diffs wherever a
 structural one fails.
 
-**Status: version 0.0.6, milestone 6 of the build plan. It can diff two
+**Status: version 0.0.7, milestone 7 of the build plan. It can diff two
 texts of Common Lisp source, show the diff inline or side by side, list
-the changed ranges, and patch the old text into the new, and git can call
-it as an external diff for Lisp files. Merge and the other output formats
-are still to come.** What exists:
+the changed ranges, patch the old text into the new, and merge two
+versions made from one base, and git can call it as an external diff and
+as a merge driver for Lisp files. The other output formats are still to
+come.** What exists:
 
 - the tree model: the node protocol, a content hash that does not depend
   on the implementation (within the limits [docs/nodes.md](docs/nodes.md)
@@ -43,13 +44,24 @@ are still to come.** What exists:
   command, which shows each changed Lisp file as the source diff does, and
   falls back to git's line for a binary file and to a diff of lines for a
   file that is not UTF-8;
+- three-way merge of two edit scripts, two trees or two texts of Common
+  Lisp made from one base: every edit the other side doesn't conflict
+  with is taken, a change of layout gives way to a change of code
+  unless that would drop a new comment, each
+  conflict is signalled with restarts to take ours, theirs, the base or
+  both, and a conflict that is kept is written into the text with git's
+  markers; two changes to opaque text, or to a form over the node budget,
+  are merged by lines;
+- a merge driver for git, in the same command, that merges Lisp files
+  this way and falls back to a merge of lines for a file that is not
+  UTF-8;
 - the system definitions, the packages, the condition hierarchy, a test
   suite with no dependencies and its generators of random trees, edits and
   source text, the coverage and deliberate-break scripts, a round trip and
   a source diff over Quicklisp, a check of the git command under real
-  git, and continuous integration.
+  git, a replay of real merges, and continuous integration.
 
-Three-way merge comes next, in milestone 7.
+HTML and CSS output comes next, in milestone 8.
 
 ```lisp
 (use-package '#:cl-structural-diff)
@@ -83,6 +95,9 @@ Three-way merge comes next, in milestone 7.
 ;;    "
 (string= (patch-source *text* *source-script*) *changed*)
 ;; => T
+
+(merge-source "(f 1) (g 1)" "(f 2) (g 1)" "(f 1) (g 2)")
+;; => "(f 2) (g 2)", NIL, 0
 ```
 
 For git, give Lisp files the diff attribute `lisp` and name the command
@@ -93,6 +108,14 @@ echo '*.lisp diff=lisp' >> .gitattributes
 git config diff.lisp.command /path/to/cl-structural-diff/bin/cl-structural-diff-git
 git diff
 git log -p --ext-diff
+```
+
+and to merge them, the merge attribute `lisp` and the merge driver:
+
+```sh
+echo '*.lisp merge=lisp' >> .gitattributes
+git config merge.lisp.driver \
+  "/path/to/cl-structural-diff/bin/cl-structural-diff-git --merge %O %A %B %L %P %S %X %Y"
 ```
 
 - [PITCH.md](PITCH.md): the approved pitch, with the design, scope,
@@ -155,10 +178,18 @@ sbcl --non-interactive --no-userinit --load tests/tools/diff-corpus.lisp
 
 One more, for SBCL only, runs the git command under real git, in a
 repository it makes for every kind of change and over this checkout's
-history.
+history, and runs the merge driver under `git merge`.
 
 ```sh
 sbcl --non-interactive --no-userinit --load tests/tools/git-check.lisp
+```
+
+And one replays real merges from the histories of Quicklisp projects,
+with the library and with git's merge of lines, and counts how often
+each gives the merge that was committed.
+
+```sh
+sbcl --non-interactive --no-userinit --load tests/tools/merge-replay.lisp
 ```
 
 [docs/testing.md](docs/testing.md) says what each one checks and how to
@@ -168,31 +199,33 @@ write a test.
 
 Continuous integration runs the test suite on GitHub Actions, on Ubuntu
 24.04, on seven implementations, each from its most recent binary release.
-On each it also runs the git command through its launcher and compares
-its output with the expected one, and on SBCL it runs the command under
-real git. Only SBCL has to pass for a run to pass; every implementation
-shows its own result. These are the results of the run of 2026-12-19 for
-version 0.0.6, commit e283210:
+On each it also runs the git command through its launcher, as a diff and
+as a merge driver, and compares its output with the expected one, and on
+SBCL it runs the command under real git. Only SBCL has to pass for a run
+to pass; every implementation shows its own result. These are the results
+of the run of 2026-12-19 for version 0.0.7, commit a111d52:
 
 | Implementation | Version | `char-code-limit` | Result |
 | --- | --- | --- | --- |
-| SBCL | 2.6.11 (sbcl.org binary) | 1114112 | passed, 465 of 465 checks; git command passed |
-| Clozure CL | 1.14 (GitHub release) | 1114112 | passed, 465 of 465 checks; git command passed |
-| ECL | 21.2.1 (Ubuntu 24.04 package) | 1114112 | passed, 465 of 465 checks; git command passed |
-| ABCL | 1.9.2 (abcl.org binary) | 65536 | passed, 465 of 465 checks; git command passed |
-| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | 1114112 | passed, 465 of 465 checks; git command passed |
-| CLISP | 2.49.93+ (Ubuntu 24.04 package) | 1114112 | passed, 465 of 465 checks; git command passed |
-| CMUCL | 21f (common-lisp.net binary) | 65536 | passed, 465 of 465 checks; git command passed |
+| SBCL | 2.6.11 (sbcl.org binary) | 1114112 | passed, 563 of 563 checks; git command and merge driver passed |
+| Clozure CL | 1.14 (GitHub release) | 1114112 | passed, 563 of 563 checks; git command and merge driver passed |
+| ECL | 21.2.1 (Ubuntu 24.04 package) | 1114112 | passed, 563 of 563 checks; git command and merge driver passed |
+| ABCL | 1.9.2 (abcl.org binary) | 65536 | passed, 563 of 563 checks; git command and merge driver passed |
+| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | 1114112 | passed, 563 of 563 checks; git command and merge driver passed |
+| CLISP | 2.49.93+ (Ubuntu 24.04 package) | 1114112 | passed, 563 of 563 checks; git command and merge driver passed |
+| CMUCL | 21f (common-lisp.net binary) | 65536 | passed, 563 of 563 checks; git command and merge driver passed |
 
 Branch coverage and the deliberate breaks are measured on SBCL only, and by
-hand: they are not part of continuous integration yet. For version 0.0.6,
-on SBCL 2.6.11, sb-cover reported 1,482 of 1,488 branches taken, with the 6
+hand: they are not part of continuous integration yet. For version 0.0.7,
+on SBCL 2.6.11, sb-cover reported 1,744 of 1,752 branches taken, with the 8
 others listed because only Lisps whose characters stop at `#xFFFF`, ABCL
-and CMUCL above, can take them, and the tests caught 608 of 608
-deliberate breaks. Under real git (git 2.56.1 in that run), the 34 checks
-of `tests/tools/git-check.lisp` passed, and the 108 `.lisp` and `.asd`
-files with contents in the 53 commits of the history all went through the
-command, one of them, the fixture that is not UTF-8, as lines.
+and CMUCL above, can take them, and the tests caught 738 of 738
+deliberate breaks. Under real git (git 2.56.1 in that run), the 48 checks
+of `tests/tools/git-check.lisp` passed, the merge driver's among them, and
+the 134 `.lisp` and `.asd` files with contents in the 68 commits of the
+history all went through the command, one of them, the fixture that is
+not UTF-8, as lines. The replay of real merges is in
+[docs/testing.md](docs/testing.md#three-way-merge).
 
 ## About this library
 

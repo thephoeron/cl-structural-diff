@@ -33,6 +33,16 @@
 ;;;;   :NOT-UTF-8  a side is not well-formed UTF-8: a diff of lines, each
 ;;;;               octet read as one character
 ;;;;   :ERROR      the structural diff signalled an error: a diff of lines
+;;;;
+;;;; GIT-MERGE is the command git calls as a merge driver, with the words
+;;;; that follow --merge: the files of the base, ours and theirs (%O %A
+;;;; %B), and optionally the length of the conflict markers (%L), the path
+;;;; (%P) and the three labels (%S %X %Y, which git passes from version
+;;;; 2.44, by its manual page gitattributes(5)).  It writes the merge over
+;;;; our file and returns 0 for a clean merge, 1 for conflicts.  It falls
+;;;; back as GIT-DIFF does: a binary side keeps our file as it is, with
+;;;; status 1, as git does, and a side that is not UTF-8, or a structural
+;;;; merge that fails, gets a merge of lines.
 
 (in-package #:cl-structural-diff/git)
 
@@ -60,10 +70,6 @@ Options:
 (defconstant +binary-window+ 8000
   "How many octets at the start of a file are searched for a NUL octet, the
 sign of a binary file, as git searches.")
-
-(defconstant +line-diff-cells+ 4000000
-  "The most cells the table of the line diff may have.  Past it the lines
-that differ are shown deleted and inserted whole.")
 
 ;;; Mistakes in the words, and files that can't be read.
 
@@ -167,19 +173,6 @@ them."
 
 ;;; The diff of lines, the fallback.
 
-(defun text-lines (text)
-  "The lines of TEXT, a vector of strings, each with its line feed but the
-last when TEXT does not end with one."
-  (let ((lines '())
-        (start 0))
-    (loop for index = (position #\Linefeed text :start start)
-          while index
-          do (push (subseq text start (1+ index)) lines)
-             (setf start (1+ index)))
-    (when (< start (length text))
-      (push (subseq text start) lines))
-    (coerce (nreverse lines) 'vector)))
-
 (defun write-line-of-diff (mark line stream)
   "Write LINE, a line from TEXT-LINES, after MARK, and a note when it has no
 line feed, as diff -u does."
@@ -190,52 +183,6 @@ line feed, as diff -u does."
     (terpri stream)
     (when open
       (format stream "\\ No newline at end of file~%"))))
-
-(defun line-operations (xs ys)
-  "The lines of the vectors XS and YS as a vector of operations (kind x y):
-:KEEP with the indexes of a line in both, :DELETE with one of XS and
-:INSERT with one of YS, in the order of a longest common subsequence."
-  (let* ((n (length xs))
-         (m (length ys))
-         (head (or (mismatch xs ys :test #'string=) n))
-         (tail (let ((k 0))
-                 (loop while (and (< k (- n head)) (< k (- m head))
-                                  (string= (aref xs (- n k 1)) (aref ys (- m k 1))))
-                       do (incf k))
-                 k))
-         (n1 (- n head tail))
-         (m1 (- m head tail))
-         (operations '()))
-    (dotimes (i head)
-      (push (list :keep i i) operations))
-    (if (> (* (1+ n1) (1+ m1)) +line-diff-cells+)
-        (progn
-          (dotimes (i n1) (push (list :delete (+ head i) nil) operations))
-          (dotimes (j m1) (push (list :insert nil (+ head j)) operations)))
-        (let ((table (make-array (list (1+ n1) (1+ m1)) :initial-element 0)))
-          (loop for i from (1- n1) downto 0
-                do (loop for j from (1- m1) downto 0
-                         do (setf (aref table i j)
-                                  (if (string= (aref xs (+ head i)) (aref ys (+ head j)))
-                                      (1+ (aref table (1+ i) (1+ j)))
-                                      (max (aref table (1+ i) j) (aref table i (1+ j)))))))
-          (let ((i 0) (j 0))
-            (loop while (or (< i n1) (< j m1))
-                  do (cond ((and (< i n1) (< j m1)
-                                 (string= (aref xs (+ head i)) (aref ys (+ head j))))
-                            (push (list :keep (+ head i) (+ head j)) operations)
-                            (incf i)
-                            (incf j))
-                           ((and (< i n1) (or (= j m1) (>= (aref table (1+ i) j)
-                                                           (aref table i (1+ j)))))
-                            (push (list :delete (+ head i) nil) operations)
-                            (incf i))
-                           (t
-                            (push (list :insert nil (+ head j)) operations)
-                            (incf j)))))))
-    (dotimes (k tail)
-      (push (list :keep (+ head n1 k) (+ head m1 k)) operations))
-    (coerce (nreverse operations) 'vector)))
 
 (defun line-diff (old new context stream)
   "Write the diff of the lines of the texts OLD and NEW to STREAM, in hunks
@@ -392,4 +339,158 @@ the files differ, because git takes any other status as a failure."
       (format error-stream "cl-structural-diff-git: ~A~%" (command-problem-message problem))
       (when (command-problem-usage problem)
         (format error-stream "~%~A" *usage*))
+      2)))
+
+;;; The merge driver.
+
+(defparameter *merge-usage*
+  "Usage: cl-structural-diff-git --merge [options] base ours theirs [size [path [base-label ours-label theirs-label]]]
+
+This is how git calls a merge driver configured as
+  cl-structural-diff-git --merge %O %A %B %L %P %S %X %Y
+The merged text is written over the file ours.  The exit status is 0 for
+a clean merge, 1 when conflict markers were written or a side is binary,
+and 2 for a mistake in the words or a file that can't be read or written.
+
+Options:
+  --diff3  show the base's lines in each conflict too
+  --help   show this text
+  --       end the options
+"
+  "What GIT-MERGE prints for --help, and after a mistake in the words.")
+
+(defun merge-text-lines (base ours theirs style size labels)
+  "The merge of the lines of the texts BASE, OURS and THEIRS, as diff3
+merges them.  Two values: the merged text, with conflict markers, and
+how many conflicts it holds."
+  (let ((count 0))
+    (values (with-output-to-string (out)
+              (setf count (write-merged (merge-lines (text-lines base) (text-lines ours)
+                                                     (text-lines theirs))
+                                        out :style style :marker-size size
+                                            :base-label (first labels)
+                                            :ours-label (second labels)
+                                            :theirs-label (third labels))))
+            count)))
+
+(defun structural-merge (base ours theirs style size labels)
+  "The source merge of the texts BASE, OURS and THEIRS, as MERGE-SOURCE
+makes it.  Two values: the merged text, and how many conflicts it holds."
+  (multiple-value-bind (text conflicts count)
+      (merge-source base ours theirs :style style :marker-size size
+                                     :base-label (first labels)
+                                     :ours-label (second labels)
+                                     :theirs-label (third labels))
+    (declare (ignore conflicts))
+    (values text count)))
+
+(defvar *structural-merge* 'structural-merge
+  "The function that makes the structural merge of three texts.  The tests
+bind it to one that fails, to reach the fallback no known text reaches.")
+
+(defun write-octets (file octets path-parser)
+  "Write OCTETS over the file named by the string FILE."
+  (handler-case
+      (with-open-file (out (funcall path-parser file) :direction :output
+                                                      :element-type '(unsigned-byte 8)
+                                                      :if-exists :supersede
+                                                      :if-does-not-exist :create)
+        (write-sequence octets out))
+    (error (condition)
+      (error 'command-problem
+             :message (format nil "Can't write ~A: ~A" file
+                              (string-trim '(#\Space #\Tab #\Linefeed #\Return)
+                                           (princ-to-string condition)))))))
+
+(defun git-merge (words &key (stream *standard-output*) (error-stream *error-output*)
+                          (path-parser #'pathname))
+  "Do what the command cl-structural-diff-git --merge does with the words
+WORDS, a list of strings, that follow --merge: merge three versions of one
+file as git calls a merge driver, write the result over our file, and
+return the exit status: 0 for a clean merge, 1 when conflicts were
+written, and 2 for a mistake in the words or a file that can't be read or
+written.
+
+The options come first: --diff3 to show the base's lines in each
+conflict, --help for the usage, and -- to end them.  Then git's words:
+the files of the base, of ours and of theirs (%O %A %B), and optionally
+the length of the conflict markers (%L, 7 unless given), the path (%P),
+and the labels of the base, ours and theirs (%S %X %Y, which git passes
+from version 2.44).  The labels are \"base\", \"ours\" and \"theirs\" unless
+given; a label that is still %S, %X or %Y, as git before 2.44 leaves it,
+counts as not given.  PATH-PARSER makes a pathname of a file's name.
+
+A file that can't be merged as Common Lisp source is merged more
+primitively, with DIFF-FALLBACK signalled: when a side is binary our file
+is kept as it is and the status is 1, as git does; and when a side is not
+UTF-8, or the structural merge fails, the lines are merged as diff3
+merges them.  STREAM gets the usage for --help; mistakes and the files
+that couldn't be read or written go to ERROR-STREAM."
+  (handler-case
+      (let ((style :merge))
+        (loop
+          (let ((word (first words)))
+            (cond ((null word) (return))
+                  ((string= word "--") (pop words) (return))
+                  ((string= word "--diff3") (pop words) (setf style :diff3))
+                  ((string= word "--help")
+                   (write-string *merge-usage* stream)
+                   (return-from git-merge 0))
+                  ((and (> (length word) 2) (string= word "--" :end1 2))
+                   (usage-problem "There is no option ~A for --merge." word))
+                  (t (return)))))
+        (unless (<= 3 (length words) 8)
+          (usage-problem "Git passes a merge driver 3 to 8 words, not ~D." (length words)))
+        (destructuring-bind (base-file ours-file theirs-file &optional size-word path
+                             (base-label "base") (ours-label "ours") (theirs-label "theirs"))
+            words
+          (declare (ignore path))
+          (let ((size (if size-word (count-option "The marker size" size-word) 7))
+                ;; Git before 2.44 passes %S, %X and %Y as they are.
+                (label-list (mapcar (lambda (label default)
+                                      (if (member label '("%S" "%X" "%Y") :test #'string=)
+                                          default
+                                          label))
+                                    (list base-label ours-label theirs-label)
+                                    '("base" "ours" "theirs")))
+                (base-octets (read-octets base-file path-parser))
+                (ours-octets (read-octets ours-file path-parser))
+                (theirs-octets (read-octets theirs-file path-parser)))
+            (when (zerop size)
+              (usage-problem "The marker size needs a number from 1 up."))
+            (if (some #'binary-p (list base-octets ours-octets theirs-octets))
+                (progn
+                  (signal 'diff-fallback :reason :binary :from :common-lisp :to :binary)
+                  (format error-stream "cl-structural-diff-git: ~A is binary, so ours is kept.~%"
+                          ours-file)
+                  1)
+                (let ((texts (mapcar (lambda (octets)
+                                       (handler-case (decode-utf-8 octets)
+                                         (source-encoding-error () nil)))
+                                     (list base-octets ours-octets theirs-octets))))
+                  (multiple-value-bind (text count)
+                      (if (every #'identity texts)
+                          (let ((merged (multiple-value-list
+                                         (handler-case (apply *structural-merge*
+                                                              (append texts (list style size label-list)))
+                                           (error (condition) condition)))))
+                            (if (typep (first merged) 'condition)
+                                (progn
+                                  (signal 'diff-fallback :reason :error :from :common-lisp :to :lines)
+                                  (apply #'merge-text-lines (append texts (list style size label-list))))
+                                (values-list merged)))
+                          (progn
+                            (signal 'diff-fallback :reason :not-utf-8 :from :common-lisp :to :lines)
+                            (multiple-value-bind (text count)
+                                (merge-text-lines (octets-as-text base-octets)
+                                                  (octets-as-text ours-octets)
+                                                  (octets-as-text theirs-octets)
+                                                  style size label-list)
+                              (values (map '(vector (unsigned-byte 8)) #'char-code text) count))))
+                    (write-octets ours-file (if (stringp text) (encode-utf-8 text) text) path-parser)
+                    (if (zerop count) 0 1)))))))
+    (command-problem (problem)
+      (format error-stream "cl-structural-diff-git: ~A~%" (command-problem-message problem))
+      (when (command-problem-usage problem)
+        (format error-stream "~%~A" *merge-usage*))
       2)))

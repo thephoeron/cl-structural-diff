@@ -755,6 +755,38 @@ octet that does not start a well-formed sequence (Unicode, table 3-7)."
                  (incf index count))))
     (coerce string 'simple-string)))
 
+(defun encode-utf-8 (string)
+  "The octets of STRING in UTF-8, a vector of (UNSIGNED-BYTE 8).  A pair of
+UTF-16 surrogates, which DECODE-UTF-8 makes of a code point past the
+implementation's characters, is that one code point."
+  (let ((octets (make-array (length string) :element-type '(unsigned-byte 8)
+                                            :adjustable t :fill-pointer 0))
+        (index 0)
+        (length (length string)))
+    (flet ((put (octet) (vector-push-extend octet octets)))
+      (loop while (< index length)
+            do (let ((code (char-code (char string index))))
+                 (incf index)
+                 (when (and (<= #xD800 code #xDBFF) (< index length)
+                            (<= #xDC00 (char-code (char string index)) #xDFFF))
+                   (setf code (+ #x10000 (ash (- code #xD800) 10)
+                                 (- (char-code (char string index)) #xDC00)))
+                   (incf index))
+                 (cond ((< code #x80) (put code))
+                       ((< code #x800)
+                        (put (logior #xC0 (ash code -6)))
+                        (put (logior #x80 (logand code #x3F))))
+                       ((< code #x10000)
+                        (put (logior #xE0 (ash code -12)))
+                        (put (logior #x80 (logand (ash code -6) #x3F)))
+                        (put (logior #x80 (logand code #x3F))))
+                       (t
+                        (put (logior #xF0 (ash code -18)))
+                        (put (logior #x80 (logand (ash code -12) #x3F)))
+                        (put (logior #x80 (logand (ash code -6) #x3F)))
+                        (put (logior #x80 (logand code #x3F))))))))
+    (coerce octets '(simple-array (unsigned-byte 8) (*)))))
+
 (defun read-source-file (pathname)
   "Two values: the tree of the Common Lisp source in the file PATHNAME,
 read as UTF-8 by READ-SOURCE, and the text of the file.  The file is read

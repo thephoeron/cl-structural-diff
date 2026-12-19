@@ -14,6 +14,7 @@ structural-diff-condition
     edit-error
     source-encoding-error
   diff-fallback                    (not an error, not a warning)
+  merge-conflict                   (not an error, not a warning)
 ```
 
 ## structural-diff-condition
@@ -127,7 +128,11 @@ text, with the reason `:unknown-reader-macro` or `:unparseable`, from
 `:common-lisp` and to `:text`. The [git command](git.md) signals one for
 each file it can't diff as source, from `:common-lisp`: with the reason
 `:binary` to `:binary`, and with the reason `:not-utf-8` or `:error` to
-`:lines`.
+`:lines`. A [merge](merge.md) signals one for each place it merges by
+lines, from `:common-lisp` to `:lines`: [`merge-source`](merge.md#merge-source)
+with the reason `:opaque` or `:over-budget`, and the merge driver of the
+git command with the reason `:binary` (to `:binary`), `:not-utf-8` or
+`:error`.
 
 `diff-fallback` is a working name, and the slots may change before 0.1.0.
 
@@ -152,3 +157,27 @@ printed as `~S` prints it.
 
 The keywords in the example are made up. The values that later milestones
 will pass are not settled yet.
+
+## merge-conflict
+
+Condition type, under `structural-diff-condition`. A [merge](merge.md)
+signals one for each conflict between its two sides. It is not an error
+and not a warning: signalled with `signal`, it returns unless a handler
+transfers control, and the conflict is then kept. A handler may resolve
+it with the restarts `take-ours`, `take-theirs`, `take-base` and, for a
+conflict of kind `:same-gap`, `take-both`.
+
+| Initarg | Reader | Meaning |
+| --- | --- | --- |
+| `:conflict` | `merge-conflict-conflict` | The [conflict](merge.md#conflict): its kind and the edits of each side. `nil` by default. |
+
+The report reads `The two sides of a merge conflict.` The edits are left
+out of it, because they can hold whole trees.
+
+```lisp
+(handler-bind ((merge-conflict #'take-ours))
+  (merge-trees (node-from-object '(a b c))
+               (node-from-object '(a x c))
+               (node-from-object '(a y c))))
+;; => the tree of (A X C), and NIL
+```

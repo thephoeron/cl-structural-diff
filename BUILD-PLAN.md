@@ -86,7 +86,8 @@ language.
 
 ## Decisions made
 
-Colin made these on 2026-12-18. They keep their numbers.
+Colin made D1 to D3 on 2026-12-18 and D4 on 2026-12-19. They keep their
+numbers.
 
 - **D1, what "full coverage" means**: as the pitch proposes, in four
   parts: every exported symbol has a test; branch coverage on SBCL with
@@ -102,6 +103,12 @@ Colin made these on 2026-12-18. They keep their numbers.
   semantic ladder levels to future versions in the roadmap." Until then the
   pitch's scope was M1 to M7 as they stood, without merge or HTML. The plan
   now takes v0.1 as M1 to M9. How it reads his words is in D12.
+- **D4, the merge design**: the first of the three designs the plan for M7
+  set out, in Colin's words "Build to this plan with Choice 1 for D4":
+  merge the two edit scripts that the diff makes from the base, taking
+  every edit the other side doesn't conflict with. The pitch leaned to a
+  recursive three-way merge of child sequences; the third choice was the
+  encoding Spork and Mergiraf use.
 
 ## Open decisions
 
@@ -109,10 +116,6 @@ These are Colin's to make. None of them is decided by this plan. Each comes
 from the pitch, which states its lean, except D11 and D12, which list the
 plan's own readings of his words.
 
-- **D4, the merge design** (before M7, so now before v0.1): the pitch
-  leans to a recursive three-way merge of child sequences over matched
-  nodes, with conflicts offered through restarts and a text fallback. The
-  alternative is the encoding Spork and Mergiraf use.
 - **D5, which track comes first after v0.1** (before M10): breadth (M10 to
   M13) or depth for Common Lisp (M14). The pitch would take M10 and then
   plain text with comments, and wants M10 before level 3 so that binding
@@ -331,8 +334,8 @@ plan's own readings of his words.
 
 ## M7. Three-way merge
 
-Part of v0.1 by Colin's decision (D3). The merge design is D4, which is due
-before this milestone starts.
+Part of v0.1 by Colin's decision (D3). The merge design is D4: merge the
+two edit scripts.
 
 ### F7.1 Merge engine
 

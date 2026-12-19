@@ -28,7 +28,7 @@
   (:import-from #:cl-structural-diff/matching #:tree-edit-distance)
   ;; A tree as plain data is internal to the edits layer.  The tests write
   ;; scripts by hand with it.
-  (:import-from #:cl-structural-diff/edits #:node-to-sexp)
+  (:import-from #:cl-structural-diff/edits #:node-to-sexp #:edit-landing)
   ;; Decoding UTF-8, and the comparison inside ROUND-TRIP-P, are internal to
   ;; the source front end.  The groups SOURCE and SOURCE-FILES test them
   ;; directly, with input that READ-SOURCE-FILE and ROUND-TRIP-P never give
@@ -37,7 +37,13 @@
   ;; The function that makes the structural diff of the git command is
   ;; internal to it.  The group GIT-COMMAND binds it to one that fails, to
   ;; reach the fallback that no known text reaches.
-  (:import-from #:cl-structural-diff/git #:*structural-view*)
+  (:import-from #:cl-structural-diff/git #:*structural-view* #:*structural-merge*)
+  ;; The merge of lines, and the fallback of MERGE-SOURCE to it, are internal
+  ;; to the merge.  The groups MERGE-LINES and MERGE-SOURCE test them
+  ;; directly, with conflicts the source merge makes only for trees over
+  ;; the node budget.
+  (:import-from #:cl-structural-diff/merge #:merge-lines #:text-lines #:write-merged
+                #:line-fallback #:make-conflict #:*merge-base*)
   (:export #:test-all
            #:*export-table*
            #:*tested-packages*))
