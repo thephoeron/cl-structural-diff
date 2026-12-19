@@ -138,8 +138,9 @@ For a file git calls it on, the command prints:
    `/dev/null` for a side that doesn't exist, and then the diff.
 
 The diff is the source diff in hunks, with its options. Four cases are
-shown more primitively, and each signals
-[`diff-fallback`](conditions.md#diff-fallback) from `:common-lisp`:
+shown otherwise. The first three are more primitive diffs, and each
+signals [`diff-fallback`](conditions.md#diff-fallback) from
+`:common-lisp`:
 
 | Case | Shown as | Reason, and what it falls back to |
 | --- | --- | --- |
