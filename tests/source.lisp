@@ -223,7 +223,7 @@ decoded, or NIL when there is no error."
   (check "a blank line counts once for CR LF, and a lone CR counts"
          (flet ((opening (text)
                   (getf (node-trivia (read-quietly text)) :before)))
-           (equal (mapcar (lambda (ends) (length (opening (format nil ";a~A(f)" ends))))
+           (equal (mapcar (lambda (ends) (length (opening (concatenate (quote string) ";a" ends "(f)"))))
                           (list (coerce '(#\Return #\Linefeed) 'string)
                                 (coerce '(#\Return #\Linefeed #\Return #\Linefeed) 'string)
                                 (coerce '(#\Return #\Return) 'string)
