@@ -417,8 +417,8 @@ commit exactly, and in none was it the other way round. Of the 7 clean
 merges that differ from the commit, git conflicted on 5 and gave the same
 text as `merge-source` on 2. One of the 5 was read by hand: one side had
 renamed a parameter, the commit kept its old name in one place, and
-`merge-source` took the rename there too. The rest were not read. The merges took
-3.2 s in all.
+`merge-source` took the rename there too. The rest were not read. The
+merges took 3.2 s in all.
 
 ## Branch coverage (SBCL)
 
