@@ -126,14 +126,15 @@ PATH-PARSER.  The file /dev/null is empty, on any system."
       (make-array 0 :element-type '(unsigned-byte 8))
       (handler-case
           (with-open-file (in (funcall path-parser file) :element-type '(unsigned-byte 8))
-            (let* ((octets (make-array (file-length in) :element-type '(unsigned-byte 8)))
-                   (end (read-sequence octets in)))
-              (if (= end (length octets))
-                  octets
-                  (subseq octets 0 end))))
+            (let ((octets (make-array (file-length in) :element-type '(unsigned-byte 8))))
+              ;; Fewer octets than the length only if the file shrank.
+              (subseq octets 0 (read-sequence octets in))))
         (error (condition)
           (error 'command-problem
-                 :message (format nil "Can't read ~A: ~A" file condition))))))
+                 :message (format nil "Can't read ~A: ~A" file
+                                  ;; CLISP writes line feeds around the report.
+                                  (string-trim '(#\Space #\Tab #\Linefeed #\Return)
+                                               (princ-to-string condition))))))))
 
 (defun binary-p (octets)
   (find 0 octets :end (min +binary-window+ (length octets))))
@@ -388,7 +389,7 @@ the files differ, because git takes any other status as a failure."
                             (length words)))))
         0)
     (command-problem (problem)
-      (format error-stream "cl-structural-diff-git: ~A~%" problem)
+      (format error-stream "cl-structural-diff-git: ~A~%" (command-problem-message problem))
       (when (command-problem-usage problem)
         (format error-stream "~%~A" *usage*))
       2)))

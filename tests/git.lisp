@@ -79,8 +79,7 @@ problem, and its status."
   (format nil "~{~A~%~}" lines))
 
 (defun starts-with-p (prefix string)
-  (and (<= (length prefix) (length string))
-       (string= prefix string :end2 (length prefix))))
+  (eql (search prefix string) 0))
 
 (defun after-line (string line)
   "What STRING holds after the line LINE, or NIL."
@@ -173,9 +172,7 @@ problem, and its status."
                                     (scratch-file (if (string= name "o") "old.lisp" "new.lisp"))))
            (equal (reverse seen) '("o" "n"))))
   (check "it writes to *standard-output* when no stream is given"
-         (let ((old (put-file "old.lisp" "(a)")))
-           (string= (with-output-to-string (*standard-output*) (git-diff (list old old)))
-                    "")))
+         (starts-with-p "Usage: " (with-output-to-string (*standard-output*) (git-diff (list "--help")))))
   (check "a file of non-ASCII UTF-8 is diffed as source"
          (let ((old (put-file "old.lisp" "(a)"))
                (new (put-file "new.lisp" #(40 99 97 102 #xC3 #xA9 41))))
@@ -273,9 +270,20 @@ structural diff made to fail, so that it compares lines."
          (string= (line-diff-of "a" (lines "a"))
                   (lines "@@ -1,1 +1,1 @@" "-a" "\\ No newline at end of file" "+a")))
   (check "past the size of its table, the lines that differ are deleted and inserted whole"
-         (let ((shown (line-diff-of (many-lines "a" 2001) (many-lines "b" 2001) "--context" "0")))
-           (all-true (starts-with-p (lines "@@ -1,2001 +1,2001 @@" "-a0" "-a1") shown)
-                     (search (lines "-a2000" "+b0" "+b1") shown)))))
+         ;; Within the table, the line m would be kept.
+         (let ((shown (line-diff-of (concatenate 'string (lines "m") (many-lines "a" 2000))
+                                    (concatenate 'string (many-lines "b" 2000) (lines "m"))
+                                    "--context" "0")))
+           (all-true (starts-with-p (lines "@@ -1,2001 +1,2001 @@" "-m" "-a0") shown)
+                     (search (lines "-a1999" "+b0") shown)
+                     (eq (search (lines " m") shown) nil))))
+  (check "the lines both texts start and end with stay out of the table"
+         (let ((shown (line-diff-of (concatenate 'string (lines "h") (many-lines "a" 2001) (lines "z"))
+                                    (concatenate 'string (lines "h") (many-lines "b" 2001) (lines "z"))
+                                    "--context" "1")))
+           (all-true (starts-with-p (lines "@@ -1,2003 +1,2003 @@" " h" "-a0") shown)
+                     (search (lines "-a2000" "+b0") shown)
+                     (search (lines "+b2000" " z") shown)))))
 
 ;;; The options.
 
@@ -307,42 +315,42 @@ structural diff made to fail, so that it compares lines."
 ;;; Mistakes.
 
 (defun problem-of (&rest words)
-  "The first line GIT-DIFF reports for WORDS, when it prints nothing and
-returns 2; otherwise :NONE."
+  "What GIT-DIFF prints for WORDS, its status, and the first line it
+reports."
   (multiple-value-bind (out err status) (apply #'run-git-diff words)
-    (if (and (string= out "") (eql status 2))
-        (subseq err 0 (position #\Linefeed err))
-        :none)))
+    (list out status (subseq err 0 (position #\Linefeed err)))))
+
+(defun problem (line)
+  "What PROBLEM-OF gives for a mistake reported as LINE."
+  (list "" 2 (concatenate 'string "cl-structural-diff-git: " line)))
 
 (define-group git-mistakes
   (check "a count of words git never passes"
          (equal (mapcar (lambda (words) (apply #'problem-of words))
                         '(() ("a" "b" "c") ("1" "2" "3" "4" "5" "6" "7" "8")))
-                '("cl-structural-diff-git: Git passes 7 or 9 words, git difftool 2, and an unmerged path 1, not 0."
-                  "cl-structural-diff-git: Git passes 7 or 9 words, git difftool 2, and an unmerged path 1, not 3."
-                  "cl-structural-diff-git: Git passes 7 or 9 words, git difftool 2, and an unmerged path 1, not 8.")))
+                (mapcar (lambda (count)
+                          (problem (format nil "Git passes 7 or 9 words, git difftool 2, and an unmerged path 1, not ~D." count)))
+                        '(0 3 8))))
   (check "an option that doesn't exist"
          (equal (problem-of "--nope" "a" "b")
-                "cl-structural-diff-git: There is no option --nope."))
+                (problem "There is no option --nope.")))
   (check "an option that needs a number and has none"
          (equal (list (problem-of "--context" "x" "a" "b")
                       (problem-of "--context" "" "a" "b")
                       (problem-of "--width")
                       (problem-of "--width" "4" "a" "b"))
-                '("cl-structural-diff-git: --context needs a number, not \"x\"."
-                  "cl-structural-diff-git: --context needs a number, not \"\"."
-                  "cl-structural-diff-git: --width needs a number, not nothing."
-                  "cl-structural-diff-git: --width needs a number from 5 up.")))
+                (mapcar #'problem '("--context needs a number, not \"x\"."
+                                  "--context needs a number, not \"\"."
+                                  "--width needs a number, not nothing."
+                                  "--width needs a number from 5 up."))))
   (check "a mistake in the words shows the usage after it"
          (search "Usage: cl-structural-diff-git" (nth-value 1 (run-git-diff "a" "b" "c"))))
   (check "a file that can't be read: its name, without the usage, and status 2"
          (let ((missing (namestring (scratch-file "missing.lisp"))))
-           (when (probe-file missing)
-             (delete-file missing))
            (multiple-value-bind (out err status) (run-git-diff missing missing)
              (all-true (string= out "")
                        (starts-with-p (format nil "cl-structural-diff-git: Can't read ~A: " missing) err)
-                       (not (search "Usage:" err))
+                       (eq (search "Usage:" err) nil)
                        (eql status 2))))))
 
 ;;; Trials.
