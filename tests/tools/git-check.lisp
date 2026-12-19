@@ -206,10 +206,21 @@ the next one."
   (put "edit.lisp" (lines "(defun g () 3)" "" "(defun f (x)" "  ;; Add one." "  (+ x 2))"))
   (check-has "git diff in the work tree" (git! "diff") "(defun g () [-2-]{+3+})")
   (git! "checkout" "-q" "--" "edit.lisp")
-  ;; git difftool's command, given the two files.
-  (check-has "git difftool with the command as its tool"
-             (git! "difftool" "-y" "-x" *command* "HEAD~1" "HEAD" "--" "edit.lisp")
-             "--- " "+++ " "(+ x [-1-]{+2+}))")
+  ;; git difftool's command, given the two files.  Where the path has the
+  ;; attribute, git difftool goes through the driver instead (seen with git
+  ;; 2.43), so the attribute is taken away for this check.
+  (progn
+    (delete-file (merge-pathnames ".gitattributes" *repository*))
+    (unwind-protect
+         (let ((output (git! "difftool" "-y" "-x" *command* "HEAD~1" "HEAD" "--" "edit.lisp")))
+           (check-has "git difftool with the command as its tool: two files, no header of git's"
+                      output "--- " "+++ " "(+ x [-1-]{+2+}))")
+           (check "git difftool's form has no header of git's" (not (search "diff --git" output))))
+      (put ".gitattributes" (lines "*.lisp diff=lisp"))))
+  (git! "config" "difftool.lisp.cmd" (format nil "~A \"$LOCAL\" \"$REMOTE\"" *command*))
+  (check-has "git difftool with the command configured as a tool, where the driver takes precedence"
+             (git! "difftool" "-y" "-t" "lisp" "HEAD~1" "HEAD" "--" "edit.lisp")
+             "diff --git a/edit.lisp b/edit.lisp" "(+ x [-1-]{+2+}))")
   ;; A conflict: the unmerged path, one word.
   (git! "checkout" "-q" "-b" "side" "HEAD~1")
   (put "edit.lisp" (lines "(defun f (x)" "  ;; Add one." "  (+ x 10))" "" "(defun g () 2)"))

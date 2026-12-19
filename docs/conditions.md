@@ -124,7 +124,10 @@ gap was over the budget, with the reason `:over-budget`, from
 `:tree-edit-distance` and to `:replace`. The [source front end](source.md)
 signals one for each region of source it can't read and keeps as opaque
 text, with the reason `:unknown-reader-macro` or `:unparseable`, from
-`:common-lisp` and to `:text`.
+`:common-lisp` and to `:text`. The [git command](git.md) signals one for
+each file it can't diff as source, from `:common-lisp`: with the reason
+`:binary` to `:binary`, and with the reason `:not-utf-8` or `:error` to
+`:lines`.
 
 `diff-fallback` is a working name, and the slots may change before 0.1.0.
 
