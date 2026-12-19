@@ -88,7 +88,7 @@ problem, and its status."
 
 (defparameter *git-old* (lines "(defun f (x)" "  ;; Add one." "  (+ x 1))"))
 (defparameter *git-new* (lines "(defun f (x)" "  ;; Add one." "  (+ x 2))"))
-(defparameter *git-shown* (lines "@@ -1,3 +1,3 @@" "(defun f (x)" "  ;; Add one." "  (+ x [-1-]{+2+}))"))
+(defparameter *git-shown* (lines "Compared as Common Lisp at level 1 (layout): 1 replacement." "@@ -1,3 +1,3 @@" "(defun f (x)" "  ;; Add one." "  (+ x [-1-]{+2+}))"))
 
 (defun many-lines (prefix count)
   (with-output-to-string (out)
@@ -122,11 +122,11 @@ problem, and its status."
   (check "an added path: its mode, and /dev/null for the old side"
          (string= (run-git-diff "f.lisp" "/dev/null" "." "." (put-file "new.lisp" "(a)") "abcdef0123" "100644")
                   (lines "diff --git a/f.lisp b/f.lisp" "new file mode 100644" "index 0000000..abcdef0"
-                         "--- /dev/null" "+++ b/f.lisp" "@@ -0,0 +1,1 @@" "{+(a)+}")))
+                         "--- /dev/null" "+++ b/f.lisp" "Compared as Common Lisp at level 1 (layout): 1 insertion." "@@ -0,0 +1,1 @@" "{+(a)+}")))
   (check "a deleted path: its mode, and /dev/null for the new side"
          (string= (run-git-diff "f.lisp" (put-file "old.lisp" "(a)") "abcdef0123" "100755" "/dev/null" "." ".")
                   (lines "diff --git a/f.lisp b/f.lisp" "deleted file mode 100755" "index abcdef0..0000000"
-                         "--- a/f.lisp" "+++ /dev/null" "@@ -1,1 +0,0 @@" "[-(a)-]")))
+                         "--- a/f.lisp" "+++ /dev/null" "Compared as Common Lisp at level 1 (layout): 1 deletion." "@@ -1,1 +0,0 @@" "[-(a)-]")))
   (check "a change of mode alone: both modes and nothing else"
          (let ((file (put-file "old.lisp" *git-old*)))
            (string= (run-git-diff "f.lisp" file "abcdef0123" "100644" file "abcdef0123" "100755")
@@ -162,7 +162,7 @@ problem, and its status."
   (check "/dev/null names a side that does not exist in git difftool's form too"
          (string= (run-git-diff "/dev/null" (put-file "new.lisp" "(a)"))
                   (lines "--- /dev/null" (format nil "+++ ~A" (namestring (scratch-file "new.lisp")))
-                         "@@ -0,0 +1,1 @@" "{+(a)+}")))
+                         "Compared as Common Lisp at level 1 (layout): 1 insertion." "@@ -0,0 +1,1 @@" "{+(a)+}")))
   (check "the file names go through the path parser"
          (let ((seen '()))
            (git-diff (list "o" "n")
@@ -177,7 +177,7 @@ problem, and its status."
          (let ((old (put-file "old.lisp" "(a)"))
                (new (put-file "new.lisp" #(40 99 97 102 #xC3 #xA9 41))))
            (string= (after-line (run-git-diff old new) (format nil "+++ ~A" new))
-                    (lines "@@ -1,1 +1,1 @@" (format nil "([-a-]{+caf~C+})" (code-char #xE9)))))))
+                    (lines "Compared as Common Lisp at level 1 (layout): 1 replacement." "@@ -1,1 +1,1 @@" (format nil "([-a-]{+caf~C+})" (code-char #xE9)))))))
 
 ;;; Fallbacks.
 
@@ -302,7 +302,7 @@ structural diff made to fail, so that it compares lines."
          (let ((old (put-file "old.lisp" *git-old*))
                (new (put-file "new.lisp" *git-new*)))
            (string= (after-line (run-git-diff "--context" "0" old new) (format nil "+++ ~A" new))
-                    (lines "@@ -3,1 +3,1 @@" "  (+ x [-1-]{+2+}))"))))
+                    (lines "Compared as Common Lisp at level 1 (layout): 1 replacement." "@@ -3,1 +3,1 @@" "  (+ x [-1-]{+2+}))"))))
   (check "--help shows the usage and returns 0"
          (multiple-value-bind (out err status) (run-git-diff "--help")
            (all-true (starts-with-p "Usage: cl-structural-diff-git" out)
@@ -365,5 +365,6 @@ reports."
           (let ((view (render-source-diff base script))
                 (shown (after-line (run-git-diff old-file new-file) (format nil "+++ ~A" new-file))))
             (cond ((string= old new) (string= (run-git-diff old-file new-file) ""))
-                  ((string= view "") (string= shown (lines "Only white space changed.")))
+                  ((= (length view) (1+ (position #\Newline view)))
+                   (string= shown (lines "Only white space changed.")))
                   (t (string= shown view)))))))))

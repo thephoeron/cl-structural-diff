@@ -46,7 +46,7 @@
            (equal (rendered (list point) (diff (tree (list point)) (tree (list point 3))))
                   "({instance PROBE-POINT 1 2} {+ 3})")))
   (check "a marker has a kind, a number and parts"
-         (let* ((tree (render-markers (tree '(a b)) (hand-script '(:move (1) (:at () 0) nil))))
+         (let* ((tree (marker-tree (tree '(a b)) (hand-script '(:move (1) (:at () 0) nil))))
                 (markers (remove-if-not (lambda (part) (typep part 'marker)) tree)))
            (equal (mapcar (lambda (marker)
                             (list (marker-kind marker) (marker-number marker) (marker-parts marker)))
@@ -55,9 +55,9 @@
   (check "no edits give the base back as an object, and a list of edits will do"
          (equal (list (render-markers (tree '(a (b))) '())
                       (rendered '(a b) (script-edits (hand-script '(:delete (0) nil nil)))))
-                '((a (b)) "({- A} B)")))
+                '((:diff :definition nil :level 1 :tree (a (b))) "({- A} B)")))
   (check "printed readably, a marker is a structure that reads back"
-         (let* ((marker (render-markers (tree "a") (hand-script '(:replace () nil "b"))))
+         (let* ((marker (marker-tree (tree "a") (hand-script '(:replace () nil "b"))))
                 (printed (with-standard-io-syntax (prin1-to-string marker)))
                 (back (with-standard-io-syntax (read-from-string printed))))
            (equal (list (search "#S(" printed)

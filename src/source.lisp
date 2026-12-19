@@ -45,7 +45,9 @@
 ;;;; Trivia is the white space and the comments.  A node's trivia is NIL or
 ;;;; a property list with up to three keys, each holding a list of pieces:
 ;;;;
-;;;;   :before  what comes before the node
+;;;;   :before  what comes before the node; for the root, the comments that
+;;;;            open the text, up to the last blank line after them, so
+;;;;            that they belong to the file and not to its first form
 ;;;;   :dot     in a dotted list, what comes before the dot
 ;;;;   :end     in a list, a vector or the root, what comes before the
 ;;;;            closing parenthesis or the end of the text
@@ -61,7 +63,8 @@
 ;;;; and column of each.  Offsets and columns count code points, lines
 ;;;; count from 1 and columns from 0.  A line ends at a line feed, at a
 ;;;; carriage return and line feed, or at a carriage return on its own.  A
-;;;; node's range leaves out its :before trivia and holds all the rest.
+;;;; node's range leaves out its :before trivia and holds all the rest,
+;;;; but the root's range is the whole text.
 ;;;;
 ;;;; Code points are counted and not characters because some
 ;;;; implementations keep a string in UTF-16, and a code point above
@@ -666,9 +669,36 @@ starts a line, or the length of *TEXT* when there is none."
           return index
         finally (return *length*)))
 
+(defun line-end-count (string)
+  "The number of line ends in STRING: line feeds, carriage returns and the
+two together counting once."
+  (loop for index from 0 below (length string)
+        for char = (char string index)
+        count (or (char= char #\Linefeed)
+                  (and (char= char #\Return)
+                       (not (and (< (1+ index) (length string))
+                                 (char= (char string (1+ index)) #\Linefeed)))))))
+
+(defun opening-count (pieces)
+  "How many of PIECES, the trivia before the first top-level form, open
+the file: up to and including the last white space with a blank line in
+it that comes after a comment, or none."
+  (let ((count 0)
+        (comment nil))
+    (loop for piece in pieces
+          for index from 1
+          do (case (first piece)
+               ((:comment :block-comment) (setf comment t))
+               (:whitespace (when (and comment (>= (line-end-count (second piece)) 2))
+                              (setf count index)))))
+    count))
+
 (defun read-text ()
-  "The tree of *TEXT*."
+  "The tree of *TEXT*.  The comments that open the text, with a blank line
+after them, are the trivia before the root, so that they belong to the
+file and not to its first form."
   (let ((children '())
+        (opening nil)
         (end nil)
         (index 0))
     (loop
@@ -676,6 +706,10 @@ starts a line, or the length of *TEXT* when there is none."
         (when (>= at *length*)
           (setf end pieces)
           (return))
+        (when (null children)
+          (let ((count (opening-count pieces)))
+            (setf opening (subseq pieces 0 count)
+                  pieces (nthcdr count pieces))))
         (handler-case
             (if (char= (char *text* at) #\))
                 (fail)
@@ -688,7 +722,7 @@ starts a line, or the length of *TEXT* when there is none."
               (setf index stop))))))
     (make-node :source :children (nreverse children)
                        :source-range (range-between 0 *length*)
-                       :trivia (make-trivia :end end))))
+                       :trivia (make-trivia :before opening :end end))))
 
 (defun read-source (text)
   "The tree of the Common Lisp source TEXT, a string: a node of kind

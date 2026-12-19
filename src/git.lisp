@@ -265,7 +265,9 @@ fallback."
                           (format stream "The structural diff failed (~(~A~)), so this compares lines.~%"
                                   (type-of shown))
                           (line-diff old new context stream))
-                         ((string= shown "")
+                         ;; The first line names the definition and the level;
+                         ;; with nothing after it, only white space changed.
+                         ((= (length shown) (1+ (position #\Newline shown)))
                           (format stream "Only white space changed.~%"))
                          (t (write-string shown stream))))
                  (progn
