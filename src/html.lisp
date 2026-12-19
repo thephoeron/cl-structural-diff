@@ -95,7 +95,10 @@ written, so that only it carries the id.")
           (case kind (:move-from "from") (:move-to "to"))))
 
 (defun open-element (mark stream)
-  "Write the start tag of the element of MARK, a pair (kind . change)."
+  "Write the start tag of the element of MARK, a pair (kind . change), or
+of a part of a conflict."
+  (when (member (car mark) '(:conflict-kept :conflict-ours :conflict-theirs :conflict-label))
+    (return-from open-element (open-conflict-element mark stream)))
   (destructuring-bind (kind . change) mark
     (let* ((record (change-record change))
            ;; The first element of each change carries its id; each end
@@ -123,6 +126,8 @@ written, so that only it carries the id.")
         (write-string "\"" stream))
       (when (provenance-fallback record)
         (format stream " data-fallback=\"~A\"" (attribute-text (provenance-fallback record))))
+      (when (change-side change)
+        (format stream " data-side=\"~A\"" (attribute-text (change-side change))))
       (write-string ">" stream)
       ;; Each end of a move starts with a link to the other.
       (when (and first (member kind '(:move-from :move-to)))
@@ -131,7 +136,39 @@ written, so that only it carries the id.")
         (format stream "\" data-label=\"~D\"></a>" (second (change-group change)))))))
 
 (defun close-element (mark stream)
-  (format stream "</~A>" (if (base-only-p (car mark)) "del" "ins")))
+  (format stream "</~A>" (cond ((eq (car mark) :conflict-label) "a")
+                               ((member (car mark) '(:conflict-kept :conflict-ours :conflict-theirs))
+                                "span")
+                               ((base-only-p (car mark)) "del")
+                               (t "ins"))))
+
+(defun conflict-id (region part)
+  "The id of PART, :KEPT, :OURS or :THEIRS, of the conflict REGION."
+  (format nil "~A-x~D-~A" *prefix* (conflict-region-number region) (attribute-text part)))
+
+(defun open-conflict-element (mark stream)
+  "Write the start tag of the element of MARK, a part of a conflict in the
+view of a merge: (:conflict-kept . region), (:conflict-ours . region) or
+(:conflict-theirs . region) around a part's text, and (:conflict-label
+. (region . part)) for the line that heads a part, a link to the next
+part."
+  (destructuring-bind (kind . what) mark
+    (if (eq kind :conflict-label)
+        (destructuring-bind (region . part) what
+          (write-string "<a class=\"csd-conflict-label\" href=\"#" stream)
+          (write-escaped (conflict-id region (ecase part
+                                               (:kept :ours)
+                                               (:ours :theirs)
+                                               ((:theirs :end) :kept)))
+                         stream)
+          (format stream "\" data-conflict=\"~D\">" (conflict-region-number region)))
+        ;; The pieces of one part of a conflict come together, and are
+        ;; all in one hunk, as every line of a conflict is changed, so the
+        ;; span of a part opens once and takes its id.
+        (let ((part (ecase kind (:conflict-kept :kept) (:conflict-ours :ours) (:conflict-theirs :theirs))))
+          (format stream "<span class=\"csd-conflict csd-conflict-~A\" id=\"" (attribute-text part))
+          (write-escaped (conflict-id what part) stream)
+          (format stream "\" data-conflict=\"~D\">" (conflict-region-number what))))))
 
 (defun write-html-pieces (pieces stream)
   "Write PIECES, a list of (text marks ...), with an element for each
@@ -159,12 +196,17 @@ mark, nested as the marks are, all closed at the end."
 
 (defun html-inline (parts stream context layout base-starts target-starts)
   "Write the inline view of PARTS: a pre for each hunk, under its header."
-  (let* ((pieces (loop for part in parts
-                       for marks = (html-marks part layout)
-                       unless (eq marks :hidden)
-                         collect (list (part-text part) marks
-                                       (part-base-start part) (part-target-start part))))
-         (lines (coerce (piece-lines pieces) 'vector))
+  (html-pieces-inline (loop for part in parts
+                            for marks = (html-marks part layout)
+                            unless (eq marks :hidden)
+                              collect (list (part-text part) marks
+                                            (part-base-start part) (part-target-start part)))
+                      stream context base-starts target-starts))
+
+(defun html-pieces-inline (pieces stream context base-starts target-starts)
+  "Write the inline view of PIECES, each (text marks base-start
+target-start): a pre for each hunk, under its header."
+  (let* ((lines (coerce (piece-lines pieces) 'vector))
          (hunks (hunks (length lines) (lambda (i) (changed-line-p (aref lines i))) context)))
     (dolist (hunk hunks)
       (let ((in-hunk (loop for i from (car hunk) below (cdr hunk) append (aref lines i))))
@@ -235,6 +277,10 @@ of each side."
 .csd-wrap, .csd-unwrap { color: #6639ba; background: #fbefff; }
 .csd-unwrap { text-decoration: line-through; }
 .csd-layout { background: #fff8c5; }
+.csd-change[data-side]::after { content: attr(data-side); font-size: 0.6em;
+  vertical-align: super; opacity: 0.75; }
+.csd-conflict { background: #fff1e5; }
+.csd-conflict-label { color: #953800; font-weight: bold; text-decoration: none; }
 .csd-link { text-decoration: none; color: inherit; }
 .csd-link::before { content: attr(data-label); font-size: 0.75em; vertical-align: super; }
 .csd-side-by-side { border-collapse: collapse; width: 100%; table-layout: fixed; }
@@ -249,6 +295,8 @@ of each side."
   .csd-move-from, .csd-move-to { color: #cae8ff; background: #0c2d6b; }
   .csd-wrap, .csd-unwrap { color: #e2d4fd; background: #3c1e70; }
   .csd-layout { background: #4b3b00; }
+  .csd-conflict { background: #3d2100; }
+  .csd-conflict-label { color: #ffa657; }
   .csd-side-by-side td.csd-base { border-right-color: #3d444d; }
 }
 "
@@ -262,7 +310,9 @@ encoding.")
 (defun write-stylesheet (pathname)
   "Write the default stylesheet of RENDER-HTML to the file PATHNAME,
 replacing it if it exists, and return PATHNAME.  The stylesheet is ASCII,
-so the file reads the same in any encoding."
+so the file reads the same in any encoding.  It is written as text, with
+the line ends the Lisp writes on its system: CR LF on LispWorks for
+Windows, for one."
   (with-open-file (out pathname :direction :output :if-exists :supersede
                                 :if-does-not-exist :create)
     (write-string *stylesheet* out))
@@ -279,6 +329,34 @@ so the file reads the same in any encoding."
         do (unless (typep datum type)
              (error 'structural-diff-type-error :datum datum :expected-type type))))
 
+(defun write-page-head (stream title stylesheet)
+  "Write the start of a whole page, up to its body, titled TITLE, with the
+default stylesheet when STYLESHEET is T and a link to STYLESHEET when it
+is a string."
+  (format stream "<!DOCTYPE html>~%<html lang=\"en\">~%<head>~%<meta charset=\"utf-8\"/>~%<title>")
+  (write-escaped (or title "cl-structural-diff") stream)
+  (format stream "</title>~%")
+  (cond ((stringp stylesheet)
+         (write-string "<link rel=\"stylesheet\" href=\"" stream)
+         (write-escaped stylesheet stream)
+         (format stream "\"/>~%"))
+        (stylesheet
+         (format stream "<style>~%~A</style>~%" *stylesheet*)))
+  (format stream "</head>~%<body>~%"))
+
+(defun write-diff-head (stream classes description summary)
+  "Write the start tag of the div of DESCRIPTION, of CLASSES, and the
+paragraph of its SUMMARY."
+  (format stream "<div class=\"~A\"" classes)
+  (when (description-definition description)
+    (write-string " data-definition=\"" stream)
+    (write-escaped (attribute-text (description-definition description)) stream)
+    (write-string "\"" stream))
+  (format stream " data-level=\"~A\">~%<p class=\"csd-head\">"
+          (attribute-text (description-level description)))
+  (write-escaped summary stream)
+  (format stream "</p>~%"))
+
 (defun write-html (description stream style context layout page stylesheet title id-prefix)
   "Write the HTML of DESCRIPTION, a description of source, to STREAM."
   (let ((parts (description-parts description))
@@ -288,25 +366,9 @@ so the file reads the same in any encoding."
       (let ((base-starts (line-starts base-text (code-point-offsets base-text)))
             (target-starts (line-starts target-text (code-point-offsets target-text))))
         (when page
-          (format stream "<!DOCTYPE html>~%<html lang=\"en\">~%<head>~%<meta charset=\"utf-8\"/>~%<title>")
-          (write-escaped (or title "cl-structural-diff") stream)
-          (format stream "</title>~%")
-          (cond ((stringp stylesheet)
-                 (write-string "<link rel=\"stylesheet\" href=\"" stream)
-                 (write-escaped stylesheet stream)
-                 (format stream "\"/>~%"))
-                (stylesheet
-                 (format stream "<style>~%~A</style>~%" *stylesheet*)))
-          (format stream "</head>~%<body>~%"))
-        (format stream "<div class=\"csd-diff csd-~A\"" (attribute-text style))
-        (when (description-definition description)
-          (write-string " data-definition=\"" stream)
-          (write-escaped (attribute-text (description-definition description)) stream)
-          (write-string "\"" stream))
-        (format stream " data-level=\"~A\">~%<p class=\"csd-head\">"
-                (attribute-text (description-level description)))
-        (write-escaped (summary description layout) stream)
-        (format stream "</p>~%")
+          (write-page-head stream title stylesheet))
+        (write-diff-head stream (format nil "csd-diff csd-~A" (attribute-text style))
+                         description (summary description layout))
         (if (eq style :inline)
             (html-inline parts stream context layout base-starts target-starts)
             (html-side-by-side parts stream context layout base-starts target-starts))
@@ -340,5 +402,5 @@ STRUCTURAL-DIFF-TYPE-ERROR when an argument is of the wrong type."
              (write-html description out style context layout page stylesheet title id-prefix)))
       (if stream
           (progn (render stream) nil)
-          (with-output-to-string (out)
+          (with-output-to-string (out nil :element-type 'character)
             (render out))))))

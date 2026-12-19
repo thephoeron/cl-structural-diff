@@ -70,7 +70,7 @@ below LIMIT, and the two surrogates of UTF-16 where it is not."
 one character each where it has a character for the code point, and the
 two surrogates of UTF-16 where its characters stop at #xFFFF.  No code
 point may be a surrogate or a noncharacter."
-  (map 'string #'code-char (code-units code-points char-code-limit)))
+  (map '(vector character) #'code-char (code-units code-points char-code-limit)))
 
 (defun string-of-codes (&rest codes)
   "A string of one character for each of CODES, or NIL when this
@@ -80,7 +80,7 @@ have no characters whose codes are surrogates, and so no such strings."
                               (and (< code char-code-limit) (code-char code)))
                             codes)))
     (and (every #'characterp characters)
-         (coerce characters 'string))))
+         (coerce characters '(vector character)))))
 
 (defun mixed (hash code-points)
   "HASH combined, with MIX, with the number of CODE-POINTS and then with
@@ -274,3 +274,27 @@ KEYS, without their records."
             (list :kind (getf entry :kind) :base (getf entry :base) :target (getf entry :target)
                   :group (getf entry :group) :level (getf entry :level)))
           (apply #'source-changes base script keys)))
+
+;;; Line ends.  A Lisp writes a file of text with its system's line ends:
+;;; LispWorks on Windows writes CR LF where SBCL writes LF.  A test
+;;; that reads such a file back, or compares output with a fixture, reads
+;;; the two alike.
+
+(defun lf-line-ends (text)
+  "TEXT with every CR LF, and every CR alone, read as one LF."
+  (with-output-to-string (out nil :element-type 'character)
+    (do ((index 0 (1+ index)))
+        ((>= index (length text)))
+      (let ((char (char text index)))
+        (cond ((char/= char #\Return)
+               (write-char char out))
+              (t
+               (write-char #\Linefeed out)
+               (when (and (< (1+ index) (length text))
+                          (char= (char text (1+ index)) #\Linefeed))
+                 (incf index))))))))
+
+(defun same-text-p (one other)
+  "True when the texts ONE and OTHER are the same once every CR LF, and
+every CR alone, is read as one LF."
+  (string= (lf-line-ends one) (lf-line-ends other)))

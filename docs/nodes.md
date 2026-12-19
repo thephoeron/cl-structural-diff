@@ -40,8 +40,9 @@ reaches a node only through them.
 The content of a node is its kind, its label and its children, in order.
 The source range and the trivia are formatting. The core carries them and
 never looks into them, their form is the front end's, and they count
-neither for `node-hash` nor for `node-equal`. No front end fills them in
-yet: the source reader of milestone 4 is the first that will.
+neither for `node-hash` nor for `node-equal`. The
+[source front end](source.md) fills them in; the in-memory front end
+doesn't.
 
 The standard way to compare two labels is `string=` when both are strings
 and `eql` otherwise. A string and an object that is not a string are never

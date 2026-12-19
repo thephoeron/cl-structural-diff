@@ -37,11 +37,11 @@ UTF-16."
           (let ((offset (- code #x10000)))
             (push (code-char (+ #xD800 (ash offset -10))) characters)
             (push (code-char (+ #xDC00 (logand offset #x3FF))) characters))))
-    (coerce (nreverse characters) 'string)))
+    (coerce (nreverse characters) '(vector character))))
 
 (defun join (&rest strings)
   "The strings STRINGS, one after the other."
-  (apply #'concatenate 'string strings))
+  (apply #'concatenate '(vector character) strings))
 
 (defparameter *source-pools*
   (list
@@ -86,11 +86,11 @@ UTF-16."
   (list :whitespace
         (pick rng (if line-end
                       (list (string #\Linefeed)
-                            (coerce (list #\Return #\Linefeed) 'string)
+                            (coerce (list #\Return #\Linefeed) '(vector character))
                             (string #\Return)
                             (join (string #\Linefeed) "  "))
                       (list " " "  " (string #\Tab) (string #\Page) (string #\Linefeed)
-                            (coerce (list #\Return #\Linefeed) 'string)
+                            (coerce (list #\Return #\Linefeed) '(vector character))
                             (join " " (string #\Linefeed) "  "))))))
 
 (defun random-trivia (rng &key space at-end standard)
@@ -246,7 +246,7 @@ after its :before trivia."
   (let ((offset 0)
         (ranges '()))
     (values
-     (with-output-to-string (out)
+     (with-output-to-string (out nil :element-type 'character)
        (labels ((put (string)
                   (write-string string out)
                   (incf offset (code-point-length string)))

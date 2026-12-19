@@ -18,6 +18,10 @@
 .csd-wrap, .csd-unwrap { color: #6639ba; background: #fbefff; }
 .csd-unwrap { text-decoration: line-through; }
 .csd-layout { background: #fff8c5; }
+.csd-change[data-side]::after { content: attr(data-side); font-size: 0.6em;
+  vertical-align: super; opacity: 0.75; }
+.csd-conflict { background: #fff1e5; }
+.csd-conflict-label { color: #953800; font-weight: bold; text-decoration: none; }
 .csd-link { text-decoration: none; color: inherit; }
 .csd-link::before { content: attr(data-label); font-size: 0.75em; vertical-align: super; }
 .csd-side-by-side { border-collapse: collapse; width: 100%; table-layout: fixed; }
@@ -32,6 +36,8 @@
   .csd-move-from, .csd-move-to { color: #cae8ff; background: #0c2d6b; }
   .csd-wrap, .csd-unwrap { color: #e2d4fd; background: #3c1e70; }
   .csd-layout { background: #4b3b00; }
+  .csd-conflict { background: #3d2100; }
+  .csd-conflict-label { color: #ffa657; }
   .csd-side-by-side td.csd-base { border-right-color: #3d444d; }
 }
 </style>

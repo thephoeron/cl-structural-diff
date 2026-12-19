@@ -1,0 +1,87 @@
+---
+layout: default
+title: A merge of one file's conditions
+---
+
+<link rel="stylesheet" href="../assets/css/cl-structural-diff.css">
+
+<h2>A merge of one file's conditions</h2>
+
+<p>As on <a href="merge-packages.html">the merge with a conflict</a>,
+this is the merge <code>git cherry-pick</code> makes: commit 989ff6f put
+onto the file as it was at commit b1bace0.  Ours lacks the condition
+<code>edit-error</code>, which the base has, and theirs adds the
+condition <code>source-encoding-error</code>.  The comment at the top of
+the file lists the conditions, and both sides changed it, so it is a
+conflict.</p>
+
+<ul>
+<li>Base: <code>src/conditions.lisp</code> at <a href="https://github.com/thephoeron/cl-structural-diff/commit/728f922150c826118dea5b91991c11775c4c6c81">728f922</a></li>
+<li>Ours: <code>src/conditions.lisp</code> at <a href="https://github.com/thephoeron/cl-structural-diff/commit/b1bace08e8aa138b71ad211cabc911d684650dbe">b1bace0</a></li>
+<li>Theirs: <code>src/conditions.lisp</code> at <a href="https://github.com/thephoeron/cl-structural-diff/commit/989ff6f70579a35d6d5db23806af831ea5243f08">989ff6f</a></li>
+</ul>
+
+{% raw %}
+<div class="csd-diff csd-merge csd-inline" data-definition="common-lisp" data-level="1">
+<p class="csd-head">Merged as Common Lisp at level 1 (layout): 1 change from ours, 1 change from theirs and 1 conflict.</p>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -17,7 +17,7 @@</p><pre class="csd-text">;;;;     structural-diff-error
+;;;;       structural-diff-type-error  (a TYPE-ERROR too)
+;;;;       circular-structure-error
+<span class="csd-conflict csd-conflict-kept" id="csd-x1-kept" data-conflict="1"><a class="csd-conflict-label" href="#csd-x1-ours" data-conflict="1">[?1 kept
+</a>;;;;       edit-error
+</span><span class="csd-conflict csd-conflict-ours" id="csd-x1-ours" data-conflict="1"><a class="csd-conflict-label" href="#csd-x1-theirs" data-conflict="1">|?1 ours
+</a></span><span class="csd-conflict csd-conflict-theirs" id="csd-x1-theirs" data-conflict="1"><a class="csd-conflict-label" href="#csd-x1-kept" data-conflict="1">|?1 theirs
+</a>;;;;       edit-error
+;;;;       source-encoding-error
+<a class="csd-conflict-label" href="#csd-x1-kept" data-conflict="1">?1]
+</a></span>;;;;     diff-fallback
+
+(in-package #:cl-structural-diff/conditions)
+</pre></div>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -52,29 +52,5 @@</p><pre class="csd-text">An object that is only shared, reached twice and never from inside itself,
+is not an error.&quot;))
+
+<del class="csd-change csd-delete csd-kind-delete" id="csd-c2" data-change="2" data-kind="delete" data-level="1" data-definition="common-lisp" data-side="ours">(define-condition edit-error (structural-diff-error)
+  ((edit :initarg :edit :initform nil :reader edit-error-edit
+         :documentation &quot;The edit that doesn&#39;t fit, or the part of a printed script that
+is malformed.&quot;)
+   (reason :initarg :reason :initform nil :reader edit-error-reason
+           :documentation &quot;Why, as a keyword: :MALFORMED, :NO-SUCH-NODE, :OUT-OF-RANGE,
+:TWICE, :ROOT, :INSIDE-REMOVED or :CYCLE.&quot;))
+  (:report (lambda (condition stream)
+             ;; The edit is left out of the report: it can hold a whole tree.
+             (format stream &quot;An edit doesn&#39;t fit the tree or is malformed: ~(~A~).&quot;
+                     (edit-error-reason condition))))
+  (:documentation &quot;Signalled when an edit script doesn&#39;t fit the tree it is applied to,
+and when a printed edit script is malformed.  The reason says what is
+wrong:
+
+  :malformed       the edit, or the printed form, is not of the right shape
+  :no-such-node    a path leads to no node
+  :out-of-range    a gap is past the last child
+  :twice           two edits act on one node, or one edit is there twice
+  :root            an edit other than a replace acts on the root
+  :inside-removed  an edit acts on, or lands at, what another deletes or
+                   replaces
+  :cycle           a move lands inside the node it moves&quot;))</del>
+
+(define-condition diff-fallback (structural-diff-condition)
+  ((reason :initarg :reason :initform nil :reader diff-fallback-reason
+</pre></div>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -95,2 +71,12 @@</p><pre class="csd-text">signalled with SIGNAL, it returns unless a handler transfers control.
+DIFF-FALLBACK is a working name, and its slots may change before 0.1.0.&quot;))
+
+<ins class="csd-change csd-insert csd-kind-insert" id="csd-c4" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp" data-side="theirs">(define-condition source-encoding-error (structural-diff-error)
+  ((offset :initarg :offset :initform nil :reader source-encoding-error-offset
+           :documentation &quot;The offset, in octets from the start of the file, of the first
+octet that does not start a well-formed UTF-8 sequence.&quot;))
+  (:report (lambda (condition stream)
+             (format stream &quot;The source is not well-formed UTF-8 at octet ~D.&quot;
+                     (source-encoding-error-offset condition))))
+  (:documentation &quot;Signalled when a file of source is not well-formed UTF-8, the encoding
+the source front end reads.  The offset says where, in octets.&quot;))</ins>
+</pre></div>
+</div>
+{% endraw %}
+
+<p><a href="index.html">All the examples</a></p>

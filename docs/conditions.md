@@ -155,8 +155,9 @@ printed as `~S` prints it.
 ;; prints: Fell back from :STRUCTURAL to :LINES because of :UNBALANCED.
 ```
 
-The keywords in the example are made up. The values that later milestones
-will pass are not settled yet.
+The keywords in the example are made up. The library signals it with
+its own reasons where it falls back: in the source reader, the diff, the
+merge and the git command.
 
 ## merge-conflict
 

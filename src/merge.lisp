@@ -7,7 +7,7 @@
 
 ;;;; Three-way merge.  Two edit scripts made from one base are merged by
 ;;;; taking every edit that the other side doesn't conflict with, as
-;;;; Colin chose for D4 on 2026-12-19:
+;;;; chosen on 2026-12-19 (D4 in notes/BUILD-PLAN.md):
 ;;;;
 ;;;;   - an edit both sides made the same way is taken once;
 ;;;;   - edits of the two sides that conflict make one conflict, and so
@@ -59,6 +59,14 @@ on the same nodes, :SAME-GAP when they only land in the same gap, and
 OURS and THEIRS are the edits of each side that conflict, as they apply
 with the merged script."
   kind ours theirs)
+
+(setf (documentation 'conflict-kind 'function)
+      "The kind of a CONFLICT: :OVERLAP, :SAME-GAP or :WHOLE."
+      (documentation 'conflict-ours 'function)
+      "Our edits that a CONFLICT holds, as they apply with the merged script."
+      (documentation 'conflict-theirs 'function)
+      "Their edits that a CONFLICT holds, as they apply with the merged
+script.")
 
 (defun take-ours (&optional condition)
   "Resolve the merge conflict being handled by taking our side's edits.
@@ -358,9 +366,11 @@ was resolved: :OURS, :THEIRS, :BASE, (:BOTH first) or NIL, kept."
                               pieces)))
 
 (defun merge-edits (base ours theirs)
-  "MERGE-SCRIPTS, with two more values: the lists of edits that make the
+  "MERGE-SCRIPTS, with three more values: the lists of edits that make the
 merged tree with our side's edits, and with theirs, where a conflict is
-kept."
+kept, and a table from each edit of the merged script to the side it came
+from: :OURS, :THEIRS, or :BOTH for an edit both sides made and for a merge
+of lines put in a conflict's place."
   (let ((ours (edit-list ours))
         (theirs (edit-list theirs)))
     (apply-edits base ours)
@@ -461,17 +471,52 @@ kept."
                              ours (append ours (second resolution))))
                       (t (push conflict kept))))
                   (setf taken (append taken edits)))))
-          (flet ((version (extra)
+          (flet ((version (extra &optional (shared both))
                    (mapcar (lambda (edit) (gethash edit substitute edit))
-                           (assemble ours theirs (append both taken extra) first-side))))
-            (let ((merged (version '())))
+                           (assemble ours theirs (append shared taken extra) first-side)))
+                 (side-table (edits)
+                   ;; Each edit of EDITS, or the replace put in its place,
+                   ;; with the side it came from.
+                   (let ((table (make-hash-table :test 'eq)))
+                     (dolist (edit edits table)
+                       (let ((side (case (gethash edit sides)
+                                     (:ours :ours)
+                                     (:theirs :theirs)
+                                     (t :both))))
+                         (setf (gethash edit table) side
+                               (gethash (gethash edit substitute edit) table) side)))))
+                 (gone-layout (edits shared)
+                   ;; The edit of SHARED, layout, that EDITS take the node
+                   ;; of away, or NIL.
+                   (handler-case (progn (apply-edits base edits) nil)
+                     (edit-error (condition)
+                       (let ((edit (edit-error-edit condition)))
+                         (and edit
+                              (eq (edit-error-reason condition) :inside-removed)
+                              (eq (edit-kind edit) :trivia)
+                              (find-if (lambda (shared)
+                                         (and (eq (edit-kind shared) :trivia)
+                                              (equal (edit-path shared) (edit-path edit))))
+                                       shared)))))))
+            (let* ((common
+                     ;; Layout both sides gave a node gives way too, when
+                     ;; the merge takes the node away because the moves
+                     ;; that kept it are in a conflict.  Each side's
+                     ;; version keeps it.
+                     (let ((common both))
+                       (loop for gone = (gone-layout (version '() common) common)
+                             while gone
+                             do (setf common (remove gone common)))
+                       common))
+                   (merged (version '() common)))
               (if (handler-case (progn (apply-edits base merged) t)
                     (edit-error () nil))
                   (let ((kept (nreverse kept)))
                     (values (make-edit-script merged '())
                             kept
                             (version (mapcan (lambda (c) (copy-list (conflict-ours c))) kept))
-                            (version (mapcan (lambda (c) (copy-list (conflict-theirs c))) kept))))
+                            (version (mapcan (lambda (c) (copy-list (conflict-theirs c))) kept))
+                            (side-table (append ours theirs taken))))
                   ;; The edits taken don't apply together.
                   (let* ((conflict (make-conflict :whole ours-only theirs-only))
                          (resolution (signal-conflict conflict))
@@ -484,7 +529,8 @@ kept."
                                                 '())
                               (if resolution '() (list conflict))
                               (with ours-only)
-                              (with theirs-only))))))))))))
+                              (with theirs-only)
+                              (side-table (append ours theirs)))))))))))))
 
 (defun merge-scripts (base ours theirs)
   "Merge OURS and THEIRS, two edit scripts or lists of edits against the
@@ -641,7 +687,7 @@ markers, with the base's lines too when STYLE is :DIFF3.  Returns how many
 chunks were changed."
   (let ((count 0))
     (flet ((marker (char label)
-             (write-string (make-string marker-size :initial-element char) stream)
+             (write-string (make-string marker-size :initial-element char :element-type 'character) stream)
              (when (and label (plusp (length label)))
                (write-char #\Space stream)
                (write-string label stream))
@@ -678,7 +724,7 @@ too.  The node's label is the whole text, the trivia before it included."
                              (text-lines (write-source ours))
                              (text-lines (write-source theirs)))))
     (unless (find :changed chunks :key #'first)
-      (make-node :opaque :label (with-output-to-string (out)
+      (make-node :opaque :label (with-output-to-string (out nil :element-type 'character)
                                   (dolist (chunk chunks)
                                     (dolist (line (second chunk)) (write-string line out))))))))
 
@@ -771,7 +817,7 @@ marker."
                                              (list :stable (third chunk))
                                              chunk)))
                    (count 0)
-                   (text (with-output-to-string (out)
+                   (text (with-output-to-string (out nil :element-type 'character)
                            (setf count (write-merged chunks out :style style
                                                                 :marker-size marker-size
                                                                 :ours-label ours-label

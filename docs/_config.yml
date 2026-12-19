@@ -3,3 +3,4 @@ plugins:
   - jekyll-remote-theme
 title: CL-STRUCTURAL-DIFF
 description: Structural diff, patch and merge for Lisp code and other trees, in portable Common Lisp with no dependencies.
+logo: /assets/images/cl-structural-diff-logo.png

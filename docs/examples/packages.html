@@ -1,0 +1,77 @@
+---
+layout: default
+title: New packages, side by side
+---
+
+<link rel="stylesheet" href="../assets/css/cl-structural-diff.css">
+
+<h2>New packages, side by side</h2>
+
+<p>Commit 0a77e44 added the package of the source diff to the
+library's packages.  The new package is an insertion, and one form that
+moved from one package to another shows as a move.  This page shows the
+two versions side by side.</p>
+
+<ul>
+<li>Old: <code>src/package.lisp</code> at <a href="https://github.com/thephoeron/cl-structural-diff/commit/26ac50fc361c2b8a8deb99f3e4fd934325da2dd2">26ac50f</a></li>
+<li>New: <code>src/package.lisp</code> at <a href="https://github.com/thephoeron/cl-structural-diff/commit/0a77e44a5ed56e1131d3bbc8c3e4246e96c6781f">0a77e44</a></li>
+</ul>
+
+{% raw %}
+<div class="csd-diff csd-side-by-side" data-definition="common-lisp" data-level="1">
+<p class="csd-head">Compared as Common Lisp at level 1 (layout): 5 insertions and 1 move.</p>
+<table class="csd-side-by-side">
+<tr class="csd-hunk-head"><td colspan="2">@@ -141 +141 @@</td></tr>
+<tr><td class="csd-base">           #:source-range-start-line</td><td class="csd-target">           #:source-range-start-line</td></tr>
+<tr><td class="csd-base">           #:source-range-start-column</td><td class="csd-target">           #:source-range-start-column</td></tr>
+<tr><td class="csd-base">           #:source-range-end-line</td><td class="csd-target">           #:source-range-end-line</td></tr>
+<tr><td class="csd-base">           #:source-range-end-column))</td><td class="csd-target">           #:source-range-end-column)</td></tr>
+<tr><td class="csd-base"></td><td class="csd-target">  <ins class="csd-change csd-insert csd-kind-insert" id="csd-c2" data-change="2" data-kind="insert" data-level="1" data-definition="common-lisp">;; The source diff counts code points and lines as the reader does.</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="2" data-kind="insert" data-level="1" data-definition="common-lisp">  (:intern #:code-point-offsets #:line-starts)</ins>)</td></tr>
+<tr><td class="csd-base">(setf (documentation (find-package &#39;#:cl-structural-diff/source) t)</td><td class="csd-target">(setf (documentation (find-package &#39;#:cl-structural-diff/source) t)</td></tr>
+<tr><td class="csd-base">      &quot;The source front end: it reads Common Lisp source text into a tree of</td><td class="csd-target">      &quot;The source front end: it reads Common Lisp source text into a tree of</td></tr>
+<tr><td class="csd-base">nodes that keeps every character, comments and white space included, and</td><td class="csd-target">nodes that keeps every character, comments and white space included, and</td></tr>
+<tr><td class="csd-base">writes the tree back to the same text.&quot;)</td><td class="csd-target">writes the tree back to the same text.&quot;)</td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" id="csd-c4" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp">(defpackage #:cl-structural-diff/source-diff</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp">  (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/nodes</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp">        #:cl-structural-diff/source)</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp">  (:import-from #:cl-structural-diff/nodes #:code-point-at)</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp">  (:import-from #:cl-structural-diff/source #:code-point-offsets #:line-starts)</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp">  (:import-from #:cl-structural-diff/edits</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp">                #:diff #:edit-kind #:edit-path #:edit-tree #:edit-list #:check-node #:prepare)</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp">  <ins class="csd-change csd-move-to csd-kind-move" id="csd-c6-to" data-change="6" data-kind="move" data-level="1" data-group="move-1" data-definition="common-lisp"><a class="csd-link" href="#csd-c6-from" data-label="1"></a>(:import-from #:cl-structural-diff/matching</ins></ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp"><ins class="csd-change csd-move-to csd-kind-move" data-change="6" data-kind="move" data-level="1" data-group="move-1" data-definition="common-lisp">                #:occ-at #:occ-node #:occ-children)</ins></ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp">  (:export #:top-level-key</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp">           #:diff-source</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp">           #:patch-source</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp">           #:render-source-diff</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="4" data-kind="insert" data-level="1" data-definition="common-lisp">           #:source-changes))</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" id="csd-c8" data-change="8" data-kind="insert" data-level="1" data-definition="common-lisp">(setf (documentation (find-package &#39;#:cl-structural-diff/source-diff) t)</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="8" data-kind="insert" data-level="1" data-definition="common-lisp">      &quot;The source diff: Common Lisp source diffed with its top-level forms</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="8" data-kind="insert" data-level="1" data-definition="common-lisp">paired by key, patched so that only what changed changes, and shown as</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="8" data-kind="insert" data-level="1" data-definition="common-lisp">text or as changed ranges.&quot;)</ins></td></tr>
+<tr><td class="csd-base"></td><td class="csd-target"></td></tr>
+<tr><td class="csd-base">(defpackage #:cl-structural-diff/rendering</td><td class="csd-target">(defpackage #:cl-structural-diff/rendering</td></tr>
+<tr><td class="csd-base">  (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/edits)</td><td class="csd-target">  (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/edits)</td></tr>
+<tr><td class="csd-base">  (:import-from #:cl-structural-diff/edits</td><td class="csd-target">  (:import-from #:cl-structural-diff/edits</td></tr>
+<tr><td class="csd-base">                #:check-node #:edit-list #:prepare)</td><td class="csd-target">                #:check-node #:edit-list #:prepare)</td></tr>
+<tr><td class="csd-base">  <del class="csd-change csd-move-from csd-kind-move" id="csd-c6-from" data-change="6" data-kind="move" data-level="1" data-group="move-1" data-definition="common-lisp"><a class="csd-link" href="#csd-c6-to" data-label="1"></a>(:import-from #:cl-structural-diff/matching</del></td><td class="csd-target">  <ins class="csd-change csd-insert csd-kind-insert" id="csd-c10" data-change="10" data-kind="insert" data-level="1" data-definition="common-lisp">(:import-from #:cl-structural-diff/matching</ins></td></tr>
+<tr><td class="csd-base"><del class="csd-change csd-move-from csd-kind-move" data-change="6" data-kind="move" data-level="1" data-group="move-1" data-definition="common-lisp">                #:occ-at #:occ-node #:occ-children)</del></td><td class="csd-target"><ins class="csd-change csd-insert csd-kind-insert" data-change="10" data-kind="insert" data-level="1" data-definition="common-lisp">                #:occ-at #:occ-node #:occ-children)</ins></td></tr>
+<tr><td class="csd-base">  (:import-from #:cl-structural-diff/nodes</td><td class="csd-target">  (:import-from #:cl-structural-diff/nodes</td></tr>
+<tr><td class="csd-base">                #:node-kind #:node-label #:node-children)</td><td class="csd-target">                #:node-kind #:node-label #:node-children)</td></tr>
+<tr><td class="csd-base">  (:import-from #:cl-structural-diff/in-memory</td><td class="csd-target">  (:import-from #:cl-structural-diff/in-memory</td></tr>
+<tr class="csd-hunk-head"><td colspan="2">@@ -173 +194 @@</td></tr>
+<tr><td class="csd-base">        #:cl-structural-diff/matching</td><td class="csd-target">        #:cl-structural-diff/matching</td></tr>
+<tr><td class="csd-base">        #:cl-structural-diff/edits</td><td class="csd-target">        #:cl-structural-diff/edits</td></tr>
+<tr><td class="csd-base">        #:cl-structural-diff/in-memory</td><td class="csd-target">        #:cl-structural-diff/in-memory</td></tr>
+<tr><td class="csd-base">        #:cl-structural-diff/source</td><td class="csd-target">        #:cl-structural-diff/source</td></tr>
+<tr><td class="csd-base"></td><td class="csd-target">        <ins class="csd-change csd-insert csd-kind-insert" id="csd-c13" data-change="13" data-kind="insert" data-level="1" data-definition="common-lisp">#:cl-structural-diff/source-diff</ins></td></tr>
+<tr><td class="csd-base">        #:cl-structural-diff/rendering)</td><td class="csd-target">        #:cl-structural-diff/rendering)</td></tr>
+<tr><td class="csd-base">  (:export))</td><td class="csd-target">  (:export))</td></tr>
+<tr><td class="csd-base">(setf (documentation (find-package &#39;#:cl-structural-diff) t)</td><td class="csd-target">(setf (documentation (find-package &#39;#:cl-structural-diff) t)</td></tr>
+</table>
+</div>
+{% endraw %}
+
+<p><a href="index.html">All the examples</a></p>

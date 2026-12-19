@@ -5,7 +5,7 @@
 ;;;; Released under the MIT License. See cl-structural-diff/LICENSE for more
 ;;;; information.
 
-;;;; The tests of milestone 5: the key hook and the :TRIVIA edit of the
+;;;; The tests of the key hook and the :TRIVIA edit of the
 ;;;; core, and the source diff (keys, DIFF-SOURCE, PATCH-SOURCE,
 ;;;; RENDER-SOURCE-DIFF and SOURCE-CHANGES), with trials on pairs of texts
 ;;;; from the generator of source pairs.
@@ -32,7 +32,7 @@
 (defun strip-view (view side)
   "The text of SIDE, :BASE or :TARGET, in VIEW, a plain inline view: the
 marks taken away, with the text of the other side's marks."
-  (let ((out (make-string-output-stream))
+  (let ((out (make-string-output-stream :element-type 'character))
         (stack '())
         (i 0)
         (n (length view)))
@@ -119,7 +119,7 @@ offsets in TEXT."
 
 (defun unchanged-text (text ranges)
   "The text of TEXT that no range of RANGES covers, in order."
-  (apply #'concatenate 'string (unchanged-stretches text ranges)))
+  (apply #'concatenate '(vector character) (unchanged-stretches text ranges)))
 
 (defun unchanged-stretches (text ranges)
   "The stretches of TEXT that no range of RANGES covers, in order, as
@@ -449,7 +449,7 @@ make a tree that no text stands for, such as #C with two objects."
 
 (defun escaped (string)
   "STRING with each escape character written as <ESC>."
-  (with-output-to-string (out)
+  (with-output-to-string (out nil :element-type 'character)
     (loop for char across string
           do (if (= (char-code char) 27)
                  (write-string "<ESC>" out)
@@ -607,7 +607,7 @@ z\" w)") :context nil)
          (flet ((lines (end &rest texts)
                   ;; Not FORMAT's ~A: CLISP 2.49.93 writes a line feed of its
                   ;; own before a string that holds a carriage return.
-                  (apply #'concatenate 'string (loop for text in texts collect text collect end))))
+                  (apply #'concatenate '(vector character) (loop for text in texts collect text collect end))))
            (let* ((crlf (format nil "~C~C" #\Return #\Linefeed))
                   (cr (string #\Return))
                   (both (list (lines crlf "a" "b" "c" "d") (lines crlf "a" "b" "X" "d")))
@@ -618,10 +618,10 @@ z\" w)") :context nil)
                               (render-body (first pair) script :style :side-by-side :width 21
                                                                       :context 0)))))
                (equal (list (views both) (views alone))
-                      (list (list (concatenate 'string (format nil "@@ -2,3 +2,3 @@~%")
+                      (list (list (concatenate '(vector character) (format nil "@@ -2,3 +2,3 @@~%")
                                                (lines crlf "b" "[-c-]{+X+}" "d"))
                                   (format nil "@@ -3 +3 @@~%[-c-]     | {+X+}    ~%"))
-                            (list (concatenate 'string (format nil "@@ -2,3 +2,3 @@~%")
+                            (list (concatenate '(vector character) (format nil "@@ -2,3 +2,3 @@~%")
                                                (lines cr "b" "[-c-]{+X+}" "d"))
                                   (format nil "@@ -3 +3 @@~%[-c-]     | {+X+}    ~%"))))))))
   (check "a dot that stays shows once, and one that moves is deleted and inserted"
@@ -739,7 +739,7 @@ z\" w+})" "(f #?\"x
   (check "to a stream, it writes the view and returns nil"
          (let* ((script (diff-source "(a)" "(b)"))
                 (value :none)
-                (text (with-output-to-string (out)
+                (text (with-output-to-string (out nil :element-type 'character)
                         (setf value (render-source-diff "(a)" script :stream out :context nil)))))
            (equal (list text value)
                   (list (format nil "Compared as Common Lisp at level 1 (layout): 1 replacement.~%([-a-]{+b+})")

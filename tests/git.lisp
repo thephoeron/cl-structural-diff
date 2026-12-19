@@ -5,7 +5,7 @@
 ;;;; Released under the MIT License. See cl-structural-diff/LICENSE for more
 ;;;; information.
 
-;;;; The tests of milestone 6: GIT-DIFF, the command git calls as an
+;;;; The tests of GIT-DIFF, the command git calls as an
 ;;;; external diff, with the words git passes for each kind of change and
 ;;;; git difftool's two, on files written for the purpose under .scratch/
 ;;;; in the checkout.  The tool tests/tools/git-check.lisp runs the command
@@ -18,7 +18,7 @@
 (defun scratch-file (name)
   "The pathname of the file NAME in the checkout's scratch directory, which
 git ignores, made if it isn't there."
-  (ensure-directories-exist (checkout-file (concatenate 'string ".scratch/git/" name))))
+  (ensure-directories-exist (checkout-file (concatenate '(vector character) ".scratch/git/" name))))
 
 (defun utf-8-octets (string)
   "The octets of STRING in UTF-8, a pair of UTF-16 surrogates taken as one
@@ -60,8 +60,8 @@ it."
 (defun run-git-diff (&rest words)
   "Three values: what GIT-DIFF prints for WORDS, what it reports as a
 problem, and its status."
-  (let* ((out (make-string-output-stream))
-         (err (make-string-output-stream))
+  (let* ((out (make-string-output-stream :element-type 'character))
+         (err (make-string-output-stream :element-type 'character))
          (status (git-diff words :stream out :error-stream err)))
     (values (get-output-stream-string out) (get-output-stream-string err) status)))
 
@@ -91,7 +91,7 @@ problem, and its status."
 (defparameter *git-shown* (lines "Compared as Common Lisp at level 1 (layout): 1 replacement." "@@ -1,3 +1,3 @@" "(defun f (x)" "  ;; Add one." "  (+ x [-1-]{+2+}))"))
 
 (defun many-lines (prefix count)
-  (with-output-to-string (out)
+  (with-output-to-string (out nil :element-type 'character)
     (dotimes (i count)
       (format out "~A~D~%" prefix i))))
 
@@ -102,7 +102,7 @@ problem, and its status."
          (let ((old (put-file "old.lisp" *git-old*))
                (new (put-file "new.lisp" *git-new*)))
            (multiple-value-bind (out err status) (run-git-diff old new)
-             (all-true (string= out (concatenate 'string (lines (format nil "--- ~A" old)
+             (all-true (string= out (concatenate '(vector character) (lines (format nil "--- ~A" old)
                                                                 (format nil "+++ ~A" new))
                                                  *git-shown*))
                        (string= err "")
@@ -111,7 +111,7 @@ problem, and its status."
          (multiple-value-bind (out err status)
              (run-git-diff "src/f.lisp" (put-file "old.lisp" *git-old*) "0123456789abcdef" "100644"
                            (put-file "new.lisp" *git-new*) "fedcba9876543210" "100644")
-           (all-true (string= out (concatenate 'string
+           (all-true (string= out (concatenate '(vector character)
                                                (lines "diff --git a/src/f.lisp b/src/f.lisp"
                                                       "index 0123456..fedcba9 100644"
                                                       "--- a/src/f.lisp"
@@ -145,7 +145,7 @@ problem, and its status."
                               "index 1111111..2222222 100644")))
            (string= (run-git-diff "a.lisp" (put-file "old.lisp" *git-old*) "1111111" "100644"
                                   (put-file "new.lisp" *git-new*) "2222222" "100644" "b.lisp" header)
-                    (concatenate 'string (lines "diff --git a/a.lisp b/b.lisp") header
+                    (concatenate '(vector character) (lines "diff --git a/a.lisp b/b.lisp") header
                                  (lines "--- a/a.lisp" "+++ b/b.lisp") *git-shown*))))
   (check "git's header lines get a line feed when they end without one"
          (let ((file (put-file "old.lisp" *git-old*)))
@@ -163,6 +163,25 @@ problem, and its status."
          (string= (run-git-diff "/dev/null" (put-file "new.lisp" "(a)"))
                   (lines "--- /dev/null" (format nil "+++ ~A" (namestring (scratch-file "new.lisp")))
                          "Compared as Common Lisp at level 1 (layout): 1 insertion." "@@ -0,0 +1,1 @@" "{+(a)+}")))
+  (check "on Windows git names that side nul, in any case, and elsewhere nul is a file"
+         (let ((windows (intersection '(:win32 :windows :mswindows) *features*))
+               (seen '()))
+           (git-diff (list "f.lisp" "NUL" "." "." "n" "abcdef0123" "100644")
+                     :stream (make-broadcast-stream) :error-stream (make-broadcast-stream)
+                     :path-parser (lambda (name)
+                                    (push name seen)
+                                    (scratch-file (if (string-equal name "nul") "old.lisp" "new.lisp"))))
+           (if windows
+               (equal seen '("n"))
+               (equal (reverse seen) '("NUL" "n")))))
+  (check "nul names a missing side only on Windows"
+         (equal (list (let ((*features* (remove-if (lambda (f) (member f '(:win32 :windows :mswindows))) *features*)))
+                        (cl-structural-diff/git::dev-null-p "nul"))
+                      (let ((*features* (cons :win32 *features*)))
+                        (list (cl-structural-diff/git::dev-null-p "NUL")
+                              (cl-structural-diff/git::dev-null-p "null")
+                              (cl-structural-diff/git::dev-null-p "/dev/null"))))
+                '(nil (t nil t))))
   (check "the file names go through the path parser"
          (let ((seen '()))
            (git-diff (list "o" "n")
@@ -172,7 +191,7 @@ problem, and its status."
                                     (scratch-file (if (string= name "o") "old.lisp" "new.lisp"))))
            (equal (reverse seen) '("o" "n"))))
   (check "it writes to *standard-output* when no stream is given"
-         (starts-with-p "Usage: " (with-output-to-string (*standard-output*) (git-diff (list "--help")))))
+         (starts-with-p "Usage: " (with-output-to-string (*standard-output* nil :element-type 'character) (git-diff (list "--help")))))
   (check "a file of non-ASCII UTF-8 is diffed as source"
          (let ((old (put-file "old.lisp" "(a)"))
                (new (put-file "new.lisp" #(40 99 97 102 #xC3 #xA9 41))))
@@ -248,7 +267,7 @@ structural diff made to fail, so that it compares lines."
          (string= (line-diff-of (lines "a" "b" "c") (lines "a" "x" "c" "d"))
                   (lines "@@ -1,3 +1,4 @@" " a" "-b" "+x" " c" "+d")))
   (check "changes further apart than twice the context are in hunks of their own"
-         (string= (line-diff-of (many-lines "a" 20) (concatenate 'string "x" (many-lines "a" 20) "y"))
+         (string= (line-diff-of (many-lines "a" 20) (concatenate '(vector character) "x" (many-lines "a" 20) "y"))
                   (lines "@@ -1,4 +1,4 @@" "-a0" "+xa0" " a1" " a2" " a3"
                          "@@ -18,3 +18,4 @@" " a17" " a18" " a19" "+y"
                          "\\ No newline at end of file")))
@@ -271,15 +290,15 @@ structural diff made to fail, so that it compares lines."
                   (lines "@@ -1,1 +1,1 @@" "-a" "\\ No newline at end of file" "+a")))
   (check "past the size of its table, the lines that differ are deleted and inserted whole"
          ;; Within the table, the line m would be kept.
-         (let ((shown (line-diff-of (concatenate 'string (lines "m") (many-lines "a" 2000))
-                                    (concatenate 'string (many-lines "b" 2000) (lines "m"))
+         (let ((shown (line-diff-of (concatenate '(vector character) (lines "m") (many-lines "a" 2000))
+                                    (concatenate '(vector character) (many-lines "b" 2000) (lines "m"))
                                     "--context" "0")))
            (all-true (starts-with-p (lines "@@ -1,2001 +1,2001 @@" "-m" "-a0") shown)
                      (search (lines "-a1999" "+b0") shown)
                      (eq (search (lines " m") shown) nil))))
   (check "the lines both texts start and end with stay out of the table"
-         (let ((shown (line-diff-of (concatenate 'string (lines "h") (many-lines "a" 2001) (lines "z"))
-                                    (concatenate 'string (lines "h") (many-lines "b" 2001) (lines "z"))
+         (let ((shown (line-diff-of (concatenate '(vector character) (lines "h") (many-lines "a" 2001) (lines "z"))
+                                    (concatenate '(vector character) (lines "h") (many-lines "b" 2001) (lines "z"))
                                     "--context" "1")))
            (all-true (starts-with-p (lines "@@ -1,2003 +1,2003 @@" " h" "-a0") shown)
                      (search (lines "-a2000" "+b0") shown)
@@ -322,7 +341,7 @@ reports."
 
 (defun problem (line)
   "What PROBLEM-OF gives for a mistake reported as LINE."
-  (list "" 2 (concatenate 'string "cl-structural-diff-git: " line)))
+  (list "" 2 (concatenate '(vector character) "cl-structural-diff-git: " line)))
 
 (define-group git-mistakes
   (check "a count of words git never passes"

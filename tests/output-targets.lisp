@@ -5,7 +5,7 @@
 ;;;; Released under the MIT License. See cl-structural-diff/LICENSE for more
 ;;;; information.
 
-;;;; The tests of milestone 8: the description of a diff that every output
+;;;; The tests of the description of a diff that every output
 ;;;; target is made from, what each target shows of it at level 1, HTML
 ;;;; with CSS, and CHECK-OUTPUT-TARGETS.
 
@@ -20,7 +20,7 @@
 
 (defun parts-side (description side)
   "The text of the parts of DESCRIPTION on SIDE, :BASE or :TARGET."
-  (with-output-to-string (out)
+  (with-output-to-string (out nil :element-type 'character)
     (dolist (part (description-parts description))
       (when (if (eq side :base) (part-base-start part) (part-target-start part))
         (write-string (part-text part) out)))))
@@ -30,7 +30,7 @@
 with no context: what is in its pre elements, without the elements of
 the other side, the tags and the links, and with the references
 replaced by the characters they stand for."
-  (let ((out (make-string-output-stream))
+  (let ((out (make-string-output-stream :element-type 'character))
         (stack '())
         (i 0)
         (inside nil)
@@ -363,7 +363,7 @@ except to start a tag or a reference."
          (string= (render-html "(a)" (diff-source "(a)" "(b)") :page nil :context nil)
                   (lines "<div class=\"csd-diff csd-inline\" data-definition=\"common-lisp\" data-level=\"1\">"
                          "<p class=\"csd-head\">Compared as Common Lisp at level 1 (layout): 1 replacement.</p>"
-                         (concatenate 'string
+                         (concatenate '(vector character)
                                       "<div class=\"csd-hunk\"><pre class=\"csd-text\">("
                                       "<del class=\"csd-change csd-delete csd-kind-replace\" id=\"csd-c1\" data-change=\"1\" data-kind=\"replace\" data-level=\"1\" data-definition=\"common-lisp\">a</del>"
                                       "<ins class=\"csd-change csd-insert csd-kind-replace\" data-change=\"1\" data-kind=\"replace\" data-level=\"1\" data-definition=\"common-lisp\">b</ins>"
@@ -399,7 +399,7 @@ except to start a tag or a reference."
            (all-true (search "<tr><td class=\"csd-base\">(a</td><td class=\"csd-target\">(a</td></tr>" whole)
                      (search "<table class=\"csd-side-by-side\">" html)
                      (search "<tr class=\"csd-hunk-head\"><td colspan=\"2\">@@ -2 +2 @@</td></tr>" html)
-                     (search (concatenate 'string "<tr><td class=\"csd-base\"> "
+                     (search (concatenate '(vector character) "<tr><td class=\"csd-base\"> "
                                           "<del class=\"csd-change csd-delete csd-kind-replace\" id=\"csd-c1\"")
                              html)
                      (well-formed-p html))))
@@ -410,14 +410,14 @@ except to start a tag or a reference."
                      (search "<ins class=\"csd-change csd-layout csd-kind-layout\"" shown)
                      (eq nil (search "csd-change" hidden)))))
   (check "the HTML of the fixture is the same on every implementation"
-         (string= (render-html (fixture-text "tests/fixtures/git-old.lisp")
-                               (diff-source (fixture-text "tests/fixtures/git-old.lisp")
-                                            (fixture-text "tests/fixtures/git-new.lisp"))
-                               :title "git-old.lisp and git-new.lisp")
-                  (fixture-text "tests/fixtures/html-expected.html")))
+         (same-text-p (render-html (fixture-text "tests/fixtures/git-old.lisp")
+                                    (diff-source (fixture-text "tests/fixtures/git-old.lisp")
+                                                 (fixture-text "tests/fixtures/git-new.lisp"))
+                                    :title "git-old.lisp and git-new.lisp")
+                       (fixture-text "tests/fixtures/html-expected.html")))
   (check "to a stream, it writes the HTML and returns nil"
          (let* ((value :none)
-                (text (with-output-to-string (out)
+                (text (with-output-to-string (out nil :element-type 'character)
                         (setf value (render-html "(a)" '() :stream out :page nil)))))
            (equal (list (starts-with-p "<div class=\"csd-diff csd-inline\"" text) value) '(t nil))))
   (check "render-html checks its arguments"
@@ -435,7 +435,7 @@ except to start a tag or a reference."
                      (search ".csd-delete" (html-stylesheet))
                      (eq (write-stylesheet file) file)
                      (eq (write-stylesheet file) file)
-                     (string= (fixture-text-of file) (html-stylesheet))))))
+                     (same-text-p (fixture-text-of file) (html-stylesheet))))))
 
 (defun fixture-text-of (pathname)
   "The text of the file PATHNAME, read as UTF-8."
@@ -526,7 +526,7 @@ the object BASE."
                                                        '((1) (:before ((:whitespace "  "))))))))
                 '(:comment :layout)))
   (check "side by side, with layout, the white space before a deleted form is layout of the base"
-         (search (concatenate 'string "<td class=\"csd-base\">(a<del class=\"csd-change csd-layout csd-kind-layout\" id=\"csd-c1\""
+         (search (concatenate '(vector character) "<td class=\"csd-base\">(a<del class=\"csd-change csd-layout csd-kind-layout\" id=\"csd-c1\""
                               " data-change=\"1\" data-kind=\"layout\" data-level=\"1\" data-definition=\"common-lisp\"> </del>")
                  (render-html "(a b c)" (diff-source "(a b c)" "(a c)") :page nil :style :side-by-side
                                                                           :layout t :context nil)))
@@ -600,7 +600,7 @@ the object BASE."
   (check "check-output-targets reports an element of HTML that is no change of the description"
          (equal (check-output-targets "(a b)" (diff-source "(a b)" "(a c)")
                                       :html (lambda (&rest arguments)
-                                              (concatenate 'string (apply #'render-html arguments)
+                                              (concatenate '(vector character) (apply #'render-html arguments)
                                                            "<ins class=\"csd-change csd-insert csd-kind-insert\" data-change=\"9\">x</ins>")))
                 '((:target :html :change nil :problem :extra))))
   (check "check-output-targets reports layout shown when it was not asked for, on each target"

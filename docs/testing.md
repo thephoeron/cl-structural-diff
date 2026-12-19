@@ -218,6 +218,35 @@ an entry is for a symbol that isn't exported.
 in the test's code, not that the test would notice the symbol misbehaving.
 The deliberate breaks are what show that.
 
+## Strings and ASCII
+
+LispWorks builds strings of base characters, whose codes are below 256,
+when `with-output-to-string`, `make-string-output-stream` or
+`make-string` is given no element type, and when `coerce`, `concatenate`,
+`map`, `make-sequence` or `merge` is given the type `string` (LispWorks
+User Guide and Reference Manual 8.1, sections 26.3.5 and 26.6). Such a
+string can't hold a lambda. The other Lisps start with every character,
+so no run of the tests there would show the fault.
+
+So the group `strings` reads the source instead, with the library's own
+source front end. It fails on any form in the library, the tests, the
+test runner or `bin/git-diff.lisp` that builds a string in one of those
+ways, called directly or through `apply` or `funcall`, and on any of
+those files that is not ASCII, so that no Lisp's choice of encoding for a
+source file matters. A test that needs a character past ASCII builds it
+from its code, with `string-of-code-points`. The SBCL-only scripts in
+`tests/tools/` are left out.
+
+## Line ends
+
+A Lisp writes a file of text with its system's line ends, and LispWorks on
+Windows writes CR LF where SBCL writes LF. So a test that reads back
+a file written as text, or compares output with a fixture, compares with
+`same-text-p`, which reads CR LF and a CR alone as LF. The tests of how
+the source front end keeps line ends still compare exactly: they read
+fixtures that git keeps byte for byte (`.gitattributes` marks
+`tests/fixtures/` as not text), or text the test builds itself.
+
 ## Scripts against the tree edit distance
 
 ```sh
@@ -358,11 +387,17 @@ The groups `git-command`, `git-fallbacks`, `git-line-diff`,
 [`git-diff`](git.md#git-diff) on every Lisp. They write the files they
 diff under `.scratch/git/` in the checkout, which git ignores.
 
-Two more checks run outside the suite. Continuous integration runs
+Three more checks run outside the suite. Continuous integration runs
 `bin/cl-structural-diff-git` on each of the seven Lisps, with git
 difftool's two words and with git's nine for a rename, and compares what
-it prints with `tests/fixtures/git-expected.txt`. And on SBCL a script
-runs the command under real git:
+it prints with `tests/fixtures/git-expected.txt`. On Windows the
+PowerShell script `tests/tools/launcher-check.ps1` does the same for
+`bin/cl-structural-diff-git.ps1`, and for the merge driver, with
+LispWorks unless told another Lisp ([the git command's page](git.md#on-windows)
+says how to run it). It is the one script in `tests/tools/` that is not
+Common Lisp: it checks a PowerShell script as PowerShell starts it, and
+needs no Lisp but the one under test. CI runs it with SBCL. And on SBCL
+a script runs the command under real git:
 
 ```sh
 sbcl --non-interactive --no-userinit --load tests/tools/git-check.lisp
@@ -412,6 +447,14 @@ the merge driver on the seven Lisps with the files in `tests/fixtures/`
 named `merge-*.lisp`, and compares the result with
 `tests/fixtures/merge-expected.lisp`.
 
+The groups `merge-description`, `merge-views` and `merge-target-checks`
+test the [merge on the output targets](merge.md#the-merge-on-the-output-targets):
+the side of each change, the conflicts and their lines, the four views
+of a merge, and `check-merge-targets`. Their seeded trials merge random
+texts made from one base and check that every target shows what the
+description holds, that the conflicts are where `merge-source` writes
+git's markers, and that the HTML is well formed.
+
 On SBCL a script replays real merges:
 
 ```sh
@@ -451,6 +494,22 @@ A second run, with a new comment kept as a conflict, gave the same
 counts in 2.7 s, and so did a third, for version 0.0.8, after the comments
 that open a file became the file's, in 2.4 s.
 
+## The example pages (SBCL)
+
+The [example pages](examples/index.md) of the site are made by a script
+from this repository's own history:
+
+```sh
+sbcl --non-interactive --no-userinit --load tests/tools/examples.lisp
+```
+
+It reads the files with `git show`, so it needs the whole history. It
+writes each page of `docs/examples/` over, with
+`docs/assets/css/cl-structural-diff.css`, the library's stylesheet. CI
+runs it on SBCL and fails when the pages it writes differ from the ones
+committed, so a change to how the library shows a diff comes with the
+pages made again.
+
 ## Branch coverage (SBCL)
 
 ```sh
@@ -472,7 +531,7 @@ instead, as above. A branch here is what sb-cover counts as one. It does
 not count every `and`, `or` or `case` clause, so "every branch" claims no
 more than sb-cover measures.
 
-Eight branches are listed. Two, in the source front end and in the
+Nine branches are listed. Two, in the source front end and in the
 generator of source text, turn a code point into the two surrogates of
 UTF-16 where the implementation's characters stop at `#xFFFF`, as on ABCL
 and CMUCL. Two more, in the source front end's encoding of UTF-8, join
@@ -481,7 +540,10 @@ tests of the source diff and of the git command, which count code points
 or write UTF-8 on their own and so read a surrogate pair as one code
 point where there can be one. SBCL's
 characters reach `#x10FFFF`, so on SBCL these branches are taken one way
-only. The test runner prints
+only. The ninth is in the check that every exported symbol has
+documentation: it lets a function off only on a Lisp whose structure
+readers keep no documentation, as ECL and CLISP, and SBCL's keep it. The
+test runner prints
 `char-code-limit` with the implementation, so a CI log shows which Lisps
 take them the other way.
 

@@ -79,6 +79,42 @@ set aside at level 1), and the provenance."
 equal regions."
   edits regions)
 
+(setf (documentation 'provenance-definition 'function)
+      "The definition the caller named, of a PROVENANCE."
+      (documentation 'provenance-granularity 'function)
+      "The granularity of the comparison, of a PROVENANCE: :NODE."
+      (documentation 'provenance-level 'function)
+      "The semantic level the comparison was made at, of a PROVENANCE."
+      (documentation 'provenance-fallback 'function)
+      "Why a more primitive comparison was used, of a PROVENANCE, or NIL."
+      (documentation 'edit-kind 'function)
+      "The kind of an EDIT: :INSERT, :DELETE, :REPLACE, :MOVE or :TRIVIA."
+      (documentation 'edit-path 'function)
+      "The path of the node of the base an EDIT takes away, puts another in
+place of or gives new trivia, or NIL for an insert."
+      (documentation 'edit-place 'function)
+      "Where an insert or a move lands, or NIL, of an EDIT."
+      (documentation 'edit-tree 'function)
+      "The node an insert or a replace brings in, the new trivia of a :TRIVIA
+edit, or NIL, of an EDIT."
+      (documentation 'edit-shape 'function)
+      "The shape of an EDIT: :WRAP, :UNWRAP or NIL."
+      (documentation 'edit-provenance 'function)
+      "The PROVENANCE of an EDIT, which says how it was produced."
+      (documentation 'region-base-path 'function)
+      "The path, in the base, of the subtree of an equal region."
+      (documentation 'region-target-path 'function)
+      "The path, in the target, of the subtree of an equal region."
+      (documentation 'region-layout-changed-p 'function)
+      "True when the trivia of the two subtrees of an equal region differ: a
+change of layout only, set aside at level 1."
+      (documentation 'region-provenance 'function)
+      "The PROVENANCE of an equal region."
+      (documentation 'script-edits 'function)
+      "The edits of an EDIT-SCRIPT, in order."
+      (documentation 'script-regions 'function)
+      "The equal regions of an EDIT-SCRIPT.")
+
 (defun bad-edit (edit reason)
   "Signal an EDIT-ERROR about EDIT for REASON."
   (error 'edit-error :edit edit :reason reason))

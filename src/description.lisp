@@ -39,13 +39,27 @@ the tree, EDITS the edits, and TABLE maps each edit, and each change of
 trivia, to its change."
   definition level changes parts source-p base edits table)
 
+;;; SIDE is not in the constructor's lambda list, so it needs its own
+;;; initial value: without one, reading it is undefined (CLHS 3.4.6), and
+;;; Clasp leaves the slot unbound.
 (defstruct (change (:constructor make-change (kind level group record base target edits))
                    (:copier nil) (:predicate nil))
   "A change in a description: its NUMBER, from 1 in reading order; its
 KIND; the semantic LEVEL it was found at; its GROUP, (:move n), (:wrap n)
 or (:unwrap n), or NIL; its RECORD, the provenance of its edit; where it
-is in the BASE and in the TARGET; and the EDITS it stands for."
-  (number 0) kind level group record base target edits)
+is in the BASE and in the TARGET; the EDITS it stands for; and, in the
+description of a merge, the SIDE it came from, :OURS, :THEIRS or :BOTH,
+or NIL in a diff."
+  (number 0) kind level group record base target edits (side nil))
+
+(defstruct (conflict-region (:constructor make-conflict-region (number start end kept ours theirs))
+                            (:copier nil) (:predicate nil))
+  "A place in the text of a merge where the two sides conflict: its NUMBER,
+from 1 in the order of the text; where it is in the merged text, from the
+code point START below END, whole lines; the text the merge KEEPS there,
+the base with what was taken on those lines; and OURS and THEIRS, the
+lines each side has there."
+  number start end kept ours theirs)
 
 (defstruct (part (:constructor make-part (text marks change base-start target-start))
                  (:copier nil) (:predicate nil))
@@ -54,6 +68,64 @@ is shown in, innermost first, each a pair (kind . change), the CHANGE it
 is part of, or NIL, and where it starts in the base and in the target, in
 code points, or NIL on a side it is not in."
   text marks change base-start target-start)
+
+(setf (documentation 'description-definition 'function)
+      "The definition a diff was made with, of its description."
+      (documentation 'description-level 'function)
+      "The semantic level a diff was made at, of its description."
+      (documentation 'description-changes 'function)
+      "The changes of a description, CHANGEs in reading order."
+      (documentation 'description-parts 'function)
+      "For source, the PARTs of a description: the text of the view, in
+order."
+      (documentation 'change-number 'function)
+      "The number of a CHANGE, from 1 in reading order."
+      (documentation 'change-kind 'function)
+      "The kind of a CHANGE: :INSERT, :DELETE, :REPLACE, :MOVE, :WRAP,
+:UNWRAP, :COMMENT or :LAYOUT."
+      (documentation 'change-level 'function)
+      "The semantic level a CHANGE was found at."
+      (documentation 'change-group 'function)
+      "The group of a CHANGE, (:MOVE n), (:WRAP n) or (:UNWRAP n), or NIL."
+      (documentation 'change-record 'function)
+      "The provenance of the edit of a CHANGE."
+      (documentation 'change-base 'function)
+      "Where a CHANGE is in the base: for source, a list of source ranges;
+otherwise, the path of its edit."
+      (documentation 'change-target 'function)
+      "Where a CHANGE is in the target: for source, a list of source ranges;
+otherwise, its place."
+      (documentation 'change-side 'function)
+      "In the description of a merge, the side a CHANGE came from, :OURS,
+:THEIRS or :BOTH, or NIL for layout the view makes; NIL in a diff."
+      (documentation 'conflict-region-number 'function)
+      "The number of a CONFLICT-REGION, from 1 in the order of the text."
+      (documentation 'conflict-region-start 'function)
+      "Where the lines of a CONFLICT-REGION start in the merged text, in code
+points."
+      (documentation 'conflict-region-end 'function)
+      "Where the lines of a CONFLICT-REGION end in the merged text, in code
+points."
+      (documentation 'conflict-region-kept 'function)
+      "The text the merge keeps at a CONFLICT-REGION: the base, with what was
+taken on those lines."
+      (documentation 'conflict-region-ours 'function)
+      "Our lines at a CONFLICT-REGION, or the empty string."
+      (documentation 'conflict-region-theirs 'function)
+      "Their lines at a CONFLICT-REGION, or the empty string."
+      (documentation 'part-text 'function)
+      "The text of a PART."
+      (documentation 'part-marks 'function)
+      "The marks a PART is shown in, innermost first, each a pair (mark .
+change)."
+      (documentation 'part-change 'function)
+      "The change a PART is part of, or NIL."
+      (documentation 'part-base-start 'function)
+      "Where a PART starts in the base, in code points, or NIL when it is not
+in the base."
+      (documentation 'part-target-start 'function)
+      "Where a PART starts in the target, in code points, or NIL when it is
+not in the target.")
 
 (defun script-provenance (script source-p)
   "The provenance of the first edit or region of SCRIPT, or, when it has

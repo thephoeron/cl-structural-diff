@@ -1,0 +1,99 @@
+---
+layout: default
+title: A merge with a conflict
+---
+
+<link rel="stylesheet" href="../assets/css/cl-structural-diff.css">
+
+<h2>A merge with a conflict</h2>
+
+<p>This repository's history has no merge in which both sides changed
+a Lisp file, so this page shows the merge that <code>git cherry-pick</code>
+makes: commit 02928ec put onto the file as it was at commit 989ff6f, an
+older version.  The base is the file before 02928ec, at commit 0a77e44.
+Ours, the older version, lacks what 0a77e44 added, so those forms show as
+taken away by ours (<code>o</code>).  Theirs, 02928ec, added the package
+of the git command (<code>t</code>).  Both sides changed the same lines of
+the package of the source front end, which is a conflict.</p>
+
+<ul>
+<li>Base: <code>src/package.lisp</code> at <a href="https://github.com/thephoeron/cl-structural-diff/commit/0a77e44a5ed56e1131d3bbc8c3e4246e96c6781f">0a77e44</a></li>
+<li>Ours: <code>src/package.lisp</code> at <a href="https://github.com/thephoeron/cl-structural-diff/commit/989ff6f70579a35d6d5db23806af831ea5243f08">989ff6f</a></li>
+<li>Theirs: <code>src/package.lisp</code> at <a href="https://github.com/thephoeron/cl-structural-diff/commit/02928ececbd60ff641b0e342326781ea320973cd">02928ec</a></li>
+</ul>
+
+{% raw %}
+<div class="csd-diff csd-merge csd-inline" data-definition="common-lisp" data-level="1">
+<p class="csd-head">Merged as Common Lisp at level 1 (layout): 3 changes from ours, 3 changes from theirs and 1 conflict.</p>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -141,32 +141,13 @@</p><pre class="csd-text">           #:source-range-start-line
+           #:source-range-start-column
+           #:source-range-end-line
+<span class="csd-conflict csd-conflict-kept" id="csd-x1-kept" data-conflict="1"><a class="csd-conflict-label" href="#csd-x1-ours" data-conflict="1">[?1 kept
+</a>           #:source-range-end-column)
+  ;; The source diff counts code points and lines as the reader does.
+  (:intern #:code-point-offsets #:line-starts))
+</span><span class="csd-conflict csd-conflict-ours" id="csd-x1-ours" data-conflict="1"><a class="csd-conflict-label" href="#csd-x1-theirs" data-conflict="1">|?1 ours
+</a>           #:source-range-end-column))
+</span><span class="csd-conflict csd-conflict-theirs" id="csd-x1-theirs" data-conflict="1"><a class="csd-conflict-label" href="#csd-x1-kept" data-conflict="1">|?1 theirs
+</a>           #:source-range-end-column)
+  ;; The source diff counts code points and lines as the reader does, and
+  ;; the git command decodes files as the reader does.
+  (:intern #:code-point-offsets #:line-starts #:decode-utf-8))
+<a class="csd-conflict-label" href="#csd-x1-kept" data-conflict="1">?1]
+</a></span>(setf (documentation (find-package &#39;#:cl-structural-diff/source) t)
+      &quot;The source front end: it reads Common Lisp source text into a tree of
+nodes that keeps every character, comments and white space included, and
+writes the tree back to the same text.&quot;)
+
+<del class="csd-change csd-delete csd-kind-delete" id="csd-c2" data-change="2" data-kind="delete" data-level="1" data-definition="common-lisp" data-side="ours">(defpackage #:cl-structural-diff/source-diff
+  (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/nodes
+        #:cl-structural-diff/source)
+  (:import-from #:cl-structural-diff/nodes #:code-point-at)
+  (:import-from #:cl-structural-diff/source #:code-point-offsets #:line-starts)
+  (:import-from #:cl-structural-diff/edits
+                #:diff #:edit-kind #:edit-path #:edit-tree #:edit-list #:check-node #:prepare)
+  (:import-from #:cl-structural-diff/matching
+                #:occ-at #:occ-node #:occ-children)
+  (:export #:top-level-key
+           #:diff-source
+           #:patch-source
+           #:render-source-diff
+           #:source-changes))</del>
+<del class="csd-change csd-delete csd-kind-delete" id="csd-c4" data-change="4" data-kind="delete" data-level="1" data-definition="common-lisp" data-side="ours">(setf (documentation (find-package &#39;#:cl-structural-diff/source-diff) t)
+      &quot;The source diff: Common Lisp source diffed with its top-level forms
+paired by key, patched so that only what changed changes, and shown as
+text or as changed ranges.&quot;)</del>
+
+(defpackage #:cl-structural-diff/rendering
+  (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/edits)
+</pre></div>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -187,5 +168,15 @@</p><pre class="csd-text">      &quot;Rendering an edit script: the marker tree, the target of a diff made
+as a Lisp object with each change in a marker.&quot;)
+
+<ins class="csd-change csd-insert csd-kind-insert" id="csd-c6" data-change="6" data-kind="insert" data-level="1" data-definition="common-lisp" data-side="theirs">(defpackage #:cl-structural-diff/git
+  (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/source-diff)
+  (:import-from #:cl-structural-diff/source #:decode-utf-8)
+  (:export #:git-diff)
+  ;; The tests bind it to reach the fallback for a failed structural diff.
+  (:intern #:*structural-view*))</ins>
+<ins class="csd-change csd-insert csd-kind-insert" id="csd-c8" data-change="8" data-kind="insert" data-level="1" data-definition="common-lisp" data-side="theirs">(setf (documentation (find-package &#39;#:cl-structural-diff/git) t)
+      &quot;The command git calls as an external diff, and git difftool&#39;s
+command, as the function GIT-DIFF.&quot;)</ins>
+
+(defpackage #:cl-structural-diff
+  (:use #:cl
+</pre></div>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -195,8 +186,8 @@</p><pre class="csd-text">        #:cl-structural-diff/edits
+        #:cl-structural-diff/in-memory
+        #:cl-structural-diff/source
+        <del class="csd-change csd-delete csd-kind-delete" id="csd-c10" data-change="10" data-kind="delete" data-level="1" data-definition="common-lisp" data-side="ours">#:cl-structural-diff/source-diff</del>
+        #:cl-structural-diff/rendering
+        <ins class="csd-change csd-insert csd-kind-insert" id="csd-c12" data-change="12" data-kind="insert" data-level="1" data-definition="common-lisp" data-side="theirs">#:cl-structural-diff/git</ins>)
+  (:export))
+(setf (documentation (find-package &#39;#:cl-structural-diff) t)
+      &quot;Structural diff, patch and merge for Lisp code and other trees.  It
+</pre></div>
+</div>
+{% endraw %}
+
+<p><a href="index.html">All the examples</a></p>

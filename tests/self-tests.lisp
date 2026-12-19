@@ -271,7 +271,7 @@
                                       (check "b" (= 1 2))
                                       (check-none "c" (list "x is wrong")))))
          (returned nil)
-         (text (with-output-to-string (stream)
+         (text (with-output-to-string (stream nil :element-type 'character)
                  (with-standard-io-syntax
                    (setf returned (report results stream))))))
     (equal (list text (eq returned results))
@@ -285,9 +285,9 @@
                  t))))
 
 (define-self-test "report: one check, and an error that escaped"
-  (equal (list (with-output-to-string (stream)
+  (equal (list (with-output-to-string (stream nil :element-type 'character)
                  (report (call-as-group 'g (lambda () (check "a" t))) stream))
-               (with-output-to-string (stream)
+               (with-output-to-string (stream nil :element-type 'character)
                  (report (call-as-group 'g (lambda () (error 'probe-error))) stream)))
          (list (format nil "ok   g: a~@
                             1 check: 1 passed, 0 failed.~%")
@@ -307,7 +307,7 @@
 (define-self-test "run-all: self-tests first, then the groups, under the seed"
   (let* ((seen '())
          (results nil)
-         (text (with-output-to-string (stream)
+         (text (with-output-to-string (stream nil :element-type 'character)
                  (setf results
                        (run-all :self-tests (list (list "s" (lambda () (push 's seen)) '()))
                                 :groups (list (list 'g
@@ -327,7 +327,7 @@
 (define-self-test "run-all: no group runs when a self-test fails"
   (let* ((seen '())
          (results nil)
-         (text (with-output-to-string (stream)
+         (text (with-output-to-string (stream nil :element-type 'character)
                  (setf results
                        (run-all :self-tests (list (list "s" (lambda () nil) '())
                                                   (list "t" (lambda () t) '()))

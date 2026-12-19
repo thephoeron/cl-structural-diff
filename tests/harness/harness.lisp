@@ -122,7 +122,7 @@ way from the seed and size its result gives."
 (defun check-seed (description)
   "The seed of the check DESCRIPTION in the running group, under *SEED*."
   (logxor (ldb (byte 64 0) *seed*)
-          (string-seed (concatenate 'string (string *group*) "/" description))))
+          (string-seed (concatenate '(vector character) (string *group*) "/" description))))
 
 (defun record-trials (description function form count max-size)
   "Run up to COUNT trials of FUNCTION, smallest size first, stopping at the

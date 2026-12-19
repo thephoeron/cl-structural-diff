@@ -5,7 +5,7 @@
 ;;;; Released under the MIT License. See cl-structural-diff/LICENSE for more
 ;;;; information.
 
-;;;; The tests of milestone 7: MERGE-SCRIPTS, MERGE-TREES and MERGE-SOURCE,
+;;;; The tests of MERGE-SCRIPTS, MERGE-TREES and MERGE-SOURCE,
 ;;;; with the conflicts and their restarts, the merge of lines, the
 ;;;; properties of a merge as seeded trials, and GIT-MERGE, the command git
 ;;;; calls as a merge driver, on files under .scratch/.  The tool
@@ -477,6 +477,18 @@ hang on what the trials draw."
                       1)))
   (check "two different new layouts of one node conflict"
          (eql (nth-value 1 (merged-text "(f 1)" "(f  1)" "(f   1)")) 1))
+  (check "layout both sides gave a form gives way where the moves that keep the form conflict"
+         ;; Both sides move (h a b) into a new form, each its own, and give
+         ;; it the same new layout.  The new forms conflict, so the merge
+         ;; keeps the base there, and the layout has no form to go on; each
+         ;; side's version keeps it.
+         (equal (multiple-value-list
+                 (merged-text (lines "(f (g (h a" "      b)))" "(k)")
+                              (lines "(f)" "(k (p (h a" "         b)))")
+                              (lines "(f)" "(k (q (h a" "         b)))")))
+                (list (lines "(f)" "<<<<<<< ours" "(k (p (h a" "         b)))" "======="
+                             "(k (q (h a" "         b)))" ">>>>>>> theirs")
+                      1)))
   (check "the same change on both sides is made once, and so is the same delete"
          (equal (list (merged-text "(defun f () 1)" "(defun f () 2)" "(defun f () 2)")
                       (merged-text (lines "(f)" "(g)") (lines "(g)") (lines "(g)")))
@@ -585,7 +597,7 @@ hang on what the trials draw."
 " "b
 " "c")))
   (check "a side whose last line has no line feed gets one before the next marker"
-         (string= (with-output-to-string (out)
+         (string= (with-output-to-string (out nil :element-type 'character)
                     (write-merged '((:changed ("b") ("x") ("y"))) out))
                   (lines "<<<<<<< ours" "x" "=======" "y" ">>>>>>> theirs"))))
 
@@ -669,8 +681,8 @@ up to eight edits."
 (defun run-git-merge (&rest words)
   "Three values: what GIT-MERGE prints for WORDS, what it reports as a
 problem, and its status."
-  (let* ((out (make-string-output-stream))
-         (err (make-string-output-stream))
+  (let* ((out (make-string-output-stream :element-type 'character))
+         (err (make-string-output-stream :element-type 'character))
          (status (git-merge words :stream out :error-stream err)))
     (values (get-output-stream-string out) (get-output-stream-string err) status)))
 
@@ -767,13 +779,13 @@ return their names."
                   (parser (lambda (name)
                             (if (and (string= name ours) (> (incf calls) 1))
                                 ;; A file under a file, which no system can make.
-                                (pathname (concatenate 'string base "/ours.lisp"))
+                                (pathname (concatenate '(vector character) base "/ours.lisp"))
                                 (pathname name)))))
              (multiple-value-bind (out err status)
                  (run-git-merge base (namestring (checkout-file ".scratch/git/missing.lisp")) theirs)
                (declare (ignore out))
                (all-true (eql status 2) (search "Can't read" err)
-                         (let* ((err-stream (make-string-output-stream))
+                         (let* ((err-stream (make-string-output-stream :element-type 'character))
                                 (status (git-merge (list base ours theirs)
                                                    :stream (make-broadcast-stream)
                                                    :error-stream err-stream
@@ -785,7 +797,16 @@ return their names."
            (all-true (string= out "") (eql (search "cl-structural-diff-git: Can't read x" err) 0)
                      (eql status 2))))
   (check "text that isn't ASCII is written back in UTF-8"
-         (destructuring-bind (base ours theirs)
-             (merge-files (lines "(λ 1)" "(x)" "(′ 1)") (lines "(λ 2)" "(x)" "(′ 1)") (lines "(λ 1)" "(x)" "(′ 1 𝑥)"))
-           (all-true (eql (nth-value 2 (run-git-merge base ours theirs)) 0)
-                     (string= (file-text ours) (lines "(λ 2)" "(x)" "(′ 1 𝑥)"))))))
+         ;; Lambda, prime and a mathematical italic x, written as codes so
+         ;; that this file stays ASCII.
+         (let ((lambda-text (string-of-code-points #x3BB))
+               (prime-text (string-of-code-points #x2032))
+               (x-text (string-of-code-points #x1D465)))
+           (destructuring-bind (base ours theirs)
+               (merge-files (lines (format nil "(~A 1)" lambda-text) "(x)" (format nil "(~A 1)" prime-text))
+                            (lines (format nil "(~A 2)" lambda-text) "(x)" (format nil "(~A 1)" prime-text))
+                            (lines (format nil "(~A 1)" lambda-text) "(x)" (format nil "(~A 1 ~A)" prime-text x-text)))
+             (all-true (eql (nth-value 2 (run-git-merge base ours theirs)) 0)
+                       (string= (file-text ours)
+                                (lines (format nil "(~A 2)" lambda-text) "(x)"
+                                       (format nil "(~A 1 ~A)" prime-text x-text))))))))

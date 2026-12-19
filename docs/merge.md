@@ -82,7 +82,10 @@ code. When the other side deletes the node, or deletes or replaces a node
 above it, the new layout is dropped. When the other side replaces the node
 itself, the replacement takes the new layout if it kept the old one, and
 otherwise keeps its own. A move of the node, or an edit inside it, keeps
-the new layout. Two different new layouts for one node conflict.
+the new layout. Two different new layouts for one node conflict. New
+layout that both sides gave a node gives way too, when the merge takes
+the node away because the moves that keep it are in a conflict; each
+side's version in the markers keeps it.
 
 **A new comment is not dropped.** Where new layout would be dropped as
 above, and it holds a comment that the base didn't have there, one that
@@ -221,6 +224,194 @@ Otherwise the conflict stands.
 A `structural-diff-type-error` is signalled for a `style` other than
 `:merge` and `:diff3`, a `marker-size` that is not a positive integer, or
 a label that is not a string.
+
+## The merge on the output targets
+
+A merge of two texts can be shown on the same four output targets as a
+diff (see [Rendering](rendering.md)): the marker tree, the text view, the
+changed ranges and HTML. Each shows the diff from the base to the merged
+text. Each change names the side it came from, and each conflict shows
+in its place with our lines and their lines.
+
+```lisp
+(defparameter *base* (format nil "(defun area (r)~%  (* pi r r))~%~%(defun perimeter (r)~%  (* 2 pi r))~%~%(defun f (x) (+ x 1))~%"))
+(defparameter *ours* (format nil "(defun perimeter (r)~%  (* 2 pi r))~%~%(defun area (r)~%  (* pi r r))~%~%(defun f (x) (+ x 2))~%"))
+(defparameter *theirs* (format nil "(defun area (radius)~%  (* pi radius radius))~%~%(defun perimeter (r)~%  (* 2 pi r))~%~%(defun f (x) (+ x 3))~%"))
+
+(render-merge *base* *ours* *theirs* :context nil)
+```
+
+Ours moved `perimeter` to the top and changed `f`. Theirs renamed `r` in
+`area` and changed `f` too, which conflicts:
+
+```
+Merged as Common Lisp at level 1 (layout): 1 change from ours, 3 changes from theirs and 1 conflict.
+{>1 o (defun perimeter (r)
+  (* 2 pi r))>}
+
+(defun area ([-t r-]{+t radius+})
+  (* pi [-t r-]{+t radius+} [-t r-]{+t radius+}))
+
+[<1 o (defun perimeter (r)
+  (* 2 pi r))<]
+
+[?1 kept
+(defun f (x) (+ x 1))
+|?1 ours
+(defun f (x) (+ x 2))
+|?1 theirs
+(defun f (x) (+ x 3))
+?1]
+```
+
+The marks are those of the [text view](rendering.md#render-source-diff),
+with a letter for the side after each mark's start: `o` for ours, `t` for
+theirs and `b` for an edit both sides made. A change of layout that the
+view makes with no edit of its own has no letter.
+
+A conflict is where the merge keeps the base: whole lines, the lines
+that [`merge-source`](#merge-source) writes git's markers around. Where
+the two sides made the same lines there, `merge-source` writes them once
+with no markers, but the merge still kept the base, so the view shows a
+conflict there too, with the same lines on both sides.
+
+The merge view works on source text only, and the text view is inline
+only.
+
+## describe-merge
+
+Function. `(describe-merge base ours theirs)`
+
+Merges the sources `ours` and `theirs`, each made from the source `base`,
+as `merge-source` merges them, and describes the merge once for all four
+output targets. Each is a string or a tree that
+[`read-source`](source.md#read-source) made. The result is a
+`merge-description`. A
+[`structural-diff-type-error`](conditions.md#structural-diff-type-error)
+is signalled when a source is neither.
+
+## merge-description
+
+Structure. The description of a merge.
+
+- `merge-description-diff`: the [description](rendering.md#diff-description)
+  of the diff from the base to the merged text. Each of its changes names
+  its side: [`change-side`](rendering.md#change) is `:ours`, `:theirs`,
+  `:both`, or `nil` for a change of layout the view makes with no edit.
+- `merge-description-conflicts`: the conflicts, in the order of the text,
+  each a `conflict-region`.
+- `merge-description-merged`: the merged text, with the base kept where
+  the sides conflict.
+- `merge-description-definition`, `merge-description-level`,
+  `merge-description-changes`: the definition, the level and the changes
+  of the diff.
+
+## conflict-region
+
+Structure. One conflict of a merge, as the output targets show it.
+
+- `conflict-region-number`: its number, from 1, in the order of the text.
+- `conflict-region-start`, `conflict-region-end`: where its lines are in
+  the merged text, in code points.
+- `conflict-region-kept`: the text of those lines, where the merge kept
+  the base.
+- `conflict-region-ours`, `conflict-region-theirs`: our lines and their
+  lines there. A side that deleted the lines has the empty string.
+
+## render-merge
+
+Function. `(render-merge base ours theirs &key colour (context 3) layout stream)`
+
+Merges as `describe-merge` does and shows the merge as text, as above:
+to `stream` when it is given, returning `nil`, and as a new string
+otherwise. The first line names the definition and the level, and counts
+the changes from each side and the conflicts. Each conflict is shown on
+lines of its own:
+
+```
+[?1 kept
+the lines the merge keeps, with the marks of what was taken on them
+|?1 ours
+our lines
+|?1 theirs
+their lines
+?1]
+```
+
+`colour`, `context` and `layout` are as
+[`render-source-diff`](rendering.md#render-source-diff) takes them. With
+`colour`, a conflict is yellow. A `structural-diff-type-error` is
+signalled when an argument is of the wrong type.
+
+## render-merge-markers
+
+Function. `(render-merge-markers base ours theirs &key trivia)`
+
+The marker tree of the merge, under a head that names the definition and
+the level:
+
+```lisp
+(render-merge-markers *base* *ours* *theirs*)
+;; => (:MERGE :DEFINITION :COMMON-LISP :LEVEL 1 :TREE
+;;     ({>1o (defun perimeter (r) (* 2 pi r))}
+;;      (defun area ({t r => radius}) (* pi {t r => radius} {t r => radius}))
+;;      {<1o (defun perimeter (r) (* 2 pi r))}
+;;      {?1 (defun f (x) (+ x 1)) |ours (defun f (x) (+ x 2)) |theirs (defun f (x) (+ x 3))}))
+```
+
+Each marker is as [`render-markers`](rendering.md#render-markers) makes
+it, and [`marker-side`](rendering.md#marker) names the side. Each conflict
+is a marker of kind `:conflict` in place of the top-level forms its lines
+hold. Its parts are the list of those forms, as the merge keeps them,
+then our text and their text. A conflict whose lines hold no form keeps
+no forms. Comments and layout show only when `trivia` is true.
+
+## merge-changes
+
+Function. `(merge-changes base ours theirs &key layout)`
+
+The changes and the conflicts of the merge as data: a list of property
+lists in the order of the merged text. A change is as
+[`source-changes`](rendering.md#source-changes) gives it, with `:target`
+in the merged text, and one more property, `:side`. A conflict is
+
+```lisp
+(:kind :conflict :number 1 :base nil :target range
+ :kept "(defun f (x) (+ x 1))
+" :ours "(defun f (x) (+ x 2))
+" :theirs "(defun f (x) (+ x 3))
+")
+```
+
+with the [source range](source.md#source-ranges) of its lines in the
+merged text. Changes of layout are listed only when `layout` is true. A
+second value names the definition and the level, `(:definition d :level
+l)`.
+
+## render-merge-html
+
+Function. `(render-merge-html base ours theirs &key (context 3) layout (page t) (stylesheet t) title (id-prefix "csd") stream)`
+
+The merge as HTML: the inline view of `render-merge`, made as
+[`render-html`](html.md#render-html) makes a diff, and taking the same
+keys. The div has the classes `csd-diff`, `csd-merge` and `csd-inline`.
+Each change has the attribute `data-side`. Each conflict is three spans,
+the kept lines, ours and theirs, each starting with a link to the next.
+[HTML](html.md#a-merge) lists the classes and ids.
+
+## check-merge-targets
+
+Function. `(check-merge-targets base ours theirs &key layout (markers #'render-merge-markers) (text #'render-merge) (ranges #'merge-changes) (html #'render-merge-html))`
+
+Checks that the four output targets show the merge as `describe-merge`
+describes it: each names the definition and the level, shows each change
+as its kind with its side, and shows each conflict with its number, our
+lines and their lines; and the marker tree and the ranges show no more
+conflicts than there are. The targets are made by the functions given,
+which take the arguments of the functions they default to. The result is
+a list of what failed, each a property list `(:target target :change n
+:conflict n :problem problem)` with the problem `:head`, `:missing` or
+`:extra`, or `nil` when nothing failed.
 
 ## Limits
 

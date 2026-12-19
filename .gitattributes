@@ -1,1 +1,7 @@
+# Lisp files keep line feeds on every system, Windows included, because
+# the tests compare text with line feeds in it.  The fixtures are compared
+# octet for octet, so git leaves them as they are.
+*.lisp text eol=lf
+*.asd text eol=lf
+bin/cl-structural-diff-git text eol=lf
 tests/fixtures/* -text

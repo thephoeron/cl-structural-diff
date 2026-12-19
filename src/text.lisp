@@ -89,29 +89,35 @@ of its own side is plain text of that mark."
                       (some (lambda (style) (funcall test (car style))) outer)))
                (case (car style)
                  (:layout-old (cond ((inside #'base-only-p))
-                                    (layout (push (cons :delete nil) shown))
+                                    (layout (push (cons :delete (cdr style)) shown))
                                     (t (return-from shown-styles :hidden))))
                  (:space-old (when (and layout (not (inside #'base-only-p)))
-                               (push (cons :delete nil) shown)))
+                               (push (cons :delete (cdr style)) shown)))
                  (:layout-new (when (and layout (not (inside #'target-only-p)))
-                                (push (cons :insert nil) shown)))
+                                (push (cons :insert (cdr style)) shown)))
                  (t (push style shown)))))
     shown))
 
 (defun open-mark (style colour)
-  "The text that starts a mark of STYLE, plain or in COLOUR."
-  (destructuring-bind (kind . number) style
+  "The text that starts a mark of STYLE, plain or in COLOUR.  The label of
+STYLE is the number of a move, and in the view of a merge the letter of
+the side the change came from as well (src/merge-view.lisp).  A mark of a
+conflict, :CONFLICT, writes no text of its own: its lines are pieces."
+  (destructuring-bind (kind . label) style
     (if colour
-        (format nil "~C[~Am~@[<~D>~]" (code-char 27)
-                (ecase kind ((:delete) 31) ((:insert) 32) ((:move-from :move-to) 36) ((:wrap :unwrap) 35))
-                number)
+        (format nil "~C[~Am~@[<~A>~]" (code-char 27)
+                (ecase kind
+                  ((:delete) 31) ((:insert) 32) ((:move-from :move-to) 36) ((:wrap :unwrap) 35)
+                  ((:conflict) 33))
+                (and (not (eq kind :conflict)) label))
         (ecase kind
-          (:delete "[-")
-          (:insert "{+")
-          (:move-from (format nil "[<~D " number))
-          (:move-to (format nil "{>~D " number))
-          (:wrap "{&")
-          (:unwrap "[&")))))
+          (:delete (format nil "[-~@[~A ~]" label))
+          (:insert (format nil "{+~@[~A ~]" label))
+          (:move-from (format nil "[<~A " label))
+          (:move-to (format nil "{>~A " label))
+          (:wrap (format nil "{&~@[~A ~]" label))
+          (:unwrap (format nil "[&~@[~A ~]" label))
+          (:conflict "")))))
 
 (defun close-mark (style colour)
   "The text that ends a mark of STYLE, plain; in COLOUR, the reset."
@@ -123,7 +129,8 @@ of its own side is plain text of that mark."
         (:move-from "<]")
         (:move-to ">}")
         (:wrap "&}")
-        (:unwrap "&]"))))
+        (:unwrap "&]")
+        (:conflict ""))))
 
 (defun piece-lines (pieces)
   "PIECES, a list of (text styles base-start target-start), split into
@@ -292,7 +299,7 @@ the line end left out."
         (open '())
         (column 0))
     (flet ((add (char style)
-             (push (cons (string char) style) cells)
+             (push (cons (make-string 1 :initial-element char :element-type 'character) style) cells)
              (incf column)))
       (dolist (piece pieces)
         (destructuring-bind (text styles &rest ignored) piece
@@ -454,10 +461,10 @@ and :BASE-LINE and :TARGET-LINE where it starts."
 (defun side-texts (parts)
   "Two values: the text of the base and the text of the target, from
 PARTS."
-  (values (with-output-to-string (out)
+  (values (with-output-to-string (out nil :element-type 'character)
             (dolist (part parts)
               (when (part-base-start part) (write-string (part-text part) out))))
-          (with-output-to-string (out)
+          (with-output-to-string (out nil :element-type 'character)
             (dolist (part parts)
               (when (part-target-start part) (write-string (part-text part) out))))))
 
@@ -501,7 +508,7 @@ argument is of the wrong type."
              (write-text description out style colour context layout width)))
       (if stream
           (progn (render stream) nil)
-          (with-output-to-string (out)
+          (with-output-to-string (out nil :element-type 'character)
             (render out))))))
 
 (defun write-text (description stream style colour context layout width)

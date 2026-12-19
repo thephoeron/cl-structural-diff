@@ -96,8 +96,7 @@ isn't known."))
                      (diff-fallback-reason condition))))
   (:documentation "Signalled when part of a result was reached by a more primitive
 comparison than the one asked for.  It is not an error and not a warning:
-signalled with SIGNAL, it returns unless a handler transfers control.
-DIFF-FALLBACK is a working name, and its slots may change before 0.1.0."))
+signalled with SIGNAL, it returns unless a handler transfers control."))
 
 (define-condition source-encoding-error (structural-diff-error)
   ((offset :initarg :offset :initform nil :reader source-encoding-error-offset
@@ -122,3 +121,29 @@ not an error: signalled with SIGNAL, it returns unless a handler transfers
 control, and the conflict is then kept.  A handler may resolve it with the
 restarts TAKE-OURS, TAKE-THEIRS, TAKE-BASE and, for a conflict of kind
 :SAME-GAP, TAKE-BOTH."))
+
+;;; The readers of the conditions' slots, with the documentation of their
+;;; slots.
+(setf (documentation 'circular-structure-error-object 'function)
+      "The cons, vector or opened object that was reached again from inside
+itself, of a CIRCULAR-STRUCTURE-ERROR."
+      (documentation 'edit-error-edit 'function)
+      "The edit that doesn't fit, or the part of a printed script that is
+malformed, of an EDIT-ERROR."
+      (documentation 'edit-error-reason 'function)
+      "Why an EDIT-ERROR was signalled, as a keyword: :MALFORMED,
+:NO-SUCH-NODE, :OUT-OF-RANGE, :TWICE, :ROOT, :INSIDE-REMOVED or :CYCLE."
+      (documentation 'diff-fallback-reason 'function)
+      "Why the comparison asked for was given up, of a DIFF-FALLBACK, or NIL
+when it isn't known."
+      (documentation 'diff-fallback-from 'function)
+      "The comparison a DIFF-FALLBACK gave up, or NIL when it isn't known."
+      (documentation 'diff-fallback-to 'function)
+      "The more primitive comparison a DIFF-FALLBACK used in its place, or NIL
+when it isn't known."
+      (documentation 'source-encoding-error-offset 'function)
+      "The offset, in octets from the start of the file, of the first octet
+that does not start a well-formed UTF-8 sequence, of a
+SOURCE-ENCODING-ERROR."
+      (documentation 'merge-conflict-conflict 'function)
+      "The CONFLICT a MERGE-CONFLICT was signalled for.")

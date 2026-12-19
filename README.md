@@ -1,137 +1,131 @@
+<p align="center"><img src="docs/assets/images/cl-structural-diff-logo.svg" alt="" width="160"></p>
+
 # cl-structural-diff
 
-A portable library for structural diff, patch and three-way merge in Common
-Lisp, at the start of its build. It will compare trees instead of lines: a
-reindented form is no change, a wrapped form shows as a wrap, and a moved
-definition shows as a move. It starts with Lisp code, read losslessly and
-never evaluated, and works on in-memory s-expressions too. Edit scripts are
-plain data that can be applied, inverted and applied in part. Version 0.1
-is to include three-way merge and every output format: a marker tree, a
-text view, ranges as data, and HTML with CSS. The roadmap after it adds
-layered semantic comparison, and one syntax definition language that
-extends the same core to free text, Markdown, LaTeX, other Lisp dialects
-and other languages, with a fallback to more primitive diffs wherever a
-structural one fails.
+Structural diff, patch and three-way merge for Common Lisp code, in
+portable Common Lisp with no dependencies. It compares trees instead of
+lines: a reindented form is no change, a renamed variable changes only
+the names, a form put around others can show as a wrap, and a moved
+definition shows as a move. Lisp source is read losslessly and never
+evaluated, so the patch changes only what changed, comments and spacing
+included. In-memory s-expressions can be diffed the same way. Edit
+scripts are plain data that can be applied, inverted and printed.
 
-**Status: version 0.0.8, milestone 8 of the build plan. It can diff two
-texts of Common Lisp source, show the diff inline or side by side, as HTML
-with CSS, as a marker tree or as a list of changed ranges, patch the old
-text into the new, and merge two versions made from one base, and git can
-call it as an external diff and as a merge driver for Lisp files. Next is
-the release of version 0.1.** What exists:
+Version 0.1.0. A diff, or a merge with its conflicts, can be shown four
+ways: a marker tree, a text view, a list of changed ranges for editors,
+and HTML with CSS. git can call it as an external diff and as a merge
+driver for Lisp files, on Linux, macOS and Windows. The
+[documentation](https://thephoeron.github.io/cl-structural-diff/) has a
+page for each part and [example pages](https://thephoeron.github.io/cl-structural-diff/examples/)
+of diffs and merges of this repository's own files.
 
-- the tree model: the node protocol, a content hash that does not depend
-  on the implementation (within the limits [docs/nodes.md](docs/nodes.md)
-  gives), and the equality of trees;
-- a front end that makes trees from Lisp objects in memory, and objects
-  back from trees;
-- a source front end that reads Common Lisp source into a tree that keeps
-  every comment and space, with a source range on every node, and writes
-  it back to the same text: both branches of `#+` and `#-` are kept, `#.`
-  is never evaluated, nothing is interned, and what can't be read is kept
-  as opaque text;
-- matching, and edit scripts with insert, delete, replace, move, wrap and
-  unwrap, which can be applied, inverted, checked for overlap, and printed
-  as plain data and read back;
-- one description of a diff, from which four output targets are made,
-  each naming the definition and the level it was made with: the marker
-  tree, the text view, the changed ranges and HTML with CSS, with a check
-  that they all show the same changes;
-- the source diff: top-level forms paired by name, `#+` and `#-` guards
-  included; a changed comment shown as a change of its own and a change of
-  white space only when asked for; marks that hug what they mark; the
-  text shown inline or side by side, with optional ANSI colour, as HTML,
-  and the changed ranges as data for editors; a wrap or an unwrap shown as
-  one change; and a patch of the old text that changes only what the edits touch;
-- a command that git calls as an external diff, and git difftool's
-  command, which shows each changed Lisp file as the source diff does, and
-  falls back to git's line for a binary file and to a diff of lines for a
-  file that is not UTF-8;
-- three-way merge of two edit scripts, two trees or two texts of Common
-  Lisp made from one base: every edit the other side doesn't conflict
-  with is taken, a change of layout gives way to a change of code
-  unless that would drop a new comment, each
-  conflict is signalled with restarts to take ours, theirs, the base or
-  both, and a conflict that is kept is written into the text with git's
-  markers; two changes to opaque text, or to a form over the node budget,
-  are merged by lines;
-- a merge driver for git, in the same command, that merges Lisp files
-  this way and falls back to a merge of lines for a file that is not
-  UTF-8;
-- the system definitions, the packages, the condition hierarchy, a test
-  suite with no dependencies and its generators of random trees, edits and
-  source text, the coverage and deliberate-break scripts, a round trip and
-  a source diff over Quicklisp, a check of the git command under real
-  git, a replay of real merges, and continuous integration.
+## Quick start
 
-The release of version 0.1 comes next, in milestone 9.
+The library has no dependencies. Put the checkout where ASDF can find it:
 
 ```lisp
+(asdf:load-system "cl-structural-diff")
 (use-package '#:cl-structural-diff)
+```
 
-(defparameter *old* (node-from-object '(defun twice (n) (* 2 n))))
-(defparameter *new* (node-from-object '(defun twice (n) (* n 2))))
+Diff two texts of Lisp, and show the diff:
 
-(node-size *old*)            ; => 9
-(node-equal *old* *new*)     ; => NIL
-(node-equal *old* (node-from-object (list 'defun 'twice (list 'n) (list '* 2 'n))))
-;; => T
+```lisp
+(defparameter *old* (format nil "(defun twice (n)~%  ;; Double it.~%  (* 2 n))~%"))
+(defparameter *new* (format nil "(defun twice (n)~%  ;; Double it.~%  (* n 2))~%"))
+(defparameter *script* (diff-source *old* *new*))
 
-(defparameter *script* (diff *old* *new*))
-(render-markers *old* *script*)
-;; => (:DIFF :DEFINITION NIL :LEVEL 1 :TREE (DEFUN TWICE (N) (* {+ N} 2 {- N})))
-(node-equal (apply-edits *old* *script*) *new*)
-;; => T
-
-(defparameter *text* (format nil "(defun twice (n)~%  ;; Double it.~%  (* 2 n))~%"))
-(string= (write-source (read-source *text*)) *text*)
-;; => T
-(node-equal (read-source *text*) (read-source "(defun twice (n) (* 2 n))"))
-;; => T
-
-(defparameter *changed* (format nil "(defun twice (n)~%  ;; Double it.~%  (* n 2))~%"))
-(defparameter *source-script* (diff-source *text* *changed*))
-(render-source-diff *text* *source-script* :context nil)
+(render-source-diff *old* *script* :context nil)
 ;; => "Compared as Common Lisp at level 1 (layout): 1 insertion and 1 deletion.
 ;;    (defun twice (n)
 ;;      ;; Double it.
 ;;      (* {+n+} 2 [-n-]))
 ;;    "
-(render-html *text* *source-script* :title "twice")
-;; => "<!DOCTYPE html> ..." a whole page, with its own stylesheet
-(string= (patch-source *text* *source-script*) *changed*)
-;; => T
+(string= (patch-source *old* *script*) *new*)            ; => T
+(render-html *old* *script* :title "twice")              ; => a whole HTML page
+(source-changes *old* *script*)                          ; => the changed ranges
+```
 
+Merge two versions made from one base. A conflict is written with git's
+markers, and the merge can be shown with the side of each change:
+
+```lisp
 (merge-source "(f 1) (g 1)" "(f 2) (g 1)" "(f 1) (g 2)")
 ;; => "(f 2) (g 2)", NIL, 0
+(render-merge "(f 1) (g 1)" "(f 2) (g 1)" "(f 1) (g 2)" :context nil)
+;; => "Merged as Common Lisp at level 1 (layout): 1 change from ours and 1 change from theirs.
+;;    (f [-o 1-]{+o 2+}) (g [-t 1-]{+t 2+})"
 ```
 
-For git, give Lisp files the diff attribute `lisp` and name the command
-as that driver's ([docs/git.md](docs/git.md) has the rest):
+Have git show the diffs of Lisp files this way, and merge them
+([docs/git.md](docs/git.md) has the setup for Windows):
 
 ```sh
-echo '*.lisp diff=lisp' >> .gitattributes
+echo '*.lisp diff=lisp merge=lisp' >> .gitattributes
 git config diff.lisp.command /path/to/cl-structural-diff/bin/cl-structural-diff-git
-git diff
-git log -p --ext-diff
-```
-
-and to merge them, the merge attribute `lisp` and the merge driver:
-
-```sh
-echo '*.lisp merge=lisp' >> .gitattributes
 git config merge.lisp.driver \
   "/path/to/cl-structural-diff/bin/cl-structural-diff-git --merge %O %A %B %L %P %S %X %Y"
+git diff
 ```
 
-- [PITCH.md](PITCH.md): the approved pitch, with the design, scope,
-  portability approach and assumptions.
-- [BUILD-PLAN.md](BUILD-PLAN.md): the implementation plan as milestones,
-  features and tasks.
-- [SURVEY.md](SURVEY.md): the novelty survey (metadata only) of prior art
-  in Common Lisp and other languages.
+## What it does
+
+- Reads Common Lisp source into a tree that keeps every comment and
+  space, with a source range on every node, and writes it back to the
+  same text. Both branches of `#+` and `#-` are kept, `#.` is never
+  evaluated, nothing is interned, and what can't be read is kept as
+  opaque text.
+- Makes trees from Lisp objects in memory, and objects back from trees,
+  with a content hash that does not depend on the implementation.
+- Matches two trees and makes an edit script of inserts, deletes,
+  replaces, moves, wraps and unwraps, which can be applied, inverted,
+  checked for overlap, and printed as plain data and read back.
+- Diffs two texts of Lisp with the top-level forms paired by name, `#+`
+  and `#-` guards included. A changed comment is a change of its own, and
+  a change of white space shows only when asked for. The patch of the old
+  text changes only what the edits touch.
+- Describes each diff once and shows it on four targets: the marker
+  tree, the text view inline or side by side with optional ANSI colour,
+  the changed ranges as data, and HTML with CSS. A check tells whether
+  all four show the same changes.
+- Merges two edit scripts, two trees or two texts made from one base,
+  taking every edit the other side doesn't conflict with. Each conflict
+  is signalled with restarts to take ours, theirs, the base or both. A
+  conflict that is kept is written with git's markers, and two changes
+  to opaque text or to a form too big to match are merged by lines.
+- Shows a merge on the same four targets, each change with its side and
+  each conflict with the kept lines, our lines and their lines.
+- Gives git an external diff, git difftool's command and a merge driver
+  for Lisp files, with a launcher for POSIX shells and one for
+  PowerShell.
+
+## What it doesn't do
+
+- It diffs Common Lisp source and Lisp objects in memory only. Other
+  Lisp dialects, other languages and free text are on the roadmap.
+- It compares at one semantic level: forms and tokens, with layout set
+  apart. It doesn't know that two names are bound to the same variable,
+  or what a macro expands to.
+- It never evaluates or compiles the code it reads, so it can't tell
+  what a read-time conditional is for in a given Lisp; it keeps both
+  branches.
+- The git command's output is for reading. It is not a patch that
+  `git apply` takes.
+- The merge view works on source text, and its text view is inline only.
+  Conflict markers are written around whole lines.
+- Each file git hands the command starts a Lisp, about 0.3 seconds with
+  SBCL.
+- It is not in Quicklisp or Ultralisp.
+
+## Documentation and records
+
 - [docs/](docs/index.md): the documentation, one page per layer and per
-  front end, a page on HTML, and a page on the tests.
+  front end, a page on HTML, a page on the tests, and the
+  [example pages](docs/examples/index.md).
+- [CHANGELOG.md](CHANGELOG.md): what each version added.
+- [notes/](notes/build-history.md): how the library was built. The
+  approved pitch, the survey of prior art, the build plan with its
+  roadmap, and the history of each milestone.
 
 ## Loading
 
@@ -203,35 +197,49 @@ write a test.
 
 ## Implementations
 
-Continuous integration runs the test suite on GitHub Actions, on Ubuntu
-24.04, on seven implementations, each from its most recent binary release.
-On each it also runs the git command through its launcher, as a diff and
-as a merge driver, and compares its output with the expected one, and on
-SBCL it runs the command under real git. Only SBCL has to pass for a run
-to pass; every implementation shows its own result. These are the results
-of the run of 2026-12-19 for version 0.0.8, commit 63ef125:
+Continuous integration runs the test suite on GitHub Actions: on Ubuntu
+24.04 with seven implementations, each from its most recent binary
+release, and with SBCL on macOS and on Windows. On each it also runs the
+git command through its launcher, as a diff and as a merge driver, and
+compares its output with the expected one: on Windows with the
+PowerShell launcher, in both Windows PowerShell and PowerShell 7. With
+SBCL it runs the command under real git, and on Linux it checks that the
+example pages are up to date. Only the SBCL jobs have to pass for a run
+to pass; every implementation shows its own result. These are the
+results of the run of 2026-12-19 for version 0.1.0, commit 97eb9b1:
 
-| Implementation | Version | `char-code-limit` | Result |
-| --- | --- | --- | --- |
-| SBCL | 2.6.11 (sbcl.org binary) | 1114112 | passed, 621 of 621 checks; git command and merge driver passed |
-| Clozure CL | 1.14 (GitHub release) | 1114112 | passed, 621 of 621 checks; git command and merge driver passed |
-| ECL | 21.2.1 (Ubuntu 24.04 package) | 1114112 | passed, 621 of 621 checks; git command and merge driver passed |
-| ABCL | 1.9.2 (abcl.org binary) | 65536 | passed, 621 of 621 checks; git command and merge driver passed |
-| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | 1114112 | passed, 621 of 621 checks; git command and merge driver passed |
-| CLISP | 2.49.93+ (Ubuntu 24.04 package) | 1114112 | passed, 621 of 621 checks; git command and merge driver passed |
-| CMUCL | 21f (common-lisp.net binary) | 65536 | passed, 621 of 621 checks; git command and merge driver passed |
+| Implementation | System | Version | `char-code-limit` | Result |
+| --- | --- | --- | --- | --- |
+| SBCL | Ubuntu 24.04 | 2.6.11 (sbcl.org binary) | 1114112 | passed, 669 of 669 checks; git command, merge driver and real git passed |
+| SBCL | macOS 26.7.3, arm64 | 2.6.11 (Homebrew) | 1114112 | passed, 669 of 669 checks; git command, merge driver and real git passed |
+| SBCL | Windows Server 2025 | 2.6.11 (sbcl.org installer) | 1114112 | passed, 669 of 669 checks; PowerShell launcher in both PowerShells, merge driver and real git passed |
+| Clozure CL | Ubuntu 24.04 | 1.14 (GitHub release) | 1114112 | passed, 669 of 669 checks; git command and merge driver passed |
+| ECL | Ubuntu 24.04 | 21.2.1 (Ubuntu 24.04 package) | 1114112 | passed, 669 of 669 checks; git command and merge driver passed |
+| ABCL | Ubuntu 24.04 | 1.9.2 (abcl.org binary) | 65536 | passed, 669 of 669 checks; git command and merge driver passed |
+| Clasp | Ubuntu 24.04 | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | 1114112 | passed, 669 of 669 checks; git command and merge driver passed |
+| CLISP | Ubuntu 24.04 | 2.49.93+ (Ubuntu 24.04 package) | 1114112 | passed, 669 of 669 checks; git command and merge driver passed |
+| CMUCL | Ubuntu 24.04 | 21f (common-lisp.net binary) | 65536 | passed, 669 of 669 checks; git command and merge driver passed |
 
-Branch coverage and the deliberate breaks are measured on SBCL only, and by
-hand: they are not part of continuous integration yet. For version 0.0.8,
-on SBCL 2.6.11, sb-cover reported 2,072 of 2,080 branches taken, with the 8
-others listed because only Lisps whose characters stop at `#xFFFF`, ABCL
-and CMUCL above, can take them, and the tests caught 810 of 810
-deliberate breaks. Under real git (git 2.56.1 in that run), the 48 checks
-of `tests/tools/git-check.lisp` passed, the merge driver's among them, and
-the 161 `.lisp` and `.asd` files with contents in the 76 commits of the
-history all went through the command, one of them, the fixture that is
-not UTF-8, as lines. The replay of real merges is in
-[docs/testing.md](docs/testing.md#three-way-merge).
+LispWorks is not in continuous integration. With LispWorks Enterprise 8.1
+on Windows, run by hand by the maintainer on 2026-12-19, the test suite
+passed, 669 of 669 checks, at commit e717632, and
+`tests/tools/launcher-check.ps1` passed its four checks at commit
+9768817: the PowerShell launcher as a diff and as a merge driver, in
+Windows PowerShell and in PowerShell 7. The shell launcher has not been
+run with LispWorks.
+
+Branch coverage and the deliberate breaks are measured on SBCL only, and
+by hand; [docs/coverage.md](docs/coverage.md) has the details. For
+version 0.1.0, on SBCL 2.6.11, sb-cover reported 2,306 of 2,318 branches
+taken, with the others listed because SBCL can't take them: only Lisps
+whose characters stop at `#xFFFF`, or whose structure readers keep no
+documentation, can. The tests caught 910 of 910 deliberate breaks.
+Under real git (git 2.56.1 on Linux and macOS, 2.56.1.windows.2 on
+Windows), the 48 checks of `tests/tools/git-check.lisp` passed, the merge
+driver's among them. On Linux the 236 `.lisp` and `.asd` files with
+contents in the 102 commits of the history all went through the command,
+one of them, the fixture that is not UTF-8, as lines. The replay of real
+merges is in [docs/testing.md](docs/testing.md#three-way-merge).
 
 ## About this library
 

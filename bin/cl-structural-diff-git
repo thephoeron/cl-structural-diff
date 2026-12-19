@@ -13,10 +13,14 @@
 # command's words.  See docs/git.md for the git configuration.
 #
 #   CL_STRUCTURAL_DIFF_LISP          which Lisp: sbcl (the default), ccl,
-#                                    ecl, abcl, clasp, clisp or cmucl
+#                                    ecl, abcl, clasp, clisp, cmucl or
+#                                    lispworks
 #   CL_STRUCTURAL_DIFF_LISP_PROGRAM  the command that starts it, which may
 #                                    be several words (by default sbcl,
-#                                    ccl, ecl, abcl, clasp, clisp or lisp)
+#                                    ccl, ecl, abcl, clasp, clisp, lisp or
+#                                    lispworks)
+#
+# On Windows, bin/cl-structural-diff-git.ps1 does the same in PowerShell.
 #
 # The words go to the Lisp in the environment, one variable each, and
 # what it prints comes back in files, so that no Lisp's own handling of a
@@ -45,8 +49,9 @@ case $lisp in
   clasp) default=clasp ;;
   clisp) default=clisp ;;
   cmucl) default=lisp ;;
+  lispworks) default=lispworks ;;
   *)
-    echo "cl-structural-diff-git: CL_STRUCTURAL_DIFF_LISP is $lisp, not one of sbcl, ccl, ecl, abcl, clasp, clisp or cmucl." >&2
+    echo "cl-structural-diff-git: CL_STRUCTURAL_DIFF_LISP is $lisp, not one of sbcl, ccl, ecl, abcl, clasp, clisp, cmucl or lispworks." >&2
     exit 2 ;;
 esac
 program=${CL_STRUCTURAL_DIFF_LISP_PROGRAM:-$default}
@@ -77,6 +82,7 @@ case $lisp in
   clasp) $program --norc --non-interactive --load "$file" ;;
   clisp) $program -norc -q -q -on-error exit "$file" ;;
   cmucl) $program -noinit -batch -quiet -load "$file" ;;
+  lispworks) $program -init - -siteinit - -build "$file" ;;
 esac < /dev/null > "$work/log" 2>&1
 
 if [ -f "$work/status" ]; then

@@ -19,7 +19,8 @@
 ;;;; with 9 for a path that was renamed or copied, the new path and git's
 ;;;; own header lines (similarity, rename from and to, index) added, and
 ;;;; with 1, the path, for a path that is unmerged.  A side that does not
-;;;; exist is the file /dev/null, with "." for its hash and mode.  These are
+;;;; exist is the file /dev/null, with "." for its hash and mode (git for
+;;;; Windows names it nul, as the CI run of 2026-12-19 showed).  These are
 ;;;; the words of git 2.43's manual page git(1), under GIT_EXTERNAL_DIFF,
 ;;;; and of a run of git 2.43, which showed the 9 words of a rename that the
 ;;;; manual leaves out.  git difftool's form is 2 words, the old file and
@@ -123,7 +124,11 @@ the words after them."
 ;;; Reading the two sides.
 
 (defun dev-null-p (file)
-  (string= file "/dev/null"))
+  "True if FILE names the side git gives for a file that is not there:
+/dev/null, and on Windows nul as well."
+  (or (string= file "/dev/null")
+      (and (intersection '(:win32 :windows :mswindows) *features*)
+           (string-equal file "nul"))))
 
 (defun read-octets (file path-parser)
   "The octets of the file named by the string FILE, made a pathname by
@@ -148,7 +153,7 @@ PATH-PARSER.  The file /dev/null is empty, on any system."
 (defun octets-as-text (octets)
   "The string OCTETS hold, each octet one character, as ISO 8859-1 reads
 them."
-  (map 'string #'code-char octets))
+  (map '(vector character) #'code-char octets))
 
 ;;; The header.
 
@@ -304,7 +309,7 @@ the files differ, because git takes any other status as a failure."
           (write-string *usage* stream)
           (return-from git-diff 0))
         (flet ((labelled (prefix name file)
-                 (if (dev-null-p file) "/dev/null" (concatenate 'string prefix name))))
+                 (if (dev-null-p file) "/dev/null" (concatenate '(vector character) prefix name))))
           (case (length words)
             (1
              (format stream "* Unmerged path ~A~%" (first words)))
@@ -366,7 +371,7 @@ Options:
 merges them.  Two values: the merged text, with conflict markers, and
 how many conflicts it holds."
   (let ((count 0))
-    (values (with-output-to-string (out)
+    (values (with-output-to-string (out nil :element-type 'character)
               (setf count (write-merged (merge-lines (text-lines base) (text-lines ours)
                                                      (text-lines theirs))
                                         out :style style :marker-size size
