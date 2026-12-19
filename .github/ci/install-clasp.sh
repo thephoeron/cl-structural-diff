@@ -12,4 +12,5 @@ echo "deb [signed-by=$KEYRING] https://www.thirdlaw.tech/pkg/noble/ ./" | sudo t
 apt_install clasp-cl
 dpkg -L clasp-cl | grep '/bin/' || true
 make_runner clasp --norc --non-interactive --load FILE
+make_program clasp
 note "Clasp $(dpkg-query -W -f='${Version}' clasp-cl) (Clasp developers' nightly Ubuntu 24.04 package)"

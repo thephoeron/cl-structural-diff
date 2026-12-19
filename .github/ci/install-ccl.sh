@@ -7,4 +7,5 @@ fetch "https://github.com/Clozure/ccl/releases/download/v$V/ccl-$V-linuxx86.tar.
 check_sha ccl.tar.gz "$SHA"
 tar xzf ccl.tar.gz -C "$LISP_HOME"
 make_runner "$LISP_HOME/ccl/lx86cl64" --no-init --batch --load FILE --eval '(ccl:quit 1)'
+make_program "$LISP_HOME/ccl/lx86cl64"
 note "Clozure CL $V (GitHub release, tagged 2026-10-27)"

@@ -5,4 +5,5 @@
 source "$(dirname "$0")/lib.sh"
 apt_install clisp
 make_runner clisp -norc -on-error exit FILE
+make_program clisp
 note "CLISP $(dpkg-query -W -f='${Version}' clisp) (Ubuntu 24.04 package)"

@@ -1,0 +1,273 @@
+;;;; tests/tools/git-check.lisp
+
+;;;; Copyright (c) 2026 the cl-structural-diff authors: Claude (Anthropic),
+;;;; author, and "the Phoeron" Colin J.E. Lupton, maintainer.
+;;;; Released under the MIT License. See cl-structural-diff/LICENSE for more
+;;;; information.
+
+;;;; The git command under real git, configured as docs/git.md says.
+;;;;
+;;;;   sbcl --non-interactive --no-userinit --load tests/tools/git-check.lisp
+;;;;
+;;;; It makes a repository in .scratch/git-check/, which git ignores, with
+;;;; the attribute diff=lisp on *.lisp and bin/cl-structural-diff-git as
+;;;; the command of that driver.  It commits files, changes them in every
+;;;; way git tells an external diff about (an edit, an addition, a
+;;;; deletion, a rename with an edit, a change of mode, a binary file, a
+;;;; file that is not UTF-8, a change of white space alone, a conflict),
+;;;; and checks what git diff, git show --ext-diff, git log -p --ext-diff
+;;;; and git difftool print.  Then it runs git log -p --ext-diff over the
+;;;; history of this checkout, every .lisp and .asd file through the
+;;;; command, and counts the paths, the fallbacks and the failures.
+;;;;
+;;;; It runs on SBCL only and needs git; the environment variable GIT names
+;;;; another git program.  The history is as deep as the checkout's: in CI
+;;;; it is fetched whole.  It exits with status 0 only when every check
+;;;; passed.
+
+(require "asdf")
+
+(defpackage #:cl-structural-diff/git-check
+  (:use #:cl))
+(in-package #:cl-structural-diff/git-check)
+
+(defparameter *root*
+  (make-pathname :name nil :type nil :version nil
+                 :directory (butlast (pathname-directory *load-truename*) 2)
+                 :defaults *load-truename*)
+  "The top of the checkout.")
+
+(defparameter *command* (namestring (merge-pathnames "bin/cl-structural-diff-git" *root*))
+  "The command git is to call.")
+
+(defparameter *git* (or (sb-ext:posix-getenv "GIT") "git")
+  "The git program.")
+
+(defparameter *repository* (merge-pathnames ".scratch/git-check/repository/" *root*)
+  "Where the repository is made.")
+
+(defvar *failures* '()
+  "The checks that failed, newest first.")
+
+(defvar *checks* 0
+  "How many checks were made.")
+
+(defun check (description passed &optional detail)
+  (incf *checks*)
+  (format t "~:[FAIL~;ok  ~] ~A~%" passed description)
+  (unless passed
+    (when detail
+      (format t "~A~%" detail))
+    (push description *failures*))
+  passed)
+
+(defun git (directory &rest arguments)
+  "Run git in DIRECTORY with ARGUMENTS.  Three values: what it printed, what
+it printed on standard error, and its exit status."
+  (let* ((output (make-string-output-stream))
+         (errors (make-string-output-stream))
+         (process (sb-ext:run-program *git* arguments :search t :directory (namestring directory)
+                                                     :output output :error errors :input nil
+                                                     ;; Git prints a file's octets as they are, and
+                                                     ;; the files here are not all UTF-8.
+                                                     :external-format :latin-1)))
+    (values (get-output-stream-string output)
+            (get-output-stream-string errors)
+            (sb-ext:process-exit-code process))))
+
+(defun git! (&rest arguments)
+  "Run git in the repository and return what it printed.  A status other
+than 0 is an error."
+  (multiple-value-bind (output errors status) (apply #'git *repository* arguments)
+    (unless (zerop status)
+      (error "git ~{~A~^ ~} exited with status ~D: ~A" arguments status errors))
+    output))
+
+(defun octets (&rest parts)
+  "The octets of PARTS, strings of characters below 128 and integers."
+  (let ((octets '()))
+    (dolist (part parts)
+      (if (integerp part)
+          (push part octets)
+          (loop for char across part do (push (char-code char) octets))))
+    (coerce (nreverse octets) '(vector (unsigned-byte 8)))))
+
+(defun put (name &rest parts)
+  "Write the file NAME in the repository, of the octets of PARTS."
+  (let ((pathname (merge-pathnames name *repository*)))
+    (ensure-directories-exist pathname)
+    (with-open-file (out pathname :direction :output :element-type '(unsigned-byte 8)
+                                  :if-exists :supersede :if-does-not-exist :create)
+      (write-sequence (apply #'octets parts) out))))
+
+(defun lines (&rest lines)
+  (format nil "~{~A~%~}" lines))
+
+(defun section (output path)
+  "The part of OUTPUT, git's diff, about PATH: from its diff --git line to
+the next one."
+  (let* ((start (search (format nil "diff --git a/~A " path) output))
+         (end (and start (search (format nil "~%diff --git ") output :start2 (1+ start)))))
+    (and start (subseq output start (if end (1+ end) (length output))))))
+
+(defun has (output &rest pieces)
+  "True if OUTPUT holds each of PIECES, in order."
+  (let ((place 0))
+    (dolist (piece pieces t)
+      (let ((found (search piece output :start2 place)))
+        (unless found
+          (return nil))
+        (setf place (+ found (length piece)))))))
+
+(defun check-has (description output &rest pieces)
+  (check description (and output (apply #'has output pieces))
+         (format nil "  wanted, in order: ~S~%  got: ~S" pieces output)))
+
+;;; The repository.
+
+(defun make-repository ()
+  (let ((old (merge-pathnames ".scratch/git-check/" *root*)))
+    (when (probe-file old)
+      (sb-ext:delete-directory old :recursive t)))
+  (ensure-directories-exist *repository*)
+  (git! "init" "-q" "-b" "main")
+  (git! "config" "user.name" "git-check")
+  (git! "config" "user.email" "git-check@example.invalid")
+  (git! "config" "commit.gpgsign" "false")
+  (git! "config" "diff.lisp.command" *command*)
+  (put ".gitattributes" (lines "*.lisp diff=lisp"))
+  (put "edit.lisp" (lines "(defun f (x)" "  ;; Add one." "  (+ x 1))" "" "(defun g () 2)"))
+  (put "gone.lisp" (lines "(defun gone () nil)"))
+  (put "old-name.lisp" (lines "(defun named (a b)" "  (list a b))" "" "(defun other () 3)" ""
+                              "(defun third-form () 4)"))
+  (put "mode.lisp" (lines "(defun mode () 1)"))
+  (put "binary.lisp" "(a)" 0 "(b)" 10)
+  (put "latin.lisp" (lines "(a)") "(caf" #xE9 ")" 10)
+  (put "spaces.lisp" (lines "(defun s (x)" "  (* x x))"))
+  (put "plain.txt" (lines "one" "two"))
+  (git! "add" "-A")
+  (git! "commit" "-q" "-m" "First")
+  ;; Every kind of change.
+  (put "edit.lisp" (lines "(defun g () 2)" "" "(defun f (x)" "  ;; Add one." "  (+ x 2))"))
+  (git! "rm" "-q" "gone.lisp")
+  (git! "mv" "old-name.lisp" "new-name.lisp")
+  (put "new-name.lisp" (lines "(defun named (a b)" "  (list b a))" "" "(defun other () 3)" ""
+                              "(defun third-form () 4)"))
+  (sb-ext:run-program "chmod" (list "+x" (namestring (merge-pathnames "mode.lisp" *repository*))) :search t)
+  (put "added.lisp" (lines "(defun added () t)"))
+  (put "binary.lisp" "(a)" 0 "(c)" 10)
+  (put "latin.lisp" (lines "(b)") "(caf" #xE9 ")" 10)
+  (put "spaces.lisp" (lines "(defun s (x)" "    (* x x))"))
+  (put "plain.txt" (lines "one" "three"))
+  (git! "add" "-A"))
+
+(defun check-kinds (output where)
+  "Check what git printed, OUTPUT, for the changes MAKE-REPOSITORY staged."
+  (flet ((check-path (what path &rest pieces)
+           (apply #'check-has (format nil "~A: ~A" where what) (section output path) pieces)))
+    (check-path "an edit is a structural diff, with moves" "edit.lisp"
+                (lines "diff --git a/edit.lisp b/edit.lisp") "--- a/edit.lisp" "+++ b/edit.lisp"
+                "{>1 (defun g () 2)>}" "(+ x [-1-]{+2+}))" "[<1 (defun g () 2)<]")
+    (check-path "a deletion" "gone.lisp"
+                (lines "deleted file mode 100644") "+++ /dev/null" "[-(defun gone () nil)-]")
+    (check-path "a rename with an edit: git's header and the new path" "old-name.lisp"
+                (lines "diff --git a/old-name.lisp b/new-name.lisp") "rename from old-name.lisp"
+                "rename to new-name.lisp" "--- a/old-name.lisp" "+++ b/new-name.lisp" "(list {+b+} a [-b-]))")
+    (check-path "a change of mode" "mode.lisp" (lines "old mode 100644" "new mode 100755"))
+    (check (format nil "~A: a change of mode alone has no file names" where)
+           (not (search "---" (or (section output "mode.lisp") "---"))))
+    (check-path "an addition" "added.lisp"
+                (lines "new file mode 100644") "--- /dev/null" "+++ b/added.lisp" "{+(defun added () t)+}")
+    (check-path "a binary file" "binary.lisp" "Binary files a/binary.lisp and b/binary.lisp differ")
+    (check-path "a file that is not UTF-8" "latin.lisp" "Not UTF-8, so this compares lines." "-(a)" "+(b)")
+    (check-path "white space alone" "spaces.lisp" "Only white space changed.")
+    (check-path "a file without the attribute gets git's own diff" "plain.txt" "-two" "+three")))
+
+(defun check-small-repository ()
+  (make-repository)
+  ;; git diff uses the driver without being asked; git show and git log
+  ;; need --ext-diff.
+  (multiple-value-bind (output errors status) (git *repository* "diff" "--cached" "-M")
+    (check "git diff --cached exits with status 0" (zerop status) errors)
+    (check-kinds output "git diff --cached"))
+  (git! "commit" "-q" "-m" "Second")
+  (let ((output (git! "show" "--ext-diff" "-M" "--format=" "HEAD")))
+    (check-kinds output "git show --ext-diff"))
+  (check "git show without --ext-diff uses git's own diff"
+         (has (git! "show" "-M" "--format=" "HEAD") "-  (+ x 1))" "+  (+ x 2))"))
+  (check-has "git log -p --ext-diff shows both commits through the command"
+             (git! "log" "-p" "--ext-diff" "--format=== %s") "== Second" "{+2+}" "== First"
+             "--- /dev/null" "{+(defun gone () nil)+}")
+  (check-has "options in the driver's command reach it"
+             (git! "-c" (format nil "diff.lisp.command=~A --side-by-side --width 80" *command*)
+                   "show" "--ext-diff" "--format=" "HEAD" "--" "edit.lisp")
+             "(+ x [-1-]))" " | " "(+ x {+2+}))")
+  ;; A change in the work tree: git passes the file itself as the new side.
+  (put "edit.lisp" (lines "(defun g () 3)" "" "(defun f (x)" "  ;; Add one." "  (+ x 2))"))
+  (check-has "git diff in the work tree" (git! "diff") "(defun g () [-2-]{+3+})")
+  (git! "checkout" "-q" "--" "edit.lisp")
+  ;; git difftool's command, given the two files.
+  (check-has "git difftool with the command as its tool"
+             (git! "difftool" "-y" "-x" *command* "HEAD~1" "HEAD" "--" "edit.lisp")
+             "--- " "+++ " "(+ x [-1-]{+2+}))")
+  ;; A conflict: the unmerged path, one word.
+  (git! "checkout" "-q" "-b" "side" "HEAD~1")
+  (put "edit.lisp" (lines "(defun f (x)" "  ;; Add one." "  (+ x 10))" "" "(defun g () 2)"))
+  (git! "commit" "-q" "-am" "Side")
+  (git! "checkout" "-q" "main")
+  (multiple-value-bind (output errors status) (git *repository* "merge" "-q" "side")
+    (declare (ignore output errors))
+    (check "the merge conflicts" (not (zerop status))))
+  ;; The manual says git calls the command with one word for an unmerged
+  ;; path.  git 2.43 was seen to write this line itself instead, in git diff
+  ;; --cached; either way it is the line.
+  (check-has "an unmerged path" (git! "diff" "--cached" "--" "edit.lisp") "* Unmerged path edit.lisp")
+  (git! "merge" "--abort"))
+
+;;; The history of this checkout.
+
+(defun check-history ()
+  (let ((attributes (merge-pathnames ".scratch/git-check/attributes" *root*)))
+    (with-open-file (out attributes :direction :output :if-exists :supersede)
+      (format out "*.lisp diff=lisp~%*.asd diff=lisp~%"))
+    (let ((start (get-internal-real-time)))
+      (multiple-value-bind (output errors status)
+          (git *root* "-c" (format nil "diff.lisp.command=~A" *command*)
+               "-c" (format nil "core.attributesFile=~A" (namestring attributes))
+               "log" "-p" "--ext-diff" "-M" "--format=commit %h")
+        (let* ((seconds (/ (- (get-internal-real-time) start) internal-time-units-per-second))
+               (commits (count-of output (format nil "~%commit ") (if (eql 0 (search "commit " output)) 1 0)))
+               (paths (count-of output "diff --git a/" 0))
+               (lisp (+ (count-of output (format nil ".lisp~%+++ ") 0)
+                        (count-of output (format nil ".asd~%+++ ") 0)))
+               (not-utf-8 (count-of output (format nil "~%Not UTF-8, so this compares lines.~%") 0))
+               (failed (count-of output (format nil "~%The structural diff failed (") 0))
+               (binary (count-of output (format nil "~%Binary files ") 0))
+               (white (count-of output (format nil "~%Only white space changed.~%") 0)))
+          (format t "History: ~D commits, ~D paths, ~D .lisp and .asd files with contents through the command,~%~
+                     ~D not UTF-8, ~D whose structural diff failed, ~D binary, ~D with white space alone changed,~%~
+                     in ~,1F s.~%"
+                  commits paths lisp not-utf-8 failed binary white seconds)
+          (check "git log -p --ext-diff over this checkout's history exits with status 0" (zerop status) errors)
+          (check "no Lisp stopped before its diff was made" (not (search "stopped before the diff" errors)) errors)
+          (check "no structural diff failed" (zerop failed))
+          (check "the history has .lisp files with contents to compare" (plusp lisp)))))))
+
+(defun count-of (text piece start)
+  "How many times PIECE is in TEXT, plus START."
+  (loop with count = start
+        for place = (search piece text) then (search piece text :start2 (1+ place))
+        while place
+        do (incf count)
+        finally (return count)))
+
+(handler-case
+    (progn
+      (check-small-repository)
+      (check-history)
+      (format t "~D checks: ~D passed, ~D failed.~%"
+              *checks* (- *checks* (length *failures*)) (length *failures*))
+      (sb-ext:exit :code (if *failures* 1 0)))
+  (error (condition)
+    (format t "Error: ~A~%" condition)
+    (sb-ext:exit :code 1)))

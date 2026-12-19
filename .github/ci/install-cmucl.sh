@@ -11,4 +11,5 @@ check_sha cmucl.tar.xz "$SHA"
 mkdir -p "$LISP_HOME/cmucl"
 tar xJf cmucl.tar.xz -C "$LISP_HOME/cmucl"
 make_runner "$LISP_HOME/cmucl/bin/lisp" -noinit -batch -load FILE -eval '(unix:unix-exit 1)'
+make_program "$LISP_HOME/cmucl/bin/lisp"
 note "CMUCL $V (common-lisp.net binary release, released 2025-10-01)"
