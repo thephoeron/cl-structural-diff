@@ -19,6 +19,12 @@
 (("src/source.lisp"
   "(if (< code char-code-limit)"
   "A code point decoded from UTF-8 is past the last character only where characters stop at #xFFFF, which SBCL's don't.")
+ ("src/source.lisp"
+  "(when (and (<= #xD800 code #xDBFF) (< index length)"
+  "A string holds a surrogate pair, which encode-utf-8 joins, only where characters stop at #xFFFF, which SBCL's don't.")
+ ("src/source.lisp"
+  "(<= #xDC00 (char-code (char string index)) #xDFFF))"
+  "A string holds a surrogate pair, which encode-utf-8 joins, only where characters stop at #xFFFF, which SBCL's don't.")
  ("tests/generators/source.lisp"
   "(if (< code char-code-limit)"
   "A code point of the generator's pools is past the last character only where characters stop at #xFFFF, which SBCL's don't.")

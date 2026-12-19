@@ -28,7 +28,7 @@
   (:import-from #:cl-structural-diff/matching #:tree-edit-distance)
   ;; A tree as plain data is internal to the edits layer.  The tests write
   ;; scripts by hand with it.
-  (:import-from #:cl-structural-diff/edits #:node-to-sexp)
+  (:import-from #:cl-structural-diff/edits #:node-to-sexp #:edit-landing)
   ;; Decoding UTF-8, and the comparison inside ROUND-TRIP-P, are internal to
   ;; the source front end.  The groups SOURCE and SOURCE-FILES test them
   ;; directly, with input that READ-SOURCE-FILE and ROUND-TRIP-P never give

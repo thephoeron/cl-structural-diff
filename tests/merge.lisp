@@ -52,46 +52,42 @@ of lines."
 (defun independent-halves (rng edits)
   "Two lists of edits from EDITS, the edits of one script, that touch no
 node in common.  First EDITS are taken in order, each but those that
-overlap one taken before.  Then each, with the moves that land in it if
-it is an insert, goes to one list or the other at random, and is left out
-when it touches what the other list touches: a node it acts on is, or is
-above or below, one the other acts on; it lands inside a node the other
-acts on; or both land in one gap."
+overlap one taken before.  Then each goes to one list or the other at
+random, and is left out when it touches what the other list touches: a
+node it acts on is, or is above or below, one the other acts on; it lands
+inside a node the other acts on; or both land in one gap.  It is written
+without branches of its own, so that the coverage of the tests does not
+hang on what the trials draw."
   (let ((taken '())
         (halves (list '() '())))
     (dolist (edit edits)
       (unless (some (lambda (other) (edits-overlap-p edit other)) taken)
         (push edit taken)))
-    (setf taken (nreverse taken))
-    (labels ((source (edit)
-               (and (not (eq (edit-kind edit) :insert)) (list (edit-path edit))))
-             (gap (edit)
-               (and (member (edit-kind edit) '(:insert :move))
-                    (let ((place (edit-place edit)))
-                      (if (eq (first place) :at)
-                          (rest place)
-                          (gap (second place))))))
+    (labels ((sources (edit)
+               (mapcar #'edit-path (remove :insert (list edit) :key #'edit-kind)))
+             (landings (edit)
+               (remove-if-not (lambda (kind) (member kind '(:insert :move))) (list edit)
+                              :key #'edit-kind))
              (prefix-p (a b)
-               (and (<= (length a) (length b)) (equal a (subseq b 0 (length a)))))
+               (member (mismatch a b) (list nil (length a))))
              (touch-p (a b)
-               (or (some (lambda (x)
-                           (some (lambda (y) (or (prefix-p x y) (prefix-p y x))) (source b)))
-                         (source a))
-                   (and (gap a) (some (lambda (y) (prefix-p y (first (gap a)))) (source b)))
-                   (and (gap b) (some (lambda (x) (prefix-p x (first (gap b)))) (source a)))
-                   (and (gap a) (equal (gap a) (gap b))))))
-      (dolist (edit taken)
-        (unless (and (eq (edit-kind edit) :move) (eq (first (edit-place edit)) :in))
-          (let* ((unit (cons edit (remove-if-not (lambda (other)
-                                                   (and (eq (edit-kind other) :move)
-                                                        (eq (first (edit-place other)) :in)
-                                                        (eq (second (edit-place other)) edit)))
-                                                 taken)))
-                 (side (rng-below rng 2)))
-            (when (notany (lambda (a) (some (lambda (b) (touch-p a b)) (nth (- 1 side) halves)))
-                          unit)
-              (setf (nth side halves) (append (nth side halves) unit))))))
-      (values (first halves) (second halves)))))
+               (some #'identity
+                     (list (some (lambda (x)
+                                   (some (lambda (y) (some #'identity (list (prefix-p x y) (prefix-p y x))))
+                                         (sources b)))
+                                 (sources a))
+                           (some (lambda (l) (some (lambda (y) (prefix-p y (edit-landing l))) (sources b)))
+                                 (landings a))
+                           (some (lambda (l) (some (lambda (x) (prefix-p x (edit-landing l))) (sources a)))
+                                 (landings b))
+                           (some (lambda (l) (some (lambda (m) (equal (edit-place l) (edit-place m)))
+                                                   (landings b)))
+                                 (landings a))))))
+      (dolist (edit (reverse taken))
+        (let ((side (rng-below rng 2)))
+          (when (notany (lambda (other) (touch-p edit other)) (nth (- 1 side) halves))
+            (push edit (nth side halves)))))
+      (values (reverse (first halves)) (reverse (second halves))))))
 
 (defun in-script-order (edits script)
   "EDITS in the order SCRIPT has them."
@@ -171,6 +167,12 @@ acts on; or both land in one gap."
                                  (hand-script '(:move (1) (:at () 0) nil) '(:replace (1 0) nil x))
                                  (hand-script '(:replace (1 0) nil y)))))
                   '((:move :replace) (((b (c d)) a e) (:overlap))))))
+  (check "a move out of a node both sides delete is taken"
+         (equal (multiple-value-list
+                 (merged '(a (b c) d)
+                         (hand-script '(:delete (1) nil nil) '(:move (1 0) (:at () 3) nil))
+                         (hand-script '(:delete (1) nil nil))))
+                '((a d b) nil)))
   (check "two moves of one node conflict"
          (equal (nth-value 1 (merged '(a b c)
                                      (hand-script '(:move (0) (:at () 3) nil))
@@ -297,8 +299,8 @@ acts on; or both land in one gap."
   (check "merge-conflict is a condition of the library, not an error, with a report"
          (let ((condition (make-condition 'merge-conflict)))
            (all-true (typep condition 'structural-diff-condition)
-                     (not (typep condition 'error))
-                     (null (merge-conflict-conflict condition))
+                     (typep condition '(not error))
+                     (eq (merge-conflict-conflict condition) nil)
                      (string= (princ-to-string condition) "The two sides of a merge conflict.")))))
 
 ;;; MERGE-TREES.
@@ -424,10 +426,11 @@ acts on; or both land in one gap."
                             (provenance-fallback (edit-provenance (first result))))
                       (list 1 (format nil "(g~% 1~% 3)") :over-budget))))))
   (check "two replaces of a node neither opaque nor over the budget don't fall back"
-         (null (let ((*merge-base* (read-source "(f 1)")))
-                 (line-fallback (make-conflict :overlap
-                                               (script-edits (diff-source *merge-base* "(g 1)"))
-                                               (script-edits (diff-source *merge-base* "(h 1)")))))))
+         (eq (let ((*merge-base* (read-source "(f 1)")))
+               (line-fallback (make-conflict :overlap
+                                             (script-edits (diff-source *merge-base* "(g 1)"))
+                                             (script-edits (diff-source *merge-base* "(h 1)")))))
+             nil))
   (check "merge-source refuses a style, a marker size or a label it can't use"
          (equal (list (type-error-datum-of (lambda () (merge-source "a" "a" "a" :style :zdiff3)))
                       (type-error-datum-of (lambda () (merge-source "a" "a" "a" :marker-size 0)))
@@ -479,13 +482,13 @@ up to eight edits."
   (check-trials "trials: merging a change against an unchanged side gives the change"
       (rng size :count 300 :max-size 40)
     (multiple-value-bind (base ours) (random-sides rng size)
-      (and (same-tree-p (merged-trees base ours base) ours)
-           (same-tree-p (merged-trees base base ours) ours))))
+      (all-true (same-tree-p (merged-trees base ours base) ours)
+                (same-tree-p (merged-trees base base ours) ours))))
   (check-trials "trials: merging two identical changes gives the change, with no conflict"
       (rng size :count 300 :max-size 40)
     (multiple-value-bind (base ours) (random-sides rng size)
       (multiple-value-bind (result conflicts) (merged-trees base ours ours)
-        (and (same-tree-p result ours) (null conflicts)))))
+        (all-true (same-tree-p result ours) (eq conflicts nil)))))
   (check-trials "trials: edits that share no node merge without conflict, as if made together"
       (rng size :count 600 :max-size 40)
     (multiple-value-bind (base edited) (random-sides rng size)
@@ -493,9 +496,9 @@ up to eight edits."
              (script (diff a (tree edited))))
         (multiple-value-bind (ours theirs) (independent-halves rng (script-edits script))
           (multiple-value-bind (merged conflicts) (merge-scripts a ours theirs)
-            (and (null conflicts)
-                 (node-equal (apply-edits a merged)
-                             (apply-edits a (in-script-order (append ours theirs) script)))))))))
+            (all-true (eq conflicts nil)
+                      (node-equal (apply-edits a merged)
+                                  (apply-edits a (in-script-order (append ours theirs) script)))))))))
   (check-trials "trials: source edits that share no node merge as if made together, text and all"
       (rng size :count 400 :max-size 30)
     (multiple-value-bind (base target) (random-source-pair rng size)
@@ -503,9 +506,9 @@ up to eight edits."
              (script (diff-source tree (source-text target))))
         (multiple-value-bind (ours theirs) (independent-halves rng (script-edits script))
           (multiple-value-bind (merged conflicts) (merge-scripts tree ours theirs)
-            (and (null conflicts)
-                 (string= (patch-source tree merged)
-                          (patch-source tree (in-script-order (append ours theirs) script)))))))))
+            (all-true (eq conflicts nil)
+                      (string= (patch-source tree merged)
+                               (patch-source tree (in-script-order (append ours theirs) script)))))))))
   (check-trials "trials: with no conflict, swapping the sides gives the same tree"
       (rng size :count 300 :max-size 40)
     (multiple-value-bind (base ours theirs) (random-sides rng size)
@@ -525,7 +528,20 @@ up to eight edits."
       (let ((theirs (nth-value 1 (random-source-pair rng size))))
         (multiple-value-bind (text conflicts count)
             (merge-source (source-text base) (source-text ours) (source-text theirs))
-          (and (stringp text) (eq (null conflicts) (zerop count))))))))
+          (all-true (stringp text) (eq (eq conflicts nil) (zerop count))))))))
+
+(define-group merge-helpers
+  (check "independent-halves keeps, on one side or the other, every edit that touches no other"
+         (every (lambda (seed)
+                  (multiple-value-bind (one two)
+                      (independent-halves (make-rng seed)
+                                          (script-edits (hand-script '(:replace (1 0) nil x)
+                                                                     '(:insert () (:at (1) 0) y)
+                                                                     '(:replace (2) nil z)
+                                                                     '(:insert () (:at () 3) w))))
+                    (equal (sort (mapcar #'edit-kind (append one two)) #'string<)
+                           '(:insert :insert :replace :replace))))
+                '(0 1 2 3 4 5 6 7))))
 
 ;;; GIT-MERGE.
 
@@ -606,14 +622,15 @@ return their names."
                       (list 0 (lines "x" "b" "y") '(:error)))))))
   (check "--help prints the usage, with status 0"
          (multiple-value-bind (out err status) (run-git-merge "--help")
-           (and (eql (search "Usage: cl-structural-diff-git --merge" out) 0) (string= err "") (eql status 0))))
+           (all-true (eql (search "Usage: cl-structural-diff-git --merge" out) 0) (string= err "")
+                     (eql status 0))))
   (check "a mistake in the words, or a marker size that isn't one, gives status 2 and the usage"
          (destructuring-bind (base ours theirs) (merge-files "(a)" "(a)" "(a)")
            (every (lambda (words)
                     (multiple-value-bind (out err status) (apply #'run-git-merge words)
-                      (and (string= out "") (eql status 2)
-                           (search "Usage: cl-structural-diff-git --merge" err))))
-                  (list '("--zdiff3" "a" "b" "c") (list base ours) (list base ours theirs "x")
+                      (all-true (string= out "") (eql status 2)
+                                (search "Usage: cl-structural-diff-git --merge" err))))
+                  (list '("--zdiff3" "a" "b" "c") '("--diff3") (list base ours) (list base ours theirs "x")
                         (list base ours theirs "0")
                         (list base ours theirs "7" "p" "1" "2" "3" "4")))))
   (check "a file that can't be read, or written, gives status 2"
@@ -627,11 +644,20 @@ return their names."
              (multiple-value-bind (out err status)
                  (run-git-merge base (namestring (checkout-file ".scratch/git/missing.lisp")) theirs)
                (declare (ignore out))
-               (and (eql status 2) (search "Can't read" err)
-                    (let* ((err-stream (make-string-output-stream))
-                           (status (git-merge (list base ours theirs)
-                                              :stream (make-broadcast-stream)
-                                              :error-stream err-stream
-                                              :path-parser parser)))
-                      (and (eql status 2)
-                           (search "Can't write" (get-output-stream-string err-stream))))))))))
+               (all-true (eql status 2) (search "Can't read" err)
+                         (let* ((err-stream (make-string-output-stream))
+                                (status (git-merge (list base ours theirs)
+                                                   :stream (make-broadcast-stream)
+                                                   :error-stream err-stream
+                                                   :path-parser parser)))
+                           (all-true (eql status 2)
+                                     (search "Can't write" (get-output-stream-string err-stream)))))))))
+  (check "a word of one or two characters is a file and not an option"
+         (multiple-value-bind (out err status) (run-git-merge "x" "y" "z")
+           (all-true (string= out "") (eql (search "cl-structural-diff-git: Can't read x" err) 0)
+                     (eql status 2))))
+  (check "text that isn't ASCII is written back in UTF-8"
+         (destructuring-bind (base ours theirs)
+             (merge-files (lines "(λ 1)" "(x)" "(′ 1)") (lines "(λ 2)" "(x)" "(′ 1)") (lines "(λ 1)" "(x)" "(′ 1 𝑥)"))
+           (all-true (eql (nth-value 2 (run-git-merge base ours theirs)) 0)
+                     (string= (file-text ours) (lines "(λ 2)" "(x)" "(′ 1 𝑥)"))))))

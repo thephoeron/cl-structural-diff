@@ -93,18 +93,12 @@ Returns NIL when no such restart is active."
        (= (length (node-children a)) (length (node-children b)))
        (every #'same-tree-p (node-children a) (node-children b))))
 
-(defun same-edit-p (a b mapping)
+(defun same-edit-p (a b)
   "True if the edit A of our side and the edit B of theirs do the same.
-MAPPING maps their inserts to ours, for a move that lands in one."
+They are edits that land in one gap, or that don't land, so their places
+are the same or both NIL."
   (and (eq (edit-kind a) (edit-kind b))
        (equal (edit-path a) (edit-path b))
-       (let ((pa (edit-place a))
-             (pb (edit-place b)))
-         (cond ((null pa) (null pb))
-               ((eq (first pa) :at) (equal pa pb))
-               (t (and (eq (first pb) :in)
-                       (eq (second pa) (gethash (second pb) mapping))
-                       (equal (cddr pa) (cddr pb))))))
        (let ((ta (edit-tree a))
              (tb (edit-tree b)))
          (if (eq (edit-kind a) :trivia)
@@ -171,7 +165,7 @@ their inserts mapped to ours; and a table of our edits that are shared."
                    (let ((as (landings ours key))
                          (bs (landings theirs key)))
                      (when (and (= (length as) (length bs))
-                                (every (lambda (a b) (same-edit-p a b mapping)) as bs))
+                                (every #'same-edit-p as bs))
                        (mapc #'mark as bs)))))))
       ;; The inserts and moves that land in gaps of the base first, so that
       ;; the inserts can be mapped before the moves into them are looked at.
@@ -182,7 +176,7 @@ their inserts mapped to ours; and a table of our edits that are shared."
       (dolist (b theirs)
         (unless (member (edit-kind b) '(:insert :move))
           (let ((a (find-if (lambda (a) (and (not (gethash a ours-shared))
-                                             (same-edit-p a b mapping)))
+                                             (same-edit-p a b)))
                             ours)))
             (when a (mark a b))))))
     (values shared mapping ours-shared)))
@@ -228,14 +222,12 @@ SHARED are the edits both sides made, and SIDES maps every edit to
                (loop for path in (if inclusive (ancestors start) (rest (ancestors start)))
                      do (let ((move nil))
                           (dolist (other (gethash path removed))
-                            (unless (eq other edit)
-                              (cond ((eq (edit-kind other) :move) (setf move other))
-                                    ((other-side-p other edit) (clash edit other))
-                                    ;; A move out of what its own side deletes
-                                    ;; goes with the delete.
-                                    ((and (eq (edit-kind edit) :move)
-                                          (eq (gethash other sides) (gethash edit sides)))
-                                     (join parents edit other)))))
+                            (cond ((eq (edit-kind other) :move) (setf move other))
+                                  ((other-side-p other edit) (clash edit other))
+                                  ;; Only a move is under what its own side
+                                  ;; deletes, and it goes with the delete.
+                                  ((eq (gethash other sides) (gethash edit sides))
+                                   (join parents edit other))))
                           (when move
                             ;; An edit under a node its own side moves goes
                             ;; with the move when the other side deletes or
@@ -418,13 +410,11 @@ kept."
                                                   :trivia (edit-tree trivia)
                                                   :children (coerce (node-children tree) 'list))
                                        (edit-shape other) (edit-provenance other)))))
+                  ;; No pair holds new layout that gives way: two new
+                  ;; layouts of one node conflict only where neither side
+                  ;; takes the node away.
                   (setf ours-only (remove trivia ours-only)
-                        theirs-only (remove trivia theirs-only))))
-              (let ((live (append ours-only theirs-only)))
-                (setf pairs (remove-if-not (lambda (pair)
-                                             (and (member (first pair) live)
-                                                  (member (second pair) live)))
-                                           pairs)))))
+                        theirs-only (remove trivia theirs-only))))))
           (dolist (pair pairs)
             (join parents (first pair) (second pair)))
           (dolist (pair pairs)
