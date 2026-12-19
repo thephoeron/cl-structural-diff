@@ -429,12 +429,29 @@ The release of M1 to M8: diff, patch, three-way merge and all four output
 targets for Common Lisp, at level 1, with a merge and its conflicts shown
 on all four output targets (F9.4, by Colin's amendment of D11).
 
+By Colin's request of 2026-12-19, M9 also publishes HTML example pages,
+separate for diffs and merges, "meaningful examples from the repo itself
+to show structural diffs and merges in action over real source-code",
+that "match the style and layout of the configured Jekyll theme". The
+site uses the "minimal" theme, as cl-isaac, baphomet and protocol-phi do
+(docs/_config.yml, set up with this plan change). M9 ends with a logo
+(F9.5).
+
 ### F9.1 Documentation
 
 - Write the README sections: what it is, a quick start, and what it does
   not do.
 - Write a guide to the tree model, edit scripts, merge and rendering.
 - Write the API reference with a docstring for every exported symbol.
+- Publish HTML example pages of diffs under docs/examples/, one page per
+  example, rendered by the library from real changes in this
+  repository's own history, and link them from the guide and the API
+  pages.
+- Give each example page the site's own layout: the theme's default
+  layout from its front matter, with the library's stylesheet, so the
+  page reads as part of the site and the diff keeps its marks.
+- Regenerate the example pages in CI and fail when they differ from the
+  committed files, so they never drift from the code.
 
 ### F9.2 Coverage evidence
 
@@ -462,9 +479,25 @@ Placed last in M9 by Colin's decision (D11, as amended).
 - Extend the checks of F8.5 to merges: every conflict shows on every
   output target, the HTML is well formed with compared text escaped, and
   the output is the same on every implementation.
+- Publish HTML example pages of merges beside the diff examples, by the
+  rules of F9.1, from real commits of this repository. Where its history
+  has no pair of commits that conflict, combine two real commits against
+  their common base, and say on the page how the pair was chosen.
 - Bring F9.1 to F9.3 up to date for it before Colin tags 0.1.0: the
   guide and API reference, the coverage evidence, and the results and
   release notes.
+
+### F9.5 A logo
+
+Placed at the end of M9 by Colin's request of 2026-12-19.
+
+- Draw Colin's idea, a stylized lowercase delta in parentheses, after the
+  lambda-in-parentheses logo used for Lisp, to convey "differential
+  forms" without being confused with it, and two or three other designs
+  beside it, as SVG and PNG like the logos of his other libraries. Colin
+  chooses.
+- Put the chosen logo on the site (the logo setting of
+  docs/_config.yml) and in the README before Colin tags 0.1.0.
 
 ## M10. Roadmap B1: the syntax definition language
 
