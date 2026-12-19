@@ -220,8 +220,10 @@ results of the run of 2026-12-19 for version 0.1.0, commit 97eb9b1:
 | CLISP | Ubuntu 24.04 | 2.49.93+ (Ubuntu 24.04 package) | 1114112 | passed, 669 of 669 checks; git command and merge driver passed |
 | CMUCL | Ubuntu 24.04 | 21f (common-lisp.net binary) | 65536 | passed, 669 of 669 checks; git command and merge driver passed |
 
-LispWorks is not in continuous integration. Both launchers can start it;
-it has not been run with LispWorks yet.
+LispWorks is not in continuous integration. The test suite passed, 669 of
+669 checks, with LispWorks Enterprise 8.1 on Windows, run by hand by the
+maintainer on 2026-12-19 at commit e717632. Both launchers can start
+LispWorks, but neither has been run with it yet.
 
 Branch coverage and the deliberate breaks are measured on SBCL only, and
 by hand; [docs/coverage.md](docs/coverage.md) has the details. For
