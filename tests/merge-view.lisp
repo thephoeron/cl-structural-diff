@@ -280,6 +280,12 @@ sides, each the base after up to four random edits."
                             (list 3 (format nil "<div class=\"csd-diff csd-merge csd-inline\" data-definition=\"common-lisp\" data-level=\"1\">~%<p class=\"csd-head\">Merged as Common Lisp at level 1 (layout): no changes.</p>~%<div class=\"csd-hunk\"><pre class=\"csd-text\">(a)</pre></div>~%</div>~%")))))))
 
 (define-group merge-target-checks
+  (check "the HTML of the merge of the fixtures is the same on every implementation"
+         (string= (render-merge-html (fixture-text "tests/fixtures/merge-base.lisp")
+                                     (fixture-text "tests/fixtures/merge-ours.lisp")
+                                     (fixture-text "tests/fixtures/merge-theirs.lisp")
+                                     :title "merge-ours.lisp and merge-theirs.lisp")
+                  (fixture-text "tests/fixtures/merge-html-expected.html")))
   (check "every output target of the example merge shows what its description says"
          (equal (list (example-merge #'check-merge-targets) (example-merge #'check-merge-targets :layout t))
                 '(nil nil)))

@@ -926,7 +926,8 @@
   "src/nodes.lisp"
   "(and (stringp b) (string= a b))"
   "(stringp b)"
-  ("nodes: node-equal: nodes with the same hash are still compared part by part"))
+  ("nodes: node-equal: nodes with the same hash are still compared part by part"
+   "merge-source: the same change on both sides is made once, and so is the same delete"))
  ("two strings are the same label whatever their case"
   "src/nodes.lisp"
   "(and (stringp b) (string= a b))"
@@ -3762,8 +3763,7 @@
   "src/merge.lisp"
   "(setf (gethash ra parents) rb)"
   "nil"
-  ("merge-scripts: an edit under a node the other side deletes conflicts, and so does a move out of it"
-   "merge-source: lines that both sides' versions of a conflict share are written once, outside the markers"))
+  ("merge-scripts: an edit under a node the other side deletes conflicts, and so does a move out of it"))
  ("gaps of the base are not shared"
   "src/merge.lisp"
   "(share-gaps :at)
@@ -3771,7 +3771,7 @@
   ""
   ("merge-scripts: two sides that land the same things in one gap, in the same order, land them once"
    "merge-scripts: a move into an insert both sides made, by one side only, is taken"
-   "merge-properties: trials: a source merge against an unchanged side, or of two identical sides, gives that side's text"))
+   "merge-properties: trials: merging two identical changes gives the change, with no conflict"))
  ("gaps in inserts are not shared"
   "src/merge.lisp"
   "(share-gaps :in)
@@ -4382,12 +4382,13 @@
   "(if (null conflicts)
             (values (patch-source tree (diff-source tree ours)) '() 0)"
   ("merge-source: edits to different forms merge, and the rest is kept as it was"
-   "merge-source: an unwrap on one side and an edit inside on the other merge"))
+   "merge-source: an unwrap on one side and an edit inside on the other merge"
+   "merge-properties: trials: a source merge against an unchanged side, or of two identical sides, gives that side's text"))
  ("an edit both sides made is taken twice"
   "src/merge.lisp"
   "(when (eq (gethash edit wanted) t)"
   "(when (gethash edit wanted)"
-  ("merge-source: the same change on both sides is made once, and so is the same delete"))
+  ("merge-scripts: an edit both sides made the same way is taken once"))
  ("every two replaces fall back"
   "src/merge.lisp"
   "(eq (provenance-fallback (edit-provenance b)) :over-budget))
@@ -5007,7 +5008,8 @@
                                                (:ours :theirs)"
   "(:kept :theirs)
                                                (:ours :theirs)"
-  ("merge-views: render-merge-html marks each change with its side, and links the parts of each conflict"))
+  ("merge-views: render-merge-html marks each change with its side, and links the parts of each conflict"
+   "merge-target-checks: the HTML of the merge of the fixtures is the same on every implementation"))
  ("every part of a conflict takes the id of the kept lines"
   "src/html.lisp"
   "(write-escaped (conflict-id what part) stream)"

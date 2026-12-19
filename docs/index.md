@@ -30,6 +30,7 @@ the others export, so code that uses the library needs only that one.
 | [The git command](git.md) | `cl-structural-diff/git` | The command git calls as an external diff and as a merge driver, and git difftool's command, with their setup on Linux, macOS and Windows. |
 | [Testing](testing.md) | `cl-structural-diff/tests`, `cl-structural-diff/harness`, `cl-structural-diff/generators` | The harness, the generators of trees, edits and source text, the runner, the coverage script, the deliberate-break script, the measure against the tree edit distance, the round trip and the source diff over Quicklisp, the git command under real git, and merges replayed from real repositories. |
 
+[Coverage](coverage.md) says what the tests cover, and
 [Examples](examples/index.md) shows diffs and merges of this
 repository's own Lisp files, as the library shows them in HTML.
 

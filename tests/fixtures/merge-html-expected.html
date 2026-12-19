@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>merge-ours.lisp and merge-theirs.lisp</title>
+<style>
+.csd-diff { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px; color: #1f2328; background: #ffffff; }
+.csd-head { font-family: system-ui, sans-serif; margin: 0 0 0.5em; }
+.csd-hunk { margin: 0 0 1em; }
+.csd-hunk-head { margin: 0; padding: 0 0.5em; color: #57606a; background: #ddf4ff; }
+.csd-text { margin: 0; padding: 0.5em; white-space: pre-wrap; tab-size: 8; }
+.csd-change { text-decoration: none; border-radius: 2px; }
+.csd-delete { color: #82071e; background: #ffebe9; text-decoration: line-through; }
+.csd-insert { color: #116329; background: #dafbe1; }
+.csd-move-from, .csd-move-to { color: #0550ae; background: #ddf4ff; }
+.csd-move-from { text-decoration: line-through; }
+.csd-wrap, .csd-unwrap { color: #6639ba; background: #fbefff; }
+.csd-unwrap { text-decoration: line-through; }
+.csd-layout { background: #fff8c5; }
+.csd-change[data-side]::after { content: attr(data-side); font-size: 0.6em;
+  vertical-align: super; opacity: 0.75; }
+.csd-conflict { background: #fff1e5; }
+.csd-conflict-label { color: #953800; font-weight: bold; text-decoration: none; }
+.csd-link { text-decoration: none; color: inherit; }
+.csd-link::before { content: attr(data-label); font-size: 0.75em; vertical-align: super; }
+.csd-side-by-side { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.csd-side-by-side td { vertical-align: top; white-space: pre-wrap; tab-size: 8;
+  padding: 0 0.5em; width: 50%; }
+.csd-side-by-side td.csd-base { border-right: 1px solid #d0d7de; }
+@media (prefers-color-scheme: dark) {
+  .csd-diff { color: #e6edf3; background: #0d1117; }
+  .csd-hunk-head { color: #9198a1; background: #121d2f; }
+  .csd-delete { color: #ffdcd7; background: #67060c; }
+  .csd-insert { color: #aff5b4; background: #033a16; }
+  .csd-move-from, .csd-move-to { color: #cae8ff; background: #0c2d6b; }
+  .csd-wrap, .csd-unwrap { color: #e2d4fd; background: #3c1e70; }
+  .csd-layout { background: #4b3b00; }
+  .csd-conflict { background: #3d2100; }
+  .csd-conflict-label { color: #ffa657; }
+  .csd-side-by-side td.csd-base { border-right-color: #3d444d; }
+}
+</style>
+</head>
+<body>
+<div class="csd-diff csd-merge csd-inline" data-definition="common-lisp" data-level="1">
+<p class="csd-head">Merged as Common Lisp at level 1 (layout): 3 changes from ours, 4 changes from theirs and 1 conflict.</p>
+<div class="csd-hunk"><p class="csd-hunk-head">@@ -1,10 +1,10 @@</p><pre class="csd-text">;;;; The base of the merge that CI runs through the launcher on each Lisp.
+
+<span class="csd-conflict csd-conflict-kept" id="csd-x1-kept" data-conflict="1"><a class="csd-conflict-label" href="#csd-x1-ours" data-conflict="1">[?1 kept
+</a><ins class="csd-change csd-move-to csd-kind-move" id="csd-c1-to" data-change="1" data-kind="move" data-level="1" data-group="move-1" data-definition="common-lisp" data-side="ours"><a class="csd-link" href="#csd-c1-from" data-label="1"></a>(defparameter *limit* 10)</ins>
+</span><span class="csd-conflict csd-conflict-ours" id="csd-x1-ours" data-conflict="1"><a class="csd-conflict-label" href="#csd-x1-theirs" data-conflict="1">|?1 ours
+</a>(defparameter *limit* 20)
+</span><span class="csd-conflict csd-conflict-theirs" id="csd-x1-theirs" data-conflict="1"><a class="csd-conflict-label" href="#csd-x1-kept" data-conflict="1">|?1 theirs
+</a>(defparameter *limit* 30)
+<a class="csd-conflict-label" href="#csd-x1-kept" data-conflict="1">?1]
+</a></span>
+(defun area (shape)
+  (* (width shape) (<del class="csd-change csd-delete csd-kind-replace" id="csd-c3" data-change="3" data-kind="replace" data-level="1" data-definition="common-lisp" data-side="theirs">height</del><ins class="csd-change csd-insert csd-kind-replace" data-change="3" data-kind="replace" data-level="1" data-definition="common-lisp" data-side="theirs">depth</ins> shape)))
+
+(defun greet (<del class="csd-change csd-delete csd-kind-replace" id="csd-c4" data-change="4" data-kind="replace" data-level="1" data-definition="common-lisp" data-side="ours">name</del><ins class="csd-change csd-insert csd-kind-replace" data-change="4" data-kind="replace" data-level="1" data-definition="common-lisp" data-side="ours">who</ins>) (format nil <del class="csd-change csd-delete csd-kind-replace" id="csd-c5" data-change="5" data-kind="replace" data-level="1" data-definition="common-lisp" data-side="theirs">&quot;Hello, ~A&quot;</del><ins class="csd-change csd-insert csd-kind-replace" data-change="5" data-kind="replace" data-level="1" data-definition="common-lisp" data-side="theirs">&quot;Hi, ~A!&quot;</ins> <del class="csd-change csd-delete csd-kind-replace" id="csd-c6" data-change="6" data-kind="replace" data-level="1" data-definition="common-lisp" data-side="ours">name</del><ins class="csd-change csd-insert csd-kind-replace" data-change="6" data-kind="replace" data-level="1" data-definition="common-lisp" data-side="ours">who</ins>))
+
+(defun λ-id (<del class="csd-change csd-delete csd-kind-replace" id="csd-c7" data-change="7" data-kind="replace" data-level="1" data-definition="common-lisp" data-side="theirs">x</del><ins class="csd-change csd-insert csd-kind-replace" data-change="7" data-kind="replace" data-level="1" data-definition="common-lisp" data-side="theirs">y</ins>) <del class="csd-change csd-delete csd-kind-replace" id="csd-c8" data-change="8" data-kind="replace" data-level="1" data-definition="common-lisp" data-side="theirs">x</del><ins class="csd-change csd-insert csd-kind-replace" data-change="8" data-kind="replace" data-level="1" data-definition="common-lisp" data-side="theirs">y</ins>)
+
+<del class="csd-change csd-move-from csd-kind-move" id="csd-c1-from" data-change="1" data-kind="move" data-level="1" data-group="move-1" data-definition="common-lisp" data-side="ours"><a class="csd-link" href="#csd-c1-to" data-label="1"></a>(defparameter *limit* 10)</del>
+</pre></div>
+</div>
+</body>
+</html>
