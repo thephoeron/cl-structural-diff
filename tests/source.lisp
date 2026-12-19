@@ -406,7 +406,7 @@ decoded, or NIL when there is no error."
                   (= (char-code (char text 0)) #xFEFF)
                   (equal (first (getf (node-trivia tree) :before))
                          (list :byte-order-mark (string (code-char #xFEFF))))
-                  (null (getf (node-trivia defun) :before))
+                  (eq nil (getf (node-trivia defun) :before))
                   (equal (outline (aref (node-children defun) 2))
                          (list :list nil (list :symbol (string-of-code-points #x1D465))))
                   (equal (node-source-range defun) '(125 163 4 0 6 10))

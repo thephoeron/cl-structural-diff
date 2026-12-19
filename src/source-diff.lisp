@@ -619,7 +619,7 @@ a change of layout alone is shown."
 (defun gaps-clear-p (landings parent from to allowed)
   "True if what lands in the gaps of the occurrence PARENT from FROM to
 TO, by the table LANDINGS, is all in the list ALLOWED."
-  (loop for gap from (min from to) to (max from to)
+  (loop for gap from from to to
         always (subsetp (gethash (list :at parent gap) landings) allowed)))
 
 (defun gone-between-p (removed parent gap first last)
@@ -631,54 +631,39 @@ moved away, by the table REMOVED: a replaced child stays in its place."
                          (and edit (edit-kind edit)))
                        '(:delete :move))))
 
-(defun wrap-shown (root edit edits landings removed)
+(defun wrap-shown (root edit landings removed)
   "The edits of the wrap EDIT, an insert of shape :WRAP, when it can be
 shown as such: the insert and its moves; or NIL."
-  (let* ((place (edit-place edit))
-         (moves (gethash (list :in edit '() 0) landings)))
-    (when (and (eq (edit-shape edit) :wrap)
-               (eq (first place) :at)
-               (zerop (length (node-children (edit-tree edit))))
-               (not (eq (node-kind (edit-tree edit)) :dotted-list))
-               moves
-               (every (lambda (move) (and (eq (edit-kind move) :move) (member move edits)))
-                      moves))
-      (let* ((parent (occ-at root (second place)))
-             (gap (third place))
+  (let ((moves (gethash (list :in edit '() 0) landings)))
+    (when (and moves (zerop (length (node-children (edit-tree edit)))))
+      (let* ((parent (occ-at root (second (edit-place edit))))
+             (gap (third (edit-place edit)))
              (sources (mapcar (lambda (move) (occ-at root (edit-path move))) moves))
-             (first-index (occ-index (first sources))))
+             (first (occ-index (first sources)))
+             (last (+ first (length sources) -1)))
         (when (and (loop for source in sources
-                         for index from first-index
+                         for index from first
                          always (and (eq (occ-parent source) parent)
                                      (= (occ-index source) index)))
-                   (gaps-clear-p landings parent gap first-index (list edit))
-                   (gone-between-p removed parent gap first-index
-                                   (+ first-index (length sources) -1))
-                   (gaps-clear-p landings parent first-index (+ first-index (length sources))
-                                 (list edit)))
+                   (gaps-clear-p landings parent (min gap first) (max gap (1+ last)) (list edit))
+                   (gone-between-p removed parent gap first last))
           (cons edit moves))))))
 
 (defun unwrap-shown (root edit landings removed)
   "The edits of the unwrap EDIT, a delete of shape :UNWRAP, when it can be
 shown as such: the delete and its moves; or NIL."
   (let* ((occ (occ-at root (edit-path edit)))
-         (children (coerce (occ-children occ) 'list))
-         (moves (mapcar (lambda (child) (gethash child removed)) children))
-         (place (and (first moves) (edit-place (first moves)))))
-    (when (and (eq (edit-shape edit) :unwrap)
-               children
-               (not (eq (node-kind (occ-node occ)) :dotted-list))
-               (every (lambda (move)
-                        (and move (eq (edit-kind move) :move) (equal (edit-place move) place)))
-                      moves)
+         (parent (occ-parent occ))
+         (index (occ-index occ))
+         (moves (map 'list (lambda (child) (gethash child removed)) (occ-children occ)))
+         (place (and (first moves) (edit-place (first moves))))
+         (gap (third place)))
+    (when (and (not (eq (node-kind (occ-node occ)) :dotted-list))
                (eq (first place) :at)
-               (eq (occ-at root (second place)) (occ-parent occ))
-               (equal (gethash (list :at (occ-parent occ) (third place)) landings) moves)
-               (gaps-clear-p landings (occ-parent occ) (third place) (occ-index occ) moves)
-               (gaps-clear-p landings (occ-parent occ) (third place) (1+ (occ-index occ)) moves)
-               (gone-between-p removed (occ-parent occ) (third place) (occ-index occ) (occ-index occ))
-               (loop for gap from 0 to (length children)
-                     never (gethash (list :at occ gap) landings)))
+               (equal (second place) (occ-path parent))
+               (equal (gethash (list :at parent gap) landings) moves)
+               (gaps-clear-p landings parent (min gap index) (max gap (1+ index)) moves)
+               (gone-between-p removed parent gap index index))
       (cons edit moves))))
 
 (defun shown-shapes (root edits landings removed)
@@ -688,7 +673,7 @@ as such, each with the insert or the delete of its shape."
     (dolist (edit edits)
       (let ((parts (case (edit-kind edit)
                      (:insert (and (eq (edit-shape edit) :wrap)
-                                   (wrap-shown root edit edits landings removed)))
+                                   (wrap-shown root edit landings removed)))
                      (:delete (and (eq (edit-shape edit) :unwrap)
                                    (unwrap-shown root edit landings removed))))))
         (dolist (part parts)
@@ -786,9 +771,6 @@ among them, by MODE."
                        (list t nil (lambda () (emit-occ child :old styles change))))
                       ((eq child (first sources))
                        (list t t (lambda () (emit-wrap shape sources mode styles change)))))))
-             ;; A child of an unwrap shown as such is shown with it.
-             ((and shape (eq kind :move))
-              nil)
              ((and shape (eq kind :delete))
               (list t t (lambda () (emit-unwrap child edit mode styles change))))
              (t

@@ -29,9 +29,7 @@
            (walk-markers part function)))
         ((consp object)
          (walk-markers (car object) function)
-         (walk-markers (cdr object) function))
-        ((and (vectorp object) (not (stringp object)))
-         (map nil (lambda (part) (walk-markers part function)) object))))
+         (walk-markers (cdr object) function))))
 
 (defun marker-kinds (kind)
   "The kinds of marker that show a change of KIND in the marker tree."
@@ -66,97 +64,100 @@
         (change-number change)
         (attribute-text (change-kind change))))
 
-(defun check-output-targets (base script &key layout)
+(defun check-output-targets (base script &key layout (markers #'render-markers)
+                                              (text #'render-source-diff) (ranges #'source-changes)
+                                              (html #'render-html))
   "Check that every output target shows SCRIPT, an edit script or a list
 of edits, on the source BASE, a string or a tree READ-SOURCE made, as its
 description says: that the marker tree, the text view, the ranges and the
 HTML each name the definition and the level; that each change shows on
 each of them as its kind, its layout only when LAYOUT is true; and that
 without LAYOUT, a diff whose changes are all of layout shows no change on
-any of them.  The result is a list of what failed, each a property list
-(:target target :change number :problem problem), or NIL when nothing
-did.  An error of type EDIT-ERROR is signalled when the edits don't fit
-BASE, and one of type STRUCTURAL-DIFF-TYPE-ERROR when BASE is not source."
+any of them.  The targets are made by MARKERS, TEXT, RANGES and HTML,
+which take the arguments RENDER-MARKERS, RENDER-SOURCE-DIFF,
+SOURCE-CHANGES and RENDER-HTML take, and are those functions unless
+given, so that a renderer of a later target can be checked the same way.
+The result is a list of what failed, each a property list (:target
+target :change number :problem problem), with the problem :HEAD,
+:MISSING, :EXTRA or :LAYOUT-SHOWN, or NIL when nothing did.  An error of
+type EDIT-ERROR is signalled when the edits don't fit BASE, and one of
+type STRUCTURAL-DIFF-TYPE-ERROR when BASE is not source."
   (let* ((description (source-description base script))
          (definition (description-definition description))
          (level (description-level description))
          (changes (description-changes description))
-         (shown (remove-if (lambda (change) (and (eq (change-kind change) :layout) (not layout)))
-                           changes))
-         (markers (render-markers base script :trivia t))
-         (text (render-source-diff base script :context nil :layout layout))
-         (body (subseq text (1+ (position #\Newline text))))
-         (ranges (multiple-value-list (source-changes base script :layout layout)))
-         (html (render-html base script :page nil :context nil :layout layout))
+         (summary (summary description layout))
+         (tree (funcall markers base script :trivia t))
+         (view (funcall text base script :context nil :layout layout))
+         (head (subseq view 0 (position #\Newline view)))
+         (body (subseq view (min (length view) (1+ (length head)))))
+         (listed (multiple-value-list (funcall ranges base script :layout layout)))
+         (page (funcall html base script :page nil :context nil :layout layout))
+         (elements (html-elements page))
+         (kinds '())
+         (expected '())
          (problems '()))
     (flet ((problem (target problem &optional change)
              (push (list :target target :change (and change (change-number change)) :problem problem)
                    problems)))
-      ;; The head of each.
-      (unless (and (eq (getf (rest markers) :definition) definition)
-                   (eql (getf (rest markers) :level) level))
+      ;; The head of each names the definition and the level.
+      (unless (equal (ldiff tree (nthcdr 5 tree)) (list :diff :definition definition :level level))
         (problem :marker-tree :head))
-      (unless (string= (subseq text 0 (position #\Newline text)) (summary description layout))
+      (unless (string= head summary)
         (problem :text :head))
-      (unless (equal (second ranges) (list :definition definition :level level))
+      (unless (equal (second listed) (list :definition definition :level level))
         (problem :ranges :head))
-      (unless (and (search (format nil "data-level=\"~A\"" (attribute-text level)) html)
-                   (or (null definition)
-                       (search (format nil "data-definition=\"~A\"" (attribute-text definition)) html))
-                   (search (with-output-to-string (out)
-                             (write-escaped (summary description layout) out))
-                           html))
+      (unless (search (with-output-to-string (out)
+                        (format out "data-level=\"~A\">~%<p class=\"csd-head\">" (attribute-text level))
+                        (write-escaped summary out))
+                      page)
         (problem :html :head))
-      ;; Each change.
-      (let ((kinds '())
-            (elements (html-elements html))
-            (expected '()))
-        (walk-markers markers (lambda (marker) (push (marker-kind marker) kinds)))
-        (dolist (part (description-parts description))
-          (let ((marks (html-marks part layout)))
-            (unless (eq marks :hidden)
-              (dolist (mark marks)
-                (pushnew (cons (car mark) (cdr mark)) expected :test #'equal)))))
-        (dolist (change shown)
-          (let ((kind (change-kind change)))
-            ;; The marker tree shows the changes of edits; a dot or a
-            ;; space put in by the view has none.
-            (when (and (change-edits change)
-                       (not (subsetp (marker-kinds kind) kinds)))
-              (problem :marker-tree :missing change))
-            (unless (find-if (lambda (entry)
-                               (and (eq (getf entry :kind) kind)
-                                    (equal (getf entry :group) (change-group change))
-                                    (eql (getf entry :level) (change-level change))))
-                             (first ranges))
-              (problem :ranges :missing change))
-            (loop for (mark . owner) in expected
-                  when (eq owner change)
-                    do (unless (member (html-element mark change) elements :test #'equal)
-                         (problem :html :missing change))
-                       (unless (search (open-mark (cons (case mark
-                                                          (:layout-old :delete)
-                                                          (:layout-new :insert)
-                                                          (t mark))
-                                                        (second (change-group change)))
-                                                  nil)
-                                       body)
-                         (problem :text :missing change)))))
-        (unless (subsetp elements
-                         (loop for (mark . change) in expected
-                               collect (html-element mark change))
-                         :test #'equal)
-          (problem :html :extra)))
+      ;; Each change shows as its kind.
+      (walk-markers tree (lambda (marker) (push (marker-kind marker) kinds)))
+      (dolist (part (description-parts description))
+        (let ((marks (html-marks part layout)))
+          (unless (eq marks :hidden)
+            (dolist (mark marks)
+              (pushnew mark expected :test #'equal)))))
+      (dolist (change (remove-if (lambda (change) (and (eq (change-kind change) :layout) (not layout)))
+                                 changes))
+        ;; The marker tree shows the changes of edits; a dot or a space
+        ;; put in by the view has none.
+        (when (and (change-edits change)
+                   (not (subsetp (marker-kinds (change-kind change)) kinds)))
+          (problem :marker-tree :missing change))
+        (unless (member (list (change-kind change) (change-group change) (change-level change))
+                        (first listed)
+                        :test (lambda (wanted entry)
+                                (equal wanted (list (getf entry :kind) (getf entry :group)
+                                                    (getf entry :level)))))
+          (problem :ranges :missing change))
+        (loop for (mark . owner) in expected
+              when (eq owner change)
+                do (unless (member (html-element mark change) elements :test #'equal)
+                     (problem :html :missing change))
+                   (unless (search (open-mark (cons (case mark
+                                                      (:layout-old :delete)
+                                                      (:layout-new :insert)
+                                                      (t mark))
+                                                    (second (change-group change)))
+                                              nil)
+                                   body)
+                     (problem :text :missing change))))
+      (unless (subsetp elements (loop for (mark . change) in expected
+                                      collect (html-element mark change))
+                       :test #'equal)
+        (problem :html :extra))
       ;; What the level sets aside shows only on request.
       (when (and (not layout) (every (lambda (change) (eq (change-kind change) :layout)) changes))
         (unless (string= body (side-text (view base script) #'in-target-p))
           (problem :text :layout-shown))
-        (when (search "class=\"csd-change" html)
+        (when elements
           (problem :html :layout-shown))
-        (when (first ranges)
+        (when (first listed)
           (problem :ranges :layout-shown))
         (let ((any nil))
-          (walk-markers (render-markers base script)
+          (walk-markers (funcall markers base script)
                         (lambda (marker) (declare (ignore marker)) (setf any t)))
           (when any
             (problem :marker-tree :layout-shown)))))

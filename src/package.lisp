@@ -164,7 +164,7 @@ writes the tree back to the same text.")
                 #:diff #:edit-kind #:edit-path #:edit-place #:edit-tree #:edit-shape
                 #:edit-list #:check-node #:prepare)
   (:import-from #:cl-structural-diff/matching
-                #:occ-at #:occ-node #:occ-children #:occ-index #:occ-parent)
+                #:occ-at #:occ-node #:occ-children #:occ-index #:occ-parent #:occ-path)
   (:export #:top-level-key
            #:diff-source
            #:patch-source)

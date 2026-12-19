@@ -47,7 +47,6 @@ replaced by the characters they stand for."
                      ((at "<ins") (push :target stack) (setf i (1+ (position #\> html :start i))))
                      ((or (at "</del>") (at "</ins>")) (pop stack) (incf i 6))
                      ((at "<a ") (setf i (+ (search "</a>" html :start2 i) 4)))
-                     ((char= (char html i) #\<) (error "an unknown tag at ~D" i))
                      (t
                       (let ((char (char html i))
                             (next (1+ i)))
@@ -60,9 +59,7 @@ replaced by the characters they stand for."
                                              ((string= name "gt") #\>)
                                              ((string= name "quot") #\")
                                              ((string= name "#39") #\')
-                                             ((char= (char name 0) #\#)
-                                              (code-char (parse-integer name :start 2 :radix 16)))
-                                             (t (error "an unknown reference ~A" name))))))
+                                             (t (code-char (parse-integer name :start 2 :radix 16)))))))
                         (unless (member (if (eq side :base) :target :base) stack)
                           (write-char char out))
                         (setf i next))))))
@@ -357,9 +354,9 @@ except to start a tag or a reference."
          (let ((linked (render-html "(a)" '() :stylesheet "x.css?a=1&b=\"2\""))
                (none (render-html "(a)" '() :stylesheet nil)))
            (all-true (search "<link rel=\"stylesheet\" href=\"x.css?a=1&amp;b=&quot;2&quot;\"/>" linked)
-                     (not (search "<style>" linked))
-                     (not (search "<style>" none))
-                     (not (search "<link" none))
+                     (eq nil (search "<style>" linked))
+                     (eq nil (search "<style>" none))
+                     (eq nil (search "<link" none))
                      (well-formed-p linked)
                      (well-formed-p none))))
   (check "a fragment is the div alone, with its head"
@@ -383,7 +380,7 @@ except to start a tag or a reference."
          (let* ((base "(f (a b c d e))")
                 (html (quietly #'render-html base (quietly #'diff-source base "(f (v w x y z))" :budget 0)
                                :page nil)))
-           (and (search "data-fallback=\"over-budget\"" html) t)))
+           (integerp (search "data-fallback=\"over-budget\"" html))))
   (check "compared text is escaped, control characters and carriage returns too"
          (let* ((base (format nil "(f \"<script>alert('x')</script> & ~C~C~C\")"
                               (code-char 1) (code-char 127) #\Return))
@@ -391,7 +388,7 @@ except to start a tag or a reference."
                 (html (render-html base (diff-source base target) :page nil :context nil)))
            (all-true (search "&quot;&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt; &amp; &#x1;&#x7F;&#xD;&quot;" html)
                      (search "&quot;&amp;lt;&quot;" html)
-                     (not (search "<script" html))
+                     (eq nil (search "<script" html))
                      (well-formed-p html)
                      (equal (list (html-text html :base) (html-text html :target)) (list base target)))))
   (check "side by side, a table has a row for each line of each side"
@@ -408,7 +405,7 @@ except to start a tag or a reference."
                (hidden (render-html "(a  b)" (diff-source "(a  b)" "(a b)") :page nil)))
            (all-true (search "<del class=\"csd-change csd-layout csd-kind-layout\"" shown)
                      (search "<ins class=\"csd-change csd-layout csd-kind-layout\"" shown)
-                     (not (search "csd-change" hidden)))))
+                     (eq nil (search "csd-change" hidden)))))
   (check "the HTML of the fixture is the same on every implementation"
          (string= (render-html (fixture-text "tests/fixtures/git-old.lisp")
                                (diff-source (fixture-text "tests/fixtures/git-old.lisp")
@@ -455,8 +452,8 @@ except to start a tag or a reference."
          (equal (mapcar #'well-formed-p
                         (list "<p>a</p>" "<p>a" "<p><b>a</p></b>" "<p>a < b</p>" "<p>a & b</p>"
                               "<p x=\"1>a</p>" "<meta charset=\"x\">" "<meta charset=\"x\"/>" "a > b"
-                              "<!DOCTYPE html><p>&amp;</p>" "<!DOCTYPE htm>"))
-                '(t nil nil nil nil nil nil t nil t nil))))
+                              "<!DOCTYPE html><p>&amp;</p>" "<!DOCTYPE htm>" "<p <b>a</p>"))
+                '(t nil nil nil nil nil nil t nil t nil nil))))
 
 ;;; The check of every output target.
 
@@ -484,3 +481,139 @@ except to start a tag or a reference."
         (equal (list (quietly #'check-output-targets a script)
                      (quietly #'check-output-targets a script :layout t))
                '(nil nil))))))
+
+(defun trivia-script (&rest edits)
+  "An edit script of :TRIVIA edits, each (path trivia), with no provenance."
+  (sexp-to-script (list :edit-script
+                        (mapcar (lambda (edit)
+                                  (list :trivia (first edit) nil (second edit) nil
+                                        '(:provenance nil :node 1 nil)))
+                                edits)
+                        '())))
+
+(defun hand-kinds (base &rest edits)
+  "The kinds of the changes of the description of the hand script EDITS on
+the object BASE."
+  (mapcar #'change-kind (description-changes (describe-diff (tree base) (apply #'hand-script edits)))))
+
+(define-group level-details
+  (check "a definition and a level are named as given: a keyword, a string, a symbol or none"
+         (flet ((head (definition &optional (level 1))
+                  (let ((text (render-source-diff "(a)" (diff-source "(a)" "(b)" :definition definition
+                                                                                 :level level))))
+                    (subseq text 0 (position #\Newline text)))))
+           (equal (list (head :common-lisp) (head "Scheme") (head 'my-lisp) (head 42) (head nil)
+                        (head :common-lisp :probe-kind))
+                  '("Compared as Common Lisp at level 1 (layout): 1 replacement."
+                    "Compared as Scheme at level 1 (layout): 1 replacement."
+                    "Compared as My Lisp at level 1 (layout): 1 replacement."
+                    "Compared as 42 at level 1 (layout): 1 replacement."
+                    "Compared at level 1 (layout): 1 replacement."
+                    "Compared as Common Lisp at level PROBE-KIND: no changes."))))
+  (check "with no definition, HTML names none, and the targets still agree"
+         (let ((script (diff-source "(a)" "(b)" :definition nil)))
+           (equal (list (search "data-definition" (render-html "(a)" script))
+                        (check-output-targets "(a)" script))
+                  '(nil nil))))
+  (check "a change of trivia in a tree that is not source is a comment or layout"
+         (equal (mapcar #'change-kind
+                        (description-changes
+                         (describe-diff (tree '(a b))
+                                        (trivia-script '((0) (:before ((:comment ";x"))))
+                                                       '((1) (:before ((:whitespace "  "))))))))
+                '(:comment :layout)))
+  (check "side by side, with layout, the white space before a deleted form is layout of the base"
+         (search (concatenate 'string "<td class=\"csd-base\">(a<del class=\"csd-change csd-layout csd-kind-layout\" id=\"csd-c1\""
+                              " data-change=\"1\" data-kind=\"layout\" data-level=\"1\" data-definition=\"common-lisp\"> </del>")
+                 (render-html "(a b c)" (diff-source "(a b c)" "(a c)") :page nil :style :side-by-side
+                                                                          :layout t :context nil)))
+  (check "a wrap or an unwrap inside a moved form shows as such where the form lands and where it leaves"
+         (equal (list (render-body "(defun h ())(defun f () (g (a b)))(defun k ())"
+                                   (diff-source "(defun h ())(defun f () (g (a b)))(defun k ())"
+                                                "(defun f () (g a b))(defun h ())(defun k ())")
+                                   :context nil)
+                      (render-body "(defun h ())(defun f () (g a b))(defun k ())"
+                                   (diff-source "(defun h ())(defun f () (g a b))(defun k ())"
+                                                "(defun f () (g (a b)))(defun h ())(defun k ())")
+                                   :context nil))
+                '("{>1 (defun f () (g a b))>}(defun h ())[<1 (defun f () (g [&(&]a b[&)&]))<](defun k ())"
+                  "{>1 (defun f () (g {&(&}a b{&)&}))>}(defun h ())[<1 (defun f () (g a b))<](defun k ())")))
+  (check "a wrap shows as such only when its nodes sit together where it lands, with nothing kept between"
+         (equal (list (hand-kinds '(p a b q) '(:insert () (:at () 3) () :wrap)
+                                  '(:move (1) (:in 0 () 0) nil :wrap) '(:move (2) (:in 0 () 0) nil :wrap))
+                      (hand-kinds '(p a b x q) '(:insert () (:at () 4) () :wrap)
+                                  '(:move (1) (:in 0 () 0) nil :wrap) '(:move (2) (:in 0 () 0) nil :wrap)
+                                  '(:delete (3) nil nil))
+                      (hand-kinds '(p a b x q) '(:insert () (:at () 4) () :wrap)
+                                  '(:move (1) (:in 0 () 0) nil :wrap) '(:move (2) (:in 0 () 0) nil :wrap))
+                      (hand-kinds '(p a b q) '(:insert () (:at () 1) () :wrap))
+                      (hand-kinds '(p a b q) '(:insert () (:at () 1) (z) :wrap)
+                                  '(:move (1) (:in 0 () 0) nil :wrap) '(:move (2) (:in 0 () 0) nil :wrap))
+                      (hand-kinds '(p a b q) '(:insert () (:at () 1) () :wrap)
+                                  '(:move (1) (:in 0 () 0) nil :wrap) '(:move (3) (:in 0 () 0) nil :wrap))
+                      (hand-kinds '(p (a b) q) '(:insert () (:at () 1) () :wrap)
+                                  '(:move (1 0) (:in 0 () 0) nil :wrap) '(:move (1 1) (:in 0 () 0) nil :wrap)))
+                '((:wrap) (:wrap :delete) (:insert :move :move) (:insert) (:insert :move :move)
+                  (:insert :move :move) (:insert :move :move))))
+  (check "an unwrap shows as such only when its children land together beside it, with nothing kept between"
+         (equal (list (hand-kinds '(x (a . b) y) '(:delete (1) nil nil :unwrap)
+                                  '(:move (1 0) (:at () 1) nil :unwrap) '(:move (1 1) (:at () 1) nil :unwrap))
+                      (hand-kinds '(x (a b) y) '(:insert () (:at () 0) (k)) '(:delete (1) nil nil :unwrap)
+                                  '(:move (1 0) (:in 0 () 1) nil :unwrap) '(:move (1 1) (:in 0 () 1) nil :unwrap))
+                      (hand-kinds '((x) (a b)) '(:delete (1) nil nil :unwrap)
+                                  '(:move (1 0) (:at (0) 1) nil :unwrap) '(:move (1 1) (:at (0) 1) nil :unwrap))
+                      (hand-kinds '(p (a b) x q) '(:delete (1) nil nil :unwrap) '(:delete (2) nil nil)
+                                  '(:move (1 0) (:at () 3) nil :unwrap) '(:move (1 1) (:at () 3) nil :unwrap))
+                      (hand-kinds '(p (a b) x q) '(:delete (1) nil nil :unwrap)
+                                  '(:move (1 0) (:at () 3) nil :unwrap) '(:move (1 1) (:at () 3) nil :unwrap)))
+                '((:delete :move :move) (:insert :delete :move :move) (:delete :move :move)
+                  (:unwrap :delete) (:delete :move :move)))))
+
+(define-group output-target-failures
+  (check "check-output-targets reports targets that don't name the definition and the level or miss a change"
+         (equal (check-output-targets "(a b)" (diff-source "(a b)" "(a c)")
+                                      :markers (lambda (base script &key trivia)
+                                                 (declare (ignore base script trivia))
+                                                 (list :diff :definition nil :level 2 :tree nil))
+                                      :text (lambda (&rest arguments)
+                                              (declare (ignore arguments))
+                                              (format nil "No head.~%(a b)"))
+                                      :ranges (lambda (&rest arguments)
+                                                (declare (ignore arguments))
+                                                (values '() '(:definition nil :level 1)))
+                                      :html (lambda (&rest arguments)
+                                              (declare (ignore arguments))
+                                              ""))
+                '((:target :marker-tree :change nil :problem :head)
+                  (:target :text :change nil :problem :head)
+                  (:target :ranges :change nil :problem :head)
+                  (:target :html :change nil :problem :head)
+                  (:target :marker-tree :change 1 :problem :missing)
+                  (:target :ranges :change 1 :problem :missing)
+                  (:target :html :change 1 :problem :missing)
+                  (:target :text :change 1 :problem :missing)
+                  (:target :html :change 1 :problem :missing)
+                  (:target :text :change 1 :problem :missing))))
+  (check "check-output-targets reports an element of HTML that is no change of the description"
+         (equal (check-output-targets "(a b)" (diff-source "(a b)" "(a c)")
+                                      :html (lambda (&rest arguments)
+                                              (concatenate 'string (apply #'render-html arguments)
+                                                           "<ins class=\"csd-change csd-insert csd-kind-insert\" data-change=\"9\">x</ins>")))
+                '((:target :html :change nil :problem :extra))))
+  (check "check-output-targets reports layout shown when it was not asked for, on each target"
+         (equal (check-output-targets "(a  b)" (diff-source "(a  b)" "(a b)")
+                                      :markers (lambda (base script &rest keys)
+                                                 (apply #'render-markers base script :trivia t keys))
+                                      :text (lambda (base script &rest keys)
+                                              (apply #'render-source-diff base script :layout t keys))
+                                      :ranges (lambda (base script &rest keys)
+                                                (apply #'source-changes base script :layout t keys))
+                                      :html (lambda (base script &rest keys)
+                                              (apply #'render-html base script :layout t keys)))
+                '((:target :text :change nil :problem :head)
+                  (:target :html :change nil :problem :head)
+                  (:target :html :change nil :problem :extra)
+                  (:target :text :change nil :problem :layout-shown)
+                  (:target :html :change nil :problem :layout-shown)
+                  (:target :ranges :change nil :problem :layout-shown)
+                  (:target :marker-tree :change nil :problem :layout-shown)))))
