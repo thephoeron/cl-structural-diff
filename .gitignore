@@ -15,5 +15,5 @@
 coverage/
 .breaks/
 
-# Archives of tests/tools/round-trip-corpus.lisp
+# Archives of tests/tools/round-trip-corpus.lisp and tests/tools/diff-corpus.lisp
 .corpus/

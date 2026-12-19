@@ -32,7 +32,8 @@
    #:random-edits
    ;; Source text.
    #:random-source
-   #:source-text))
+   #:source-text
+   #:random-source-pair))
 (setf (documentation (find-package '#:cl-structural-diff/generators) t)
       "The generators of the tests of cl-structural-diff, in plain ANSI Common
 Lisp: random trees as s-expressions, and random edits to them with a

@@ -23,8 +23,10 @@
   (handler-case (require "asdf")
     (error () (require "ASDF"))))
 
-(format t "~&IMPLEMENTATION: ~A ~A~%"
-        (lisp-implementation-type) (lisp-implementation-version))
+;;; CHAR-CODE-LIMIT says whether characters stop at #xFFFF, which decides
+;;; which branches of the source front end a run can take.
+(format t "~&IMPLEMENTATION: ~A ~A, CHAR-CODE-LIMIT ~D~%"
+        (lisp-implementation-type) (lisp-implementation-version) char-code-limit)
 
 ;;; The checkout is two directories above this file, wherever the Lisp was
 ;;; started from.

@@ -122,8 +122,9 @@ Trivia is plain data: it compares with `equal` and prints readably, so an
 edit script that holds source trees prints and reads back with
 `script-to-sexp` and `sexp-to-script` ([edits](edits.md)). Trivia counts
 neither for `node-hash` nor for `node-equal`, so at level 1 a reindent or a
-changed comment is not a change. Whether a changed comment should show is
-a question for the source diff of milestone 5.
+changed comment is not a change to the tree. The [source diff](source-diff.md)
+still shows it: it asks `diff` for `:trivia` edits, shows a changed comment
+as a change of its own, and shows a change of white space only when asked.
 
 ## Source ranges
 

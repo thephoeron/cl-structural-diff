@@ -24,14 +24,20 @@ label. Labels are compared as [`node-equal`](nodes.md) compares them:
 four steps.
 
 1. **The roots.** The two roots are paired. When they can't be, nothing is
-   paired, and the edit script replaces the whole tree.
+   paired, and the edit script replaces the whole tree. When `diff` is
+   given a `key`, the children of the two roots with the same key are
+   paired next, the first of the base with the first of the target when a
+   key comes more than once, and only when the two may be paired. Each of
+   these pairs goes through steps 3 and 4 once step 2 is done. Keys count
+   only for the children of the roots.
 2. **Identical subtrees.** Each subtree of the target with at least
    `min-size` nodes, the largest first, is paired with an equal subtree of
    the base wherever it sits, and so is everything under the two. When
-   several subtrees of the base would do, the one at the same path is
-   taken, then a child of the partner of the target's parent, then the
-   first a reader meets. A subtree paired this way that is not where it
-   was becomes a move.
+   several subtrees of the base would do, the child of the partner of the
+   target's parent at the target's own index is taken, then another child
+   of that partner, then the one at the same path, then the first a reader
+   meets. A subtree paired this way that is not where it was becomes a
+   move.
 3. **Aligning children.** For each pair, from the roots down, the children
    of the two nodes are lined up as two sequences, by their longest common
    subsequence of children that are partners already or equal. Equal

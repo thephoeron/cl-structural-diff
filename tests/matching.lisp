@@ -28,6 +28,9 @@
                       (regions-of (diff (tree '((a b) (x (a b)))) (tree '(y (z (a b)))))))
                 '((((0) (0)) ((2) (1)))
                   (((1 1) (1 1))))))
+  (check "of equal subtrees under the partner of the parent, the one at the same index comes before the others"
+         (equal (regions-of (diff (tree '(x (a b) (a b))) (tree '(y z (a b)))))
+                '(((2) (2)))))
   (check "then a child of the partner of the parent"
          (equal (regions-of (diff (tree '((q (a b)) (a b))) (tree '(z w (a b)))))
                 '(((1) (2)))))

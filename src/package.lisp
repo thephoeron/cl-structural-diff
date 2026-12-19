@@ -141,11 +141,32 @@ such as conses, vectors, strings and atoms, and objects back from trees.")
            #:source-range-start-line
            #:source-range-start-column
            #:source-range-end-line
-           #:source-range-end-column))
+           #:source-range-end-column)
+  ;; The source diff counts code points and lines as the reader does.
+  (:intern #:code-point-offsets #:line-starts))
 (setf (documentation (find-package '#:cl-structural-diff/source) t)
       "The source front end: it reads Common Lisp source text into a tree of
 nodes that keeps every character, comments and white space included, and
 writes the tree back to the same text.")
+
+(defpackage #:cl-structural-diff/source-diff
+  (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/nodes
+        #:cl-structural-diff/source)
+  (:import-from #:cl-structural-diff/nodes #:code-point-at)
+  (:import-from #:cl-structural-diff/source #:code-point-offsets #:line-starts)
+  (:import-from #:cl-structural-diff/edits
+                #:diff #:edit-kind #:edit-path #:edit-tree #:edit-list #:check-node #:prepare)
+  (:import-from #:cl-structural-diff/matching
+                #:occ-at #:occ-node #:occ-children)
+  (:export #:top-level-key
+           #:diff-source
+           #:patch-source
+           #:render-source-diff
+           #:source-changes))
+(setf (documentation (find-package '#:cl-structural-diff/source-diff) t)
+      "The source diff: Common Lisp source diffed with its top-level forms
+paired by key, patched so that only what changed changes, and shown as
+text or as changed ranges.")
 
 (defpackage #:cl-structural-diff/rendering
   (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/edits)
@@ -174,6 +195,7 @@ as a Lisp object with each change in a marker.")
         #:cl-structural-diff/edits
         #:cl-structural-diff/in-memory
         #:cl-structural-diff/source
+        #:cl-structural-diff/source-diff
         #:cl-structural-diff/rendering)
   (:export))
 (setf (documentation (find-package '#:cl-structural-diff) t)

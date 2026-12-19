@@ -10,12 +10,16 @@
 ;;;; back.
 ;;;;
 ;;;; An edit script is a list of edits and a list of the regions that are
-;;;; equal.  There are four kinds of edit:
+;;;; equal.  There are five kinds of edit:
 ;;;;
 ;;;;   :insert   a new subtree goes into a gap
 ;;;;   :delete   a subtree goes, except what a move takes out of it first
 ;;;;   :replace  a whole subtree is put in the place of another
 ;;;;   :move     a subtree goes from its place to a gap
+;;;;   :trivia   a node takes new trivia, wherever it ends up
+;;;;
+;;;; DIFF makes :trivia edits only when asked to.  Without them a change of
+;;;; trivia alone is no edit at level 1, and the equal region says so.
 ;;;;
 ;;;; Every edit is addressed against the base tree, never against what an
 ;;;; earlier edit made.  A path is a list of child indexes from the root.
@@ -51,10 +55,11 @@ NIL."
 
 (defstruct (edit (:constructor make-edit (kind path place tree shape provenance))
                  (:copier nil) (:predicate nil))
-  "One edit.  KIND is :insert, :delete, :replace or :move.  PATH is the path
-of the node of the base it takes away or puts another in place of, or NIL
-for an insert.  PLACE is where an insert or a move lands, or NIL.  TREE is
-the node an insert or a replace brings in, or NIL.  SHAPE is :wrap,
+  "One edit.  KIND is :insert, :delete, :replace, :move or :trivia.  PATH is
+the path of the node of the base it takes away, puts another in place of
+or gives new trivia, or NIL for an insert.  PLACE is where an insert or a
+move lands, or NIL.  TREE is the node an insert or a replace brings in,
+the new trivia for a :trivia edit, or NIL.  SHAPE is :wrap,
 :unwrap or NIL.  PROVENANCE says how it was produced."
   kind path place tree shape provenance)
 
@@ -147,9 +152,11 @@ on down."
                                                 unless (occ-partner child)
                                                   collect (cut child)))))
 
-(defun script-from-matching (base target provenance level)
+(defun script-from-matching (base target provenance level &optional trivia)
   "The edit script from the base to the target, whose root occurrences
-BASE and TARGET carry the partners of a matching."
+BASE and TARGET carry the partners of a matching.  When TRIVIA is true,
+each pair of partners whose own trivia differ, by EQUAL, gets a :TRIVIA
+edit that gives the base node the target's trivia."
   (let ((edits '())
         (forced (make-provenance :definition (provenance-definition provenance)
                                  :level (provenance-level provenance)
@@ -189,6 +196,9 @@ BASE and TARGET carry the partners of a matching."
                    (unless (or (occ-partner slot) (occ-edit slot))
                      (setf (occ-edit slot) (emit :delete (occ-path slot) nil nil))))))
              (emit-pair (b y)
+               (when (and trivia
+                          (not (equal (node-trivia (occ-node b)) (node-trivia (occ-node y)))))
+                 (emit :trivia (occ-path b) nil (node-trivia (occ-node y))))
                (stayers b y)
                (let ((xs (occ-children b))
                      (start 0)
@@ -307,29 +317,35 @@ each other, with nothing that stays between that gap and the node."
 
 ;;; DIFF.
 
-(defun diff (base target &key definition (min-size 2) (threshold 1/2) (budget 64) (level 1))
+(defun diff (base target &key definition (min-size 2) (threshold 1/2) (budget 64) (level 1)
+                             key trivia)
   "The edit script that makes the tree whose root is the node BASE into the
 tree whose root is the node TARGET.  DEFINITION is recorded in the
 provenance of every edit and region.  MIN-SIZE is the smallest subtree that
 is matched wherever it sits, THRESHOLD the least SIMILARITY at which two
 subtrees over the budget are paired, BUDGET the most nodes a gap may hold
 for the exact tree edit distance, and LEVEL the semantic level (only 1,
-layout, so far).  A replace made because a gap was over the budget
-signals DIFF-FALLBACK with the reason :OVER-BUDGET, and its provenance
-says so.  An error of type STRUCTURAL-DIFF-TYPE-ERROR is signalled when
-BASE or TARGET is not a node, MIN-SIZE is not a positive integer,
-THRESHOLD is not a real from 0 to 1, BUDGET is not a non-negative integer
-or LEVEL is not a level."
+layout, so far).  KEY, a function of a node or NIL, gives the children
+of the two roots keys: children with the same key are paired first.  When
+TRIVIA is true, the script also gives every node that stays the trivia of
+the node it stands for, with :TRIVIA edits.  A replace made because a gap
+was over the budget signals DIFF-FALLBACK with the reason :OVER-BUDGET,
+and its provenance says so.  An error of type STRUCTURAL-DIFF-TYPE-ERROR
+is signalled when BASE or TARGET is not a node, MIN-SIZE is not a positive
+integer, THRESHOLD is not a real from 0 to 1, BUDGET is not a
+non-negative integer, KEY is neither NIL nor a function designator, or
+LEVEL is not a level."
   (check-node base)
   (check-node target)
-  (loop for type in '((integer 1) (real 0 1) (integer 0))
-        for datum in (list min-size threshold budget)
+  (loop for type in '((integer 1) (real 0 1) (integer 0) (or function symbol))
+        for datum in (list min-size threshold budget key)
         do (unless (typep datum type)
              (error 'structural-diff-type-error :datum datum :expected-type type)))
   (level-equal-p level base base)
   (multiple-value-bind (b y) (match-trees base target :min-size min-size :threshold threshold
-                                                      :budget budget :level level)
-    (script-from-matching b y (make-provenance :definition definition :level level) level)))
+                                                      :budget budget :level level :key key)
+    (script-from-matching b y (make-provenance :definition definition :level level) level
+                          trivia)))
 
 ;;; APPLY-EDITS.
 
@@ -385,12 +401,14 @@ APPLY-EDITS, and the occurrence of the base it lands under."
            (bad-edit edit :malformed)))))
 
 (defun prepare (base edits)
-  "Check EDITS against the tree BASE.  Three values: the occurrence of the
+  "Check EDITS against the tree BASE.  Four values: the occurrence of the
 root of BASE, a table of the occurrences the edits take away, with the
-edit that does so, and a table of the edits that land in each gap, in
-order."
+edit that does so, a table of the edits that land in each gap, in order,
+and a table of the occurrences that a :TRIVIA edit gives new trivia, with
+that edit."
   (let ((root (occurrences base))
         (removed (make-hash-table :test 'eq))
+        (retrivia (make-hash-table :test 'eq))
         (landings (make-hash-table :test 'equal))
         (present (make-hash-table :test 'eq))
         (under (make-hash-table :test 'eq)))
@@ -400,10 +418,17 @@ order."
       (setf (gethash edit present) t))
     (dolist (edit edits)
       (let ((kind (edit-kind edit)))
-        (unless (and (member kind '(:insert :delete :replace :move))
-                     (or (member kind '(:delete :move)) (typep (edit-tree edit) 'node)))
+        (unless (and (member kind '(:insert :delete :replace :move :trivia))
+                     (or (member kind '(:delete :move :trivia)) (typep (edit-tree edit) 'node)))
           (bad-edit edit :malformed))
-        (unless (eq kind :insert)
+        (when (eq kind :trivia)
+          (let ((occ (and (listp (edit-path edit)) (occ-at root (edit-path edit)))))
+            (unless occ
+              (bad-edit edit :no-such-node))
+            (when (gethash occ retrivia)
+              (bad-edit edit :twice))
+            (setf (gethash occ retrivia) edit)))
+        (unless (member kind '(:insert :trivia))
           (let ((occ (and (listp (edit-path edit)) (occ-at root (edit-path edit)))))
             (unless occ
               (bad-edit edit :no-such-node))
@@ -426,10 +451,14 @@ order."
     ;; not land under the node it moves.  A node that moves takes what is
     ;; under it along, out of what is deleted around it, so the look up
     ;; from a node stops at a node that moves: that node is checked for
-    ;; itself.
+    ;; itself.  A :TRIVIA edit may not act on a node that is deleted or
+    ;; replaced either, so its look up starts at the node itself.
     (dolist (edit edits)
       (let ((source (and (not (eq (edit-kind edit) :insert)) (occ-at root (edit-path edit)))))
-        (loop for occ = (and source (occ-parent source)) then (occ-parent occ)
+        (loop for occ = (and source (if (eq (edit-kind edit) :trivia)
+                                        source
+                                        (occ-parent source)))
+                then (occ-parent occ)
               for other = (and occ (gethash occ removed))
               while (and occ (not (and other (eq (edit-kind other) :move))))
               do (when (and other
@@ -445,14 +474,14 @@ order."
                    (if (eq (edit-kind other) :move)
                        (return)
                        (bad-edit edit :inside-removed))))))
-    (values root removed landings)))
+    (values root removed landings retrivia)))
 
 (defun build (base edits)
   "Apply EDITS to the tree BASE.  Two values: the new tree, and a tree of
 origins that has the shape of the new tree, each of whose nodes is a cons
 of the occurrence of the base the node was made from, or NIL, and the list
 of the origins of its children."
-  (multiple-value-bind (root removed landings) (prepare base edits)
+  (multiple-value-bind (root removed landings retrivia) (prepare base edits)
     (let ((replacement (gethash root removed)))
       (if replacement
           (values (edit-tree replacement) (list nil))
@@ -478,8 +507,17 @@ of the origins of its children."
                                      ((eq (edit-kind edit) :replace)
                                       (push (cons (edit-tree edit) (list nil)) pieces))))))
                          (setf pieces (nreverse pieces))
-                         (cons (rebuild (occ-node occ) (mapcar #'car pieces))
-                               (cons occ (mapcar #'cdr pieces)))))
+                         (let ((node (rebuild (occ-node occ) (mapcar #'car pieces)))
+                               (edit (gethash occ retrivia)))
+                           (cons (if edit
+                                     (make-node (node-kind node)
+                                                :label (node-label node)
+                                                :label-test (node-label-test node)
+                                                :source-range (node-source-range node)
+                                                :trivia (edit-tree edit)
+                                                :children (node-children node))
+                                     node)
+                                 (cons occ (mapcar #'cdr pieces))))))
                      (from-tree (insert node path)
                        (let ((pieces '())
                              (children (node-children node)))
@@ -541,7 +579,7 @@ the definition and the level of the first edit or region of SCRIPT."
                          for child-origin in (cdr origin)
                          do (walk child child-origin))))
           (walk new-base origins))
-        (script-from-matching new-base new-target provenance level)))))
+        (script-from-matching new-base new-target provenance level t)))))
 
 ;;; Overlap.
 
@@ -560,11 +598,16 @@ does not land."
 
 (defun touches-p (a b)
   "True if the edit A acts on or lands at what the edit B acts on, deletes
-or replaces, or lands inside the tree B inserts."
+or replaces, or lands inside the tree B inserts.  A :TRIVIA edit and a
+move of the same node don't touch: the node takes its new trivia
+wherever it lands."
   (let ((removed (and (member (edit-kind b) '(:delete :replace)) (edit-path b)))
         (source (edit-source a))
         (landing (edit-landing a)))
-    (or (and source (edit-source b) (equal source (edit-source b)))
+    (or (and source (edit-source b) (equal source (edit-source b))
+             (not (and (member (edit-kind a) '(:trivia :move))
+                       (member (edit-kind b) '(:trivia :move))
+                       (not (eq (edit-kind a) (edit-kind b))))))
         (and removed landing (under-p removed landing))
         (and removed source (under-p removed source)
              (not (and (eq (edit-kind b) :delete) (eq (edit-kind a) :move))))
@@ -633,7 +676,8 @@ standard I/O syntax and that SEXP-TO-SCRIPT reads back:
 
   (:edit-script (edit ...) (region ...))
 
-where an edit is (kind path place tree shape provenance), a tree is
+where an edit is (kind path place tree shape provenance), with the
+trivia itself in place of the tree for a :trivia edit, a tree is
 (:node kind label (child ...)) with :source-range and :trivia after it when
 they are not NIL, a place is (:at path gap) or (:in k path gap) with K the
 position in the list of the insert it lands in, a region is (:region
@@ -658,7 +702,9 @@ STRUCTURAL-DIFF-TYPE-ERROR."
                                        (unless position
                                          (bad-edit edit :malformed))
                                        (list* :in position (cddr place)))))
-                            (and (edit-tree edit) (node-to-sexp (edit-tree edit)))
+                            (if (eq (edit-kind edit) :trivia)
+                                (printable (edit-tree edit))
+                                (and (edit-tree edit) (node-to-sexp (edit-tree edit))))
                             (edit-shape edit)
                             (provenance-to-sexp (edit-provenance edit)))))
                   edits)
@@ -704,12 +750,16 @@ gives it."
                (path-p (second form))
                (or (null (second form)) (not (eq (first form) :insert)))
                (member (fifth form) '(nil :wrap :unwrap))
-               (equal (rest (assoc (first form) '((:insert t t) (:delete nil nil)
-                                                  (:replace nil t) (:move t nil))))
-                      (list (and (third form) t) (and (fourth form) t))))
+               (if (eq (first form) :trivia)
+                   (and (null (third form)) (null (fifth form)))
+                   (equal (rest (assoc (first form) '((:insert t t) (:delete nil nil)
+                                                      (:replace nil t) (:move t nil))))
+                          (list (and (third form) t) (and (fourth form) t)))))
     (bad-edit form :malformed))
   (make-edit (first form) (second form) (third form)
-             (and (fourth form) (sexp-to-node (fourth form)))
+             (if (eq (first form) :trivia)
+                 (fourth form)
+                 (and (fourth form) (sexp-to-node (fourth form))))
              (fifth form)
              (sexp-to-provenance (sixth form))))
 

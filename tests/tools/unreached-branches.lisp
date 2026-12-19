@@ -11,7 +11,7 @@
 ;;;;    "the source line the branch starts on, without the spaces around it"
 ;;;;    "why no test can take the branch both ways")
 ;;;;
-;;;; Coverage is measured on SBCL, whose characters reach #x10FFFF.  The two
+;;;; Coverage is measured on SBCL, whose characters reach #x10FFFF.  The
 ;;;; branches below are taken the other way only where characters stop at
 ;;;; #xFFFF, as on ABCL and CMUCL, so the tests take them both ways only
 ;;;; across the seven Lisps of CI and not on SBCL alone.
@@ -21,4 +21,10 @@
   "A code point decoded from UTF-8 is past the last character only where characters stop at #xFFFF, which SBCL's don't.")
  ("tests/generators/source.lisp"
   "(if (< code char-code-limit)"
-  "A code point of the generator's pools is past the last character only where characters stop at #xFFFF, which SBCL's don't."))
+  "A code point of the generator's pools is past the last character only where characters stop at #xFFFF, which SBCL's don't.")
+ ("tests/source-diff.lisp"
+  "((and (<= #xD800 (char-code char) #xDBFF) (< (1+ index) n)"
+  "A string holds a surrogate pair only where characters stop at #xFFFF, which SBCL's don't.")
+ ("tests/source-diff.lisp"
+  "(<= #xDC00 (char-code (char text (1+ index))) #xDFFF))"
+  "A string holds a surrogate pair only where characters stop at #xFFFF, which SBCL's don't."))

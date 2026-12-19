@@ -21,6 +21,7 @@
                   #:cl-structural-diff/edits
                   #:cl-structural-diff/in-memory
                   #:cl-structural-diff/source
+                  #:cl-structural-diff/source-diff
                   #:cl-structural-diff/rendering))
     (do-external-symbols (symbol (find-package name))
       (export (list symbol) '#:cl-structural-diff))))
