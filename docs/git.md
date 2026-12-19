@@ -1,12 +1,14 @@
 # The git command
 
 Package `cl-structural-diff/git`. The top-level package
-`cl-structural-diff` exports the same symbol.
+`cl-structural-diff` exports the same symbols.
 
 `bin/cl-structural-diff-git` is a command that git can call as an external
 diff for Lisp files, and that git difftool can call with two files. It
 shows each changed file as the [source diff](source-diff.md) shows it: the
 old text with the changes marked, in hunks, under a header in git's form.
+With `--merge` it is a [merge driver](#the-merge-driver) that merges Lisp
+files as [`merge-source`](merge.md#merge-source) does.
 
 ```text
 $ git show --ext-diff --format= HEAD
@@ -196,6 +198,92 @@ of one path to `stream` and returns the exit status, 0 or 2.
 ;; => 0
 ```
 
+## The merge driver
+
+When a merge, rebase or cherry-pick changes one file on both sides, git
+merges the lines of the file. A merge driver does it in place of git:
+`cl-structural-diff-git --merge` merges the two versions of a Lisp file
+with [`merge-source`](merge.md#merge-source), so that a change on one side
+and a move or a change of layout on the other merge cleanly where lines
+would conflict.
+
+1. Give your Lisp files the merge attribute `lisp`:
+
+   ```text
+   *.lisp merge=lisp
+   *.asd merge=lisp
+   ```
+
+   With the diff attribute too, a line reads `*.lisp diff=lisp merge=lisp`.
+
+2. Tell git what the driver runs:
+
+   ```sh
+   git config --global merge.lisp.name "Common Lisp source"
+   git config --global merge.lisp.driver \
+     "/path/to/cl-structural-diff/bin/cl-structural-diff-git --merge %O %A %B %L %P %S %X %Y"
+   ```
+
+Git replaces `%O`, `%A` and `%B` with the files of the base, ours and
+theirs, `%L` with the length of the conflict markers and `%P` with the
+path. From version 2.44 it replaces `%S`, `%X` and `%Y` with the labels of
+the base, ours and theirs (such as `HEAD` and the branch merged), which
+then name the markers. git before 2.44 passes `%S`, `%X` and `%Y` as they
+are, and the driver then uses the labels `base`, `ours` and `theirs`.
+
+The driver writes the merged text over our file. Its exit status is 0 for
+a clean merge and 1 when it wrote conflict markers, which git then shows
+as a conflict to resolve. It is 2 for a mistake in the words or a file it
+can't read or write, and 3 when the Lisp stopped before the merge was
+made; git takes any status but 0 as a conflict, and keeps our file as it
+was.
+
+| Option | Meaning |
+| --- | --- |
+| `--diff3` | Show the base's lines in each conflict too, between `\|\|\|\|\|\|\|` and `=======`. git doesn't pass its own `merge.conflictStyle` to a driver, so it is an option here. |
+| `--help` | Show the usage. |
+| `--` | End the options. |
+
+Three cases are merged more primitively, each with a
+[`diff-fallback`](conditions.md#diff-fallback) from `:common-lisp`:
+
+| Case | What the driver does | Reason, and what it falls back to |
+| --- | --- | --- |
+| A side has a NUL octet in its first 8000 octets | Keeps our file as it is, says so on standard error, and exits with 1, as git does for a binary file | `:binary`, to `:binary` |
+| A side is not UTF-8 | Merges the lines as `diff3` does, each octet read as one character, and writes the octets back as they were | `:not-utf-8`, to `:lines` |
+| The structural merge signals an error | Merges the lines as `diff3` does | `:error`, to `:lines` |
+
+To merge one file by hand, git runs the driver for you with
+`git checkout -m <path>` after a conflict, or you can run the command with
+three files of your own:
+
+```sh
+cp ours.lisp merged.lisp
+bin/cl-structural-diff-git --merge base.lisp merged.lisp theirs.lisp
+```
+
+## git-merge
+
+Function. `(git-merge words &key (stream *standard-output*) (error-stream *error-output*) (path-parser #'pathname))`
+
+What the command does with the words after `--merge`, as a function: it
+merges three files, writes the result over the second, and returns the
+exit status, 0, 1 or 2.
+
+- `words` is a list of strings: the options, and then git's words: the
+  files of the base, ours and theirs, and optionally the marker size, the
+  path and the three labels, 3 to 8 words in all.
+- `stream` gets the usage for `--help`. `error-stream` gets the reason for
+  a status of 2, with the usage after a mistake in the words, and the
+  line about a binary file.
+- `path-parser` makes a pathname of a file's name.
+
+```lisp
+(cl-structural-diff:git-merge (list "base.lisp" "ours.lisp" "theirs.lisp" "7" "a.lisp"
+                                    "base" "HEAD" "topic"))
+;; => 0 for a clean merge, written over ours.lisp
+```
+
 ## Limits
 
 - Each call starts a Lisp and loads the library: about 0.3 seconds a file
@@ -214,3 +302,9 @@ of one path to `stream` and returns the exit status, 0 or 2.
 - A comment before a form is part of that form, as in the source diff.
   When a form moves to the top of a file, the comments that start the
   file show as inserted inside the move and deleted where they were.
+- The merge driver was checked with git 2.43 on Linux, under
+  [tests/tools/git-check.lisp](testing.md), and runs in continuous
+  integration with the merge of three files. The labels `%S`, `%X` and
+  `%Y` come from git 2.44's manual and later; the check ran on git 2.43,
+  which passes them as they are.
+- Each file git merges starts a Lisp, as for the diff.

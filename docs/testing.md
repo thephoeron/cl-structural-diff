@@ -358,10 +358,66 @@ structural diff failed. It needs git, named by the variable `GIT` if it
 isn't on the path, and the history as deep as it is to be checked: CI
 fetches all of it. It exits with status 0 only when every check passed.
 
-On 2026-12-19, with git 2.43 and SBCL 2.6.11, its 34 checks passed. Over
-the 51 commits of the history then, 106 files with contents went through
-the command, in 47.6 s: one, the fixture that is not UTF-8, as lines, and
+The script also checks the [merge driver](git.md#the-merge-driver) in a
+second repository, `.scratch/git-check/merge-repository/`, set up as the
+page says: for each case it commits a base and two branches and runs
+`git merge`. It checks a clean merge of two edits on one line, a moved
+form with an edit of it, a conflict with its markers and labels, the
+attribute `conflict-marker-size`, `--diff3`, a binary file, and a file
+that is not UTF-8.
+
+On 2026-12-19, with git 2.43 and SBCL 2.6.11, its 48 checks passed. Over
+the 61 commits of the history then, 125 files with contents went through
+the command, in 59.0 s: one, the fixture that is not UTF-8, as lines, and
 none failed. In CI it ran with git 2.56.1.
+
+## Three-way merge
+
+The groups `merge-scripts`, `merge-trees`, `merge-source`, `merge-lines`,
+`merge-properties`, `merge-helpers` and `git-merge` test the
+[merge](merge.md) and the merge driver on every Lisp.
+`merge-properties` runs seeded trials: a change merged against an
+unchanged side gives the change, two identical changes give one with no
+conflict, edits that touch no common node merge as if made together, as
+trees and as source text, swapping the sides gives the same tree, and any
+three texts merge, with markers just when a conflict is kept. CI also runs
+the merge driver on the seven Lisps with the files in `tests/fixtures/`
+named `merge-*.lisp`, and compares the result with
+`tests/fixtures/merge-expected.lisp`.
+
+On SBCL a script replays real merges:
+
+```sh
+sbcl --non-interactive --no-userinit --load tests/tools/merge-replay.lisp [count [seed]]
+```
+
+It clones the histories of `count` projects (20 unless given) of the
+latest Quicklisp dist that have a repository on `gitlab.common-lisp.net`,
+drawn with `seed` (7 unless given), into `.corpus/merge-replay/`. For
+every merge commit, each `.lisp` or `.asd` file that both parents changed
+is merged again, by `merge-source` and by `git merge-file`, and each
+result is held against the file as it was committed. A committed merge
+can hold changes of its own, so the counts are reported, not promised;
+only an error in `merge-source` fails the script. Nothing is loaded or
+evaluated from a repository.
+
+On 2026-12-19, with SBCL 2.6.11 and git 2.43, the draw found 19 projects
+with a repository there before it ran out of tries, and the script
+replayed 134 files from three of them (the others, and this checkout, had
+no merge that changed one Lisp file on both sides):
+
+| | Same as the commit | Clean, but differs | Conflict |
+| --- | --- | --- | --- |
+| `merge-source` | 98 | 7 | 29 |
+| `git merge-file` | 94 | 2 | 38 |
+
+In 4 files git's merge of lines conflicted where `merge-source` gave the
+commit exactly, and in none was it the other way round. Of the 7 clean
+merges that differ from the commit, git conflicted on 5 and gave the same
+text as `merge-source` on 2. One of the 5 was read by hand: one side had
+renamed a parameter, the commit kept its old name in one place, and
+`merge-source` took the rename there too. The rest were not read. The merges took
+3.2 s in all.
 
 ## Branch coverage (SBCL)
 
@@ -384,12 +440,14 @@ instead, as above. A branch here is what sb-cover counts as one. It does
 not count every `and`, `or` or `case` clause, so "every branch" claims no
 more than sb-cover measures.
 
-Six branches are listed. Two, in the source front end and in the
+Eight branches are listed. Two, in the source front end and in the
 generator of source text, turn a code point into the two surrogates of
 UTF-16 where the implementation's characters stop at `#xFFFF`, as on ABCL
-and CMUCL. The other four are in the tests of the source diff and of the
-git command, which count code points or write UTF-8 on their own and so
-read a surrogate pair as one code point where there can be one. SBCL's
+and CMUCL. Two more, in the source front end's encoding of UTF-8, join
+two such surrogates back into one code point. The other four are in the
+tests of the source diff and of the git command, which count code points
+or write UTF-8 on their own and so read a surrogate pair as one code
+point where there can be one. SBCL's
 characters reach `#x10FFFF`, so on SBCL these branches are taken one way
 only. The test runner prints
 `char-code-limit` with the implementation, so a CI log shows which Lisps

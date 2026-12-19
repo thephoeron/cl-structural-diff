@@ -49,6 +49,38 @@ of lines."
       (merge-source base ours theirs))
     (nreverse reasons)))
 
+(defun last-conflict (base ours theirs)
+  "The last conflict MERGE-SCRIPTS signals for the object BASE and the
+scripts OURS and THEIRS, as a list of its kind and the kinds of the edits
+of each side."
+  (let ((conflict nil))
+    (handler-bind ((merge-conflict (lambda (c) (setf conflict (merge-conflict-conflict c)))))
+      (merge-scripts (tree base) ours theirs))
+    (list (conflict-kind conflict)
+          (mapcar #'edit-kind (conflict-ours conflict))
+          (mapcar #'edit-kind (conflict-theirs conflict)))))
+
+(defun fallback-of (base ours theirs &optional ours-fallback theirs-fallback)
+  "What LINE-FALLBACK makes of a conflict between two replaces of the first
+form of the text BASE: one with the first form of OURS, made with the
+fallback OURS-FALLBACK, and one with that of THEIRS, made with
+THEIRS-FALLBACK.  A list of the text of the new form and the reason of
+the fallback, or NIL when there is no fallback."
+  (let ((*merge-base* (read-source base)))
+    (flet ((replace-with (text fallback)
+             (script-edits
+              (sexp-to-script
+               (list :edit-script
+                     (list (list :replace '(0) nil
+                                 (node-to-sexp (aref (node-children (read-source text)) 0))
+                                 nil (list :provenance :common-lisp :node 1 fallback)))
+                     '())))))
+      (let ((result (line-fallback (make-conflict :overlap (replace-with ours ours-fallback)
+                                                  (replace-with theirs theirs-fallback)))))
+        (and result
+             (list (write-source (edit-tree (first result)))
+                   (provenance-fallback (edit-provenance (first result)))))))))
+
 (defun independent-halves (rng edits)
   "Two lists of edits from EDITS, the edits of one script, that touch no
 node in common.  First EDITS are taken in order, each but those that
@@ -173,6 +205,39 @@ hang on what the trials draw."
                          (hand-script '(:delete (1) nil nil) '(:move (1 0) (:at () 3) nil))
                          (hand-script '(:delete (1) nil nil))))
                 '((a d b) nil)))
+  (check "moves out of a node both sides delete, one on each side, are both taken"
+         (equal (multiple-value-list
+                 (merged '(a (b c) d)
+                         (hand-script '(:delete (1) nil nil) '(:move (1 0) (:at () 3) nil))
+                         (hand-script '(:delete (1) nil nil) '(:move (1 1) (:at () 0) nil))))
+                '((c a d b) nil)))
+  (check "an edit under a node the other side moves out of a node it deletes is taken"
+         (equal (multiple-value-list
+                 (merged '(a (p (x 1)) d)
+                         (hand-script '(:replace (1 1 1) nil 2))
+                         (hand-script '(:delete (1) nil nil) '(:move (1 1) (:at () 3) nil))))
+                '((a d (x 2)) nil)))
+  (check "a move out of a node its own side deletes is in the delete's conflict"
+         (equal (last-conflict '(a (p x y) d)
+                                (hand-script '(:delete (1) nil nil) '(:move (1 1) (:at () 0) nil))
+                                (hand-script '(:replace (1 2) nil z)))
+                '(:overlap (:delete :move) (:replace))))
+  (check "a replace of the whole tree conflicts with any edit under it"
+         (equal (multiple-value-list
+                 (merged '(a (b c)) (hand-script '(:replace () nil x)) (hand-script '(:replace (1 0) nil y))))
+                '((a (b c)) (:overlap))))
+  (check "two sides that land in one gap, one landing more, conflict"
+         (equal (multiple-value-list
+                 (merged '(a c)
+                         (hand-script '(:insert () (:at () 1) x))
+                         (hand-script '(:insert () (:at () 1) x) '(:insert () (:at () 1) y))))
+                '((a c) (:same-gap))))
+  (check "a move into an insert both sides made, by one side only, is taken"
+         (equal (multiple-value-list
+                 (merged '(a b c)
+                         (hand-script '(:insert () (:at () 0) (w)))
+                         (hand-script '(:insert () (:at () 0) (w)) '(:move (1) (:in 0 () 0) nil))))
+                '(((b w) a c) nil)))
   (check "two moves of one node conflict"
          (equal (nth-value 1 (merged '(a b c)
                                      (hand-script '(:move (0) (:at () 3) nil))
@@ -202,6 +267,14 @@ hang on what the trials draw."
                         (mapcar #'edit-kind (conflict-ours conflict))
                         (mapcar #'edit-kind (conflict-theirs conflict)))
                   '(:overlap (:insert :move) (:delete)))))
+  (check "a conflict both in one gap and of one node is of kind :overlap"
+         (equal (list (last-conflict '(a b c)
+                                      (hand-script '(:move (0) (:at () 3) nil))
+                                      (hand-script '(:insert () (:at () 3) y) '(:replace (0) nil z)))
+                      (last-conflict '(a b c)
+                                      (hand-script '(:insert () (:at () 3) y) '(:replace (0) nil z))
+                                      (hand-script '(:move (0) (:at () 3) nil))))
+                '((:overlap (:move) (:insert :replace)) (:overlap (:insert :replace) (:move)))))
   (check "the parts of an unwrap go together"
          (let ((conflict nil))
            (handler-bind ((merge-conflict (lambda (c) (setf conflict (merge-conflict-conflict c)))))
@@ -357,6 +430,19 @@ hang on what the trials draw."
   (check "new layout gives way to a replace that has its own layout"
          (string= (merged-text (lines "(f 1)") (lines "(f  1)") (lines "(f" " (g 2))"))
                   (lines "(f" " (g 2))")))
+  (check "new layout that comes with an insert goes with it when the insert is not taken"
+         (string= (handler-bind ((merge-conflict #'take-theirs))
+                    (merge-source (lines "(a)" "(c)") (lines "(a)" "(x) (c)") (lines "(a)" "(y)" "(c)")))
+                  (lines "(a)" "(y)" "(c)")))
+  (check "a delete of a form on one side and an edit of the next on the other merge"
+         (equal (list (merged-text (lines "(a) (b 1)") (lines "(a) (b 2)") (lines "(b 1)"))
+                      (merged-text (lines "(a)" "" "(b 1)") (lines "(a)" "" "(b 2)") (lines "(b 1)")))
+                (list (lines "(b 2)") (lines "(b 2)"))))
+  (check "the same form landed with different layout on each side conflicts"
+         (equal (multiple-value-list
+                 (merged-text (lines "(a)" "(c)") (lines "(a)" "(b 1)" "(c)") (lines "(a)" "(b  1)" "(c)")))
+                (list (lines "(a)" "<<<<<<< ours" "(b 1)" "=======" "(b  1)" ">>>>>>> theirs" "(c)")
+                      1)))
   (check "two different new layouts of one node conflict"
          (eql (nth-value 1 (merged-text "(f 1)" "(f  1)" "(f   1)")) 1))
   (check "the same change on both sides is made once, and so is the same delete"
@@ -384,6 +470,12 @@ hang on what the trials draw."
                                                          :ours-label "HEAD" :base-label ""
                                                          :theirs-label "topic")
                   (lines "<<< HEAD" "(f 2)" "|||" "(f 1)" "===" "(f 3)" ">>> topic")))
+  (check "lines that both sides' versions of a conflict share are written once, outside the markers"
+         (equal (multiple-value-list
+                 (merged-text (format nil "\"a\"~%\"\"")
+                              (format nil "~%\"\" \"a\"")
+                              (format nil "~%#'~%42")))
+                (list (format nil "~%<<<<<<< ours~%\"\"~%=======~%>>>>>>> theirs~%#'~%42") 1)))
   (check "a delete on one side and an edit on the other conflict, with the layout around them"
          (string= (merged-text (lines "(defun f () 1)" "(defun g () 2)")
                                (lines "(defun g () 2)")
@@ -408,28 +500,25 @@ hang on what the trials draw."
                               (lines "#@foo" "  line B" "(g)")))
                 (list (lines "#@foo" "<<<<<<< ours" "  line A" "=======" "  line B" ">>>>>>> theirs" "(g)")
                       1)))
-  (check "two replaces over the node budget merge by lines"
-         (let* ((*merge-base* (read-source (lines "(f" " 1" " 2)")))
-                (forced '(:provenance :common-lisp :node 1 :over-budget)))
-           (flet ((replace-with (text)
-                    (script-edits
-                     (sexp-to-script
-                      (list :edit-script
-                            (list (list :replace '(0) nil
-                                        (node-to-sexp (aref (node-children (read-source text)) 0))
-                                        nil forced))
-                            '())))))
-             (let ((result (line-fallback (make-conflict :overlap (replace-with (lines "(g" " 1" " 2)"))
-                                                         (replace-with (lines "(f" " 1" " 3)"))))))
-               (equal (list (length result)
-                            (write-source (edit-tree (first result)))
-                            (provenance-fallback (edit-provenance (first result))))
-                      (list 1 (format nil "(g~% 1~% 3)") :over-budget))))))
+  (check "two replaces merge by lines when the old form is opaque, or either new one is"
+         (equal (list (fallback-of (lines "#@(f" " 1" " 2" " 3" " 4)") (lines "(f" " 1" " 2" " 3" " 40)")
+                                   (lines "(f" " 1" " 20" " 3" " 4)"))
+                      (fallback-of (lines "(f" " 1" " 2" " 3)") (lines "#@(f" " 1" " 2" " 3)")
+                                   (lines "(f" " 1" " 2" " 30)"))
+                      (fallback-of (lines "(f" " 1" " 2" " 3)") (lines "(f" " 1" " 2" " 30)")
+                                   (lines "#@(f" " 1" " 2" " 3)")))
+                (list (list (format nil "(f~% 1~% 20~% 3~% 40)") :opaque)
+                      (list (format nil "#@(f~% 1~% 2~% 30)") :opaque)
+                      (list (format nil "#@(f~% 1~% 2~% 30)") :opaque))))
+  (check "two replaces over the node budget merge by lines, when either was"
+         (equal (list (fallback-of (lines "(f" " 1" " 2" " 3)") (lines "(g" " 1" " 2" " 3)")
+                                   (lines "(f" " 1" " 2" " 30)") :over-budget)
+                      (fallback-of (lines "(f" " 1" " 2" " 3)") (lines "(g" " 1" " 2" " 3)")
+                                   (lines "(f" " 1" " 2" " 30)") nil :over-budget))
+                (make-list 2 :initial-element (list (format nil "(g~% 1~% 2~% 30)") :over-budget))))
   (check "two replaces of a node neither opaque nor over the budget don't fall back"
-         (eq (let ((*merge-base* (read-source "(f 1)")))
-               (line-fallback (make-conflict :overlap
-                                             (script-edits (diff-source *merge-base* "(g 1)"))
-                                             (script-edits (diff-source *merge-base* "(h 1)")))))
+         (eq (fallback-of (lines "(f" " 1" " 2" " 3)") (lines "(g" " 1" " 2" " 3)")
+                          (lines "(f" " 1" " 2" " 30)"))
              nil))
   (check "merge-source refuses a style, a marker size or a label it can't use"
          (equal (list (type-error-datum-of (lambda () (merge-source "a" "a" "a" :style :zdiff3)))
@@ -620,6 +709,13 @@ return their names."
              (handler-bind ((diff-fallback (lambda (c) (push (diff-fallback-reason c) reasons))))
                (equal (list (nth-value 2 (run-git-merge base ours theirs)) (file-text ours) reasons)
                       (list 0 (lines "x" "b" "y") '(:error)))))))
+  (check "a merge of lines in a fallback writes the labels in its markers"
+         (destructuring-bind (base ours theirs) (merge-files #(97 233 10) #(98 233 10) #(99 233 10))
+           (equal (list (nth-value 2 (run-git-merge base ours theirs "7" "a.lisp" "B" "O" "T"))
+                        (coerce (file-octets ours) 'list))
+                  (list 1 (append (map 'list #'char-code (format nil "<<<<<<< O~%")) '(98 233 10)
+                                  (map 'list #'char-code (format nil "=======~%")) '(99 233 10)
+                                  (map 'list #'char-code (format nil ">>>>>>> T~%")))))))
   (check "--help prints the usage, with status 0"
          (multiple-value-bind (out err status) (run-git-merge "--help")
            (all-true (eql (search "Usage: cl-structural-diff-git --merge" out) 0) (string= err "")
@@ -630,7 +726,7 @@ return their names."
                     (multiple-value-bind (out err status) (apply #'run-git-merge words)
                       (all-true (string= out "") (eql status 2)
                                 (search "Usage: cl-structural-diff-git --merge" err))))
-                  (list '("--zdiff3" "a" "b" "c") '("--diff3") (list base ours) (list base ours theirs "x")
+                  (list '("--zdiff3" "a" "b") '("--diff3") (list base ours) (list base ours theirs "x")
                         (list base ours theirs "0")
                         (list base ours theirs "7" "p" "1" "2" "3" "4")))))
   (check "a file that can't be read, or written, gives status 2"

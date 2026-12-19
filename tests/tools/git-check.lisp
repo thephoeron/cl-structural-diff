@@ -293,6 +293,19 @@ the merge left it."
         (mgit "merge" "--abort"))
       (values status text))))
 
+(defun git-version ()
+  "The version of git, as a list of its numbers."
+  (let ((words (git *root* "--version")))
+    ;; "git version 2.43.0", and on some systems more words after it.
+    (with-input-from-string (in (subseq words (length "git version ")))
+      (loop for number = (parse-integer (with-output-to-string (out)
+                                          (loop for char = (read-char in nil)
+                                                while (and char (digit-char-p char))
+                                                do (write-char char out)))
+                                        :junk-allowed t)
+            while number
+            collect number))))
+
 (defun check-merge-driver ()
   (let ((old *merge-repository*))
     (when (probe-file old)
@@ -319,7 +332,17 @@ the merge left it."
       (merge-branches "conflict.lisp" (list (lines "(f 1)")) (list (lines "(f 2)")) (list (lines "(f 3)")))
     (check "two edits of one number conflict" (= status 1))
     (check-has "and the conflict is written with markers" text "<<<<<<< " "(f 2)" "=======" "(f 3)" ">>>>>>> ")
-    (check "and no label is a placeholder git didn't fill" (not (search "%X" text)) text))
+    (check "and no label is a placeholder git didn't fill" (not (search "%X" text)) text)
+    ;; git 2.44 and later fill %Y with the branch merged; git before 2.44
+    ;; leaves it, and the driver writes theirs.
+    (let ((version (git-version)))
+      (check (format nil "and git ~{~A~^.~} names the other side ~:[theirs~;by its branch~]"
+                     version (or (> (first version) 2) (and (= (first version) 2) (>= (second version) 44))))
+             (search (if (or (> (first version) 2) (and (= (first version) 2) (>= (second version) 44)))
+                         ">>>>>>> theirs-conflict.lisp"
+                         (format nil ">>>>>>> theirs~%"))
+                     text)
+             text)))
   (multiple-value-bind (status text)
       (merge-branches "big.lisp" (list (lines "(f 1)")) (list (lines "(f 2)")) (list (lines "(f 3)")))
     (declare (ignore status))

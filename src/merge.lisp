@@ -26,9 +26,12 @@
 ;;;;   - each is a move that lands inside the node the other moves.
 ;;;;
 ;;;; On one side, a move that lands in a node the same side inserts goes
-;;;; with that insert; the parts of an unwrap go together; and an edit
-;;;; under a node the same side moves goes with that move.  When one of
-;;;; them is in a conflict, the others are too.
+;;;; with that insert; a move out of a node the same side deletes goes
+;;;; with the delete, as the parts of an unwrap do; an edit under a node
+;;;; the same side moves goes with that move when the other side deletes
+;;;; or replaces a node above it; and new layout for a node goes with
+;;;; what the same side takes away or lands just before the node.  When
+;;;; one of them is in a conflict, the others are too.
 ;;;;
 ;;;; Each conflict signals MERGE-CONFLICT, which is not an error, with
 ;;;; four restarts: TAKE-OURS, TAKE-THEIRS, TAKE-BASE and, for two sides
@@ -248,13 +251,6 @@ SHARED are the edits both sides made, and SIDES maps every edit to
           ;; A move into our own insert goes with the insert.
           (when (and place (eq (first place) :in) (gethash (second place) sides))
             (join parents edit (second place)))
-          ;; The parts of an unwrap go together.
-          (when (and (eq kind :move) (eq (edit-shape edit) :unwrap))
-            (let ((delete (find-if (lambda (other)
-                                     (and (eq (edit-kind other) :delete)
-                                          (eq (edit-shape other) :unwrap)))
-                                   (gethash (butlast (edit-path edit)) removed))))
-              (when delete (join parents edit delete))))
           ;; New layout for a node goes with what takes away the node just
           ;; before it, or lands just before it: the white space between
           ;; the two changed with them.
@@ -359,7 +355,6 @@ was resolved: :OURS, :THEIRS, :BASE, (:BOTH first) or NIL, kept."
   "MERGE-SCRIPTS, with two more values: the lists of edits that make the
 merged tree with our side's edits, and with theirs, where a conflict is
 kept."
-  (check-node base)
   (let ((ours (edit-list ours))
         (theirs (edit-list theirs)))
     (apply-edits base ours)
@@ -502,8 +497,6 @@ from the tree whose root is the node BASE: diff BASE with each, with
 KEYS passed on to DIFF, and merge the two scripts with MERGE-SCRIPTS.
 Two values: the merged tree, and the list of the conflicts no handler
 resolved, where the merged tree keeps the base."
-  (check-node ours)
-  (check-node theirs)
   (multiple-value-bind (script conflicts)
       (merge-scripts base (apply #'diff base ours keys) (apply #'diff base theirs keys))
     (values (apply-edits base script) conflicts)))
@@ -743,8 +736,7 @@ marker."
         (handler-bind ((merge-conflict
                          (lambda (condition)
                            (let* ((conflict (merge-conflict-conflict condition))
-                                  (edits (and (eq (conflict-kind conflict) :overlap)
-                                              (line-fallback conflict))))
+                                  (edits (line-fallback conflict)))
                              (when edits
                                (invoke-restart (find-restart 'use-edits condition) edits))))))
           (merge-edits tree (diff-source tree ours) (diff-source tree theirs)))

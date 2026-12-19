@@ -162,6 +162,13 @@ THEIRS without a conflict, and what it makes of them."
                                                               (t :line-conflict))))
                                             (when (and (not line-clean) clean same)
                                               (incf (getf (cdr tally) :better)))
+                                            (when (and clean (not same))
+                                              (format t "  ~A ~A ~A: the structural merge is clean and differs from the commit; git's merge of lines ~A.~%"
+                                                      name (subseq merge 0 7) path
+                                                      (cond ((not line-clean) "conflicts")
+                                                            (line-same "gives the commit")
+                                                            ((string= text line-text) "gives the same text")
+                                                            (t "is clean and differs too"))))
                                             (when (and line-clean line-same (not (and clean same)))
                                               (incf (getf (cdr tally) :worse))
                                               (format t "  ~A ~A ~A: git's merge of lines gives the commit, the structural merge ~:[differs~;conflicts~].~%"

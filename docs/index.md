@@ -1,16 +1,17 @@
 # cl-structural-diff documentation
 
-The library is at version 0.0.6: the skeleton, the test harness, the tree
+The library is at version 0.0.7: the skeleton, the test harness, the tree
 model, the in-memory front end, matching and edit scripts, the source
-reader, the source diff and the git command (milestones 1 to 6 of
-[BUILD-PLAN.md](../BUILD-PLAN.md)). It can make trees from Lisp objects and
-from Common Lisp source text, write source trees back to the same text,
-diff two trees, apply the edit script, undo it, print it as plain data and
-show it as a marker tree. For two texts of Common Lisp it can show the diff
-inline or side by side, list the changed ranges, and patch the old text
-into the new, and git can call it as an external diff for Lisp files.
-Next is three-way merge, in milestone 7. These pages grow with each
-milestone.
+reader, the source diff, the git command and three-way merge (milestones
+1 to 7 of [BUILD-PLAN.md](../BUILD-PLAN.md)). It can make trees from Lisp
+objects and from Common Lisp source text, write source trees back to the
+same text, diff two trees, apply the edit script, undo it, print it as
+plain data and show it as a marker tree. For two texts of Common Lisp it
+can show the diff inline or side by side, list the changed ranges, and
+patch the old text into the new. It merges two versions made from one
+base, as trees or as source text, and git can call it as an external diff
+and as a merge driver for Lisp files. Next is HTML and CSS output, in
+milestone 8. These pages grow with each milestone.
 
 The library is in layers, one package each, with one more package for each
 front end. The top-level package `cl-structural-diff` exports every symbol
@@ -26,8 +27,9 @@ the others export, so code that uses the library needs only that one.
 | [Edits](edits.md) | `cl-structural-diff/edits` | Edit scripts: `diff`, `apply-edits`, `invert`, overlap, printing. |
 | [Rendering](rendering.md) | `cl-structural-diff/rendering` | The marker tree. |
 | [The source diff](source-diff.md) | `cl-structural-diff/source-diff` | The diff of two texts of Common Lisp: shown inline or side by side, as changed ranges, and as a patch to the text. |
-| [The git command](git.md) | `cl-structural-diff/git` | The command git calls as an external diff, and git difftool's command, with its setup. |
-| [Testing](testing.md) | `cl-structural-diff/tests`, `cl-structural-diff/harness`, `cl-structural-diff/generators` | The harness, the generators of trees, edits and source text, the runner, the coverage script, the deliberate-break script, the measure against the tree edit distance, the round trip and the source diff over Quicklisp, and the git command under real git. |
+| [Three-way merge](merge.md) | `cl-structural-diff/merge` | The merge of two edit scripts, of two trees and of two texts of Common Lisp, with conflicts and their restarts. |
+| [The git command](git.md) | `cl-structural-diff/git` | The command git calls as an external diff and as a merge driver, and git difftool's command, with their setup. |
+| [Testing](testing.md) | `cl-structural-diff/tests`, `cl-structural-diff/harness`, `cl-structural-diff/generators` | The harness, the generators of trees, edits and source text, the runner, the coverage script, the deliberate-break script, the measure against the tree edit distance, the round trip and the source diff over Quicklisp, the git command under real git, and merges replayed from real repositories. |
 
 ## Loading
 
@@ -92,4 +94,12 @@ the [git command](git.md):
 echo '*.lisp diff=lisp' >> .gitattributes
 git config diff.lisp.command /path/to/cl-structural-diff/bin/cl-structural-diff-git
 git diff
+```
+
+Two versions of a text made from one base [merge](merge.md), with git's
+markers where they conflict:
+
+```lisp
+(merge-source "(f 1) (g 1)" "(f 2) (g 1)" "(f 1) (g 2)")
+;; => "(f 2) (g 2)", NIL, 0
 ```
