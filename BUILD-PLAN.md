@@ -435,7 +435,7 @@ to show structural diffs and merges in action over real source-code",
 that "match the style and layout of the configured Jekyll theme". The
 site uses the "minimal" theme, as cl-isaac, baphomet and protocol-phi do
 (docs/_config.yml, set up with this plan change). M9 ends with a logo
-(F9.5).
+(F9.5) and a tidy-up that moves the planning documents to notes/ (F9.6).
 
 ### F9.1 Documentation
 
@@ -498,6 +498,21 @@ Placed at the end of M9 by Colin's request of 2026-12-19.
   chooses.
 - Put the chosen logo on the site (the logo setting of
   docs/_config.yml) and in the README before Colin tags 0.1.0.
+
+### F9.6 Release tidy-up
+
+The last feature before Colin tags 0.1.0, in his words "Add it as F9.6",
+modelled on cl-photonic's tidy-up commit (c34732e).
+
+- Move PITCH.md, SURVEY.md and BUILD-PLAN.md to notes/, and write
+  notes/build-history.md: which milestone built which package, with its
+  features and version, and which features each page of the
+  documentation covers.
+- Take milestone, feature and decision numbers out of the README, the
+  pages in docs/ and the docstrings. Point source comments at
+  notes/BUILD-PLAN.md, and link notes/ from the README.
+- Add a test that no docstring names a build-plan milestone, and a
+  deliberate break that injects one.
 
 ## M10. Roadmap B1: the syntax definition language
 
