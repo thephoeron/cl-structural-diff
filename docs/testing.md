@@ -380,17 +380,18 @@ not load sb-cover.
 
 It covers everything under `src/` and `tests/` except the scripts in
 `tests/tools/`. The launcher in `bin/` is not covered: CI runs it
-instead, as above. A branch here is what sb-cover counts as one. It does not
-count every `and`, `or` or `case` clause, so "every branch" claims no more
-than sb-cover measures.
+instead, as above. A branch here is what sb-cover counts as one. It does
+not count every `and`, `or` or `case` clause, so "every branch" claims no
+more than sb-cover measures.
 
 Six branches are listed. Two, in the source front end and in the
 generator of source text, turn a code point into the two surrogates of
 UTF-16 where the implementation's characters stop at `#xFFFF`, as on ABCL
 and CMUCL. The other four are in the tests of the source diff and of the
 git command, which count code points or write UTF-8 on their own and so
-read a surrogate pair as one code point where there can be one. SBCL's characters reach `#x10FFFF`, so on SBCL
-these branches are taken one way only. The test runner prints
+read a surrogate pair as one code point where there can be one. SBCL's
+characters reach `#x10FFFF`, so on SBCL these branches are taken one way
+only. The test runner prints
 `char-code-limit` with the implementation, so a CI log shows which Lisps
 take them the other way.
 
