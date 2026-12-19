@@ -1,7 +1,7 @@
 # Coverage
 
 What the tests of version 0.1.0 cover, and how it was measured, on SBCL
-2.6.11 at commit bf3fc29, on 2026-12-19. [Testing](testing.md) says how
+2.6.11 at commit fe392b0, on 2026-12-19. [Testing](testing.md) says how
 each script works.
 
 The tests count as covering the library in four ways:
@@ -28,7 +28,7 @@ The tests count as covering the library in four ways:
 sbcl --non-interactive --no-userinit --load tests/tools/coverage.lisp
 ```
 
-2,294 of 2,306 branches were taken. The others are on 9 lines, each
+2,298 of 2,310 branches were taken. The others are on 9 lines, each
 listed in `tests/tools/unreached-branches.lisp` with its reason, and the
 script fails on any branch that is not taken and not listed.
 
@@ -48,7 +48,7 @@ script fails on any branch that is not taken and not listed.
 | `src/source-diff.lisp` | 246 of 246 |
 | `src/source.lisp` | 269 of 272 |
 | `src/text.lisp` | 118 of 118 |
-| the tests, the harness and the generators | 449 of 458 |
+| the tests, the harness and the generators | 453 of 462 |
 
 The three branches of `src/source.lisp` not taken, and the nine in the
 tests, are taken only on a Lisp whose characters stop at `#xFFFF`, as
@@ -63,8 +63,8 @@ branch is what sb-cover counts as one: it does not count every `and`,
 sbcl --non-interactive --no-userinit --load tests/tools/deliberate-breaks.lisp
 ```
 
-The table, `tests/tools/break-table.lisp`, holds 900 breaks. Each was
-caught, and each of the 667 checks is named by at least one break, so
+The table, `tests/tools/break-table.lisp`, holds 906 breaks. Each was
+caught, and each of the 668 checks is named by at least one break, so
 each has been seen to fail.
 
 ## What is not measured
