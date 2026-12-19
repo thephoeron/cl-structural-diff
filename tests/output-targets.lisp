@@ -194,11 +194,11 @@ except to start a tag or a reference."
          (let ((base (tree '(x (a b) y))))
            (equal (mapcar #'change-kind
                           (description-changes
-                           (describe-diff base (hand-script '(:delete (1) nil nil)
-                                                            '(:move (1 0) (:at () 1) nil)
-                                                            '(:insert () (:at () 1) z)
-                                                            '(:move (1 1) (:at () 1) nil)))))
-                  '(:delete :move :insert :move))))
+                           (describe-diff base (hand-script '(:delete (1) nil nil :unwrap)
+                                                            '(:move (1 0) (:at () 1) nil :unwrap)
+                                                            '(:move (1 1) (:at () 1) nil :unwrap)
+                                                            '(:insert () (:at () 1) z)))))
+                  '(:delete :move :move :insert))))
   (check "a script with no edits names the definition the base's kind suggests, at level 1"
          (equal (list (description-definition (describe-diff "(a)" '()))
                       (description-definition (describe-diff (tree '(a)) '()))
@@ -391,10 +391,13 @@ except to start a tag or a reference."
                      (eq nil (search "<script" html))
                      (well-formed-p html)
                      (equal (list (html-text html :base) (html-text html :target)) (list base target)))))
-  (check "side by side, a table has a row for each line of each side"
+  (check "side by side, a table has a row for each line of each side, without its line end"
          (let ((html (render-html (format nil "(a~% b)") (diff-source (format nil "(a~% b)") (format nil "(a~% c)"))
-                                  :page nil :style :side-by-side :context 0)))
-           (all-true (search "<table class=\"csd-side-by-side\">" html)
+                                  :page nil :style :side-by-side :context 0))
+               (whole (render-html (format nil "(a~% b)") (diff-source (format nil "(a~% b)") (format nil "(a~% c)"))
+                                   :page nil :style :side-by-side :context nil)))
+           (all-true (search "<tr><td class=\"csd-base\">(a</td><td class=\"csd-target\">(a</td></tr>" whole)
+                     (search "<table class=\"csd-side-by-side\">" html)
                      (search "<tr class=\"csd-hunk-head\"><td colspan=\"2\">@@ -2 +2 @@</td></tr>" html)
                      (search (concatenate 'string "<tr><td class=\"csd-base\"> "
                                           "<del class=\"csd-change csd-delete csd-kind-replace\" id=\"csd-c1\"")

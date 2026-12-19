@@ -661,7 +661,6 @@ shown as such: the delete and its moves; or NIL."
     (when (and (not (eq (node-kind (occ-node occ)) :dotted-list))
                (eq (first place) :at)
                (equal (second place) (occ-path parent))
-               (equal (gethash (list :at parent gap) landings) moves)
                (gaps-clear-p landings parent (min gap index) (max gap (1+ index)) moves)
                (gone-between-p removed parent gap index index))
       (cons edit moves))))
