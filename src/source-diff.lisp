@@ -40,7 +40,7 @@
 taken away and the unescaped letters a to z made upper case, as the
 standard reader does with readtable case :UPCASE.  Two values: that text,
 and the index in it after the last unescaped package marker, or 0."
-  (let ((out (make-string-output-stream))
+  (let ((out (make-string-output-stream :element-type 'character))
         (escaped nil)
         (count 0)
         (after-marker 0)
@@ -68,7 +68,7 @@ and the index in it after the last unescaped package marker, or 0."
 (defun canonical (node)
   "The text of NODE with its trivia left out, one space between children,
 and every symbol token folded by FOLD-TOKEN."
-  (with-output-to-string (out)
+  (with-output-to-string (out nil :element-type 'character)
     (labels ((walk (node)
                (let ((label (node-label node))
                      (children (node-children node)))
@@ -262,7 +262,7 @@ and the CHANGE it belongs to, or NIL."
 
 (defun pieces-text (pieces)
   "The text of PIECES, a list of pieces of trivia."
-  (with-output-to-string (out)
+  (with-output-to-string (out nil :element-type 'character)
     (dolist (piece pieces)
       (unless (and (consp piece) (consp (cdr piece)) (stringp (second piece)))
         (error 'structural-diff-type-error :datum piece
@@ -877,7 +877,7 @@ dropped elsewhere."
                      (t
                       (push segment out)
                       (when (in-target-p segment)
-                        (let ((text (concatenate 'string recent (segment-text segment))))
+                        (let ((text (concatenate '(vector character) recent (segment-text segment))))
                           (setf recent (subseq text (max 0 (- (length text) 64))))))))))
     (nreverse out)))
 
@@ -911,7 +911,7 @@ script."
 
 (defun side-text (segments test)
   "The text of the segments of SEGMENTS that pass TEST."
-  (with-output-to-string (out)
+  (with-output-to-string (out nil :element-type 'character)
     (dolist (segment segments)
       (when (funcall test segment)
         (write-string (segment-text segment) out)))))

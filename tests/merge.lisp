@@ -597,7 +597,7 @@ hang on what the trials draw."
 " "b
 " "c")))
   (check "a side whose last line has no line feed gets one before the next marker"
-         (string= (with-output-to-string (out)
+         (string= (with-output-to-string (out nil :element-type 'character)
                     (write-merged '((:changed ("b") ("x") ("y"))) out))
                   (lines "<<<<<<< ours" "x" "=======" "y" ">>>>>>> theirs"))))
 
@@ -681,8 +681,8 @@ up to eight edits."
 (defun run-git-merge (&rest words)
   "Three values: what GIT-MERGE prints for WORDS, what it reports as a
 problem, and its status."
-  (let* ((out (make-string-output-stream))
-         (err (make-string-output-stream))
+  (let* ((out (make-string-output-stream :element-type 'character))
+         (err (make-string-output-stream :element-type 'character))
          (status (git-merge words :stream out :error-stream err)))
     (values (get-output-stream-string out) (get-output-stream-string err) status)))
 
@@ -779,13 +779,13 @@ return their names."
                   (parser (lambda (name)
                             (if (and (string= name ours) (> (incf calls) 1))
                                 ;; A file under a file, which no system can make.
-                                (pathname (concatenate 'string base "/ours.lisp"))
+                                (pathname (concatenate '(vector character) base "/ours.lisp"))
                                 (pathname name)))))
              (multiple-value-bind (out err status)
                  (run-git-merge base (namestring (checkout-file ".scratch/git/missing.lisp")) theirs)
                (declare (ignore out))
                (all-true (eql status 2) (search "Can't read" err)
-                         (let* ((err-stream (make-string-output-stream))
+                         (let* ((err-stream (make-string-output-stream :element-type 'character))
                                 (status (git-merge (list base ours theirs)
                                                    :stream (make-broadcast-stream)
                                                    :error-stream err-stream
@@ -797,7 +797,16 @@ return their names."
            (all-true (string= out "") (eql (search "cl-structural-diff-git: Can't read x" err) 0)
                      (eql status 2))))
   (check "text that isn't ASCII is written back in UTF-8"
-         (destructuring-bind (base ours theirs)
-             (merge-files (lines "(λ 1)" "(x)" "(′ 1)") (lines "(λ 2)" "(x)" "(′ 1)") (lines "(λ 1)" "(x)" "(′ 1 𝑥)"))
-           (all-true (eql (nth-value 2 (run-git-merge base ours theirs)) 0)
-                     (string= (file-text ours) (lines "(λ 2)" "(x)" "(′ 1 𝑥)"))))))
+         ;; Lambda, prime and a mathematical italic x, written as codes so
+         ;; that this file stays ASCII.
+         (let ((lambda-text (string-of-code-points #x3BB))
+               (prime-text (string-of-code-points #x2032))
+               (x-text (string-of-code-points #x1D465)))
+           (destructuring-bind (base ours theirs)
+               (merge-files (lines (format nil "(~A 1)" lambda-text) "(x)" (format nil "(~A 1)" prime-text))
+                            (lines (format nil "(~A 2)" lambda-text) "(x)" (format nil "(~A 1)" prime-text))
+                            (lines (format nil "(~A 1)" lambda-text) "(x)" (format nil "(~A 1 ~A)" prime-text x-text)))
+             (all-true (eql (nth-value 2 (run-git-merge base ours theirs)) 0)
+                       (string= (file-text ours)
+                                (lines (format nil "(~A 2)" lambda-text) "(x)"
+                                       (format nil "(~A 1 ~A)" prime-text x-text))))))))

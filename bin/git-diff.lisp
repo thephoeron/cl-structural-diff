@@ -77,8 +77,8 @@ library makes of a code point past a Lisp's characters, is one code point."
   (let* ((count (parse-integer (setting "CL_STRUCTURAL_DIFF_ARGC")))
          (words (loop for i from 1 to count
                       collect (setting (format nil "CL_STRUCTURAL_DIFF_ARG_~D" i))))
-         (output (make-string-output-stream))
-         (errors (make-string-output-stream))
+         (output (make-string-output-stream :element-type 'character))
+         (errors (make-string-output-stream :element-type 'character))
          (merging (and words (string= (first words) "--merge")))
          (status (funcall (uiop:find-symbol* (if merging "GIT-MERGE" "GIT-DIFF")
                                              "CL-STRUCTURAL-DIFF/GIT")

@@ -3413,8 +3413,8 @@
   ("git-command: an unmerged path, one word: the line git writes for it"))
  ("/dev/null is labelled as a file"
   "src/git.lisp"
-  "(if (dev-null-p file) \"/dev/null\" (concatenate 'string prefix name))"
-  "(concatenate 'string prefix name)"
+  "(if (dev-null-p file) \"/dev/null\" (concatenate '(vector character) prefix name))"
+  "(concatenate '(vector character) prefix name)"
   ("git-command: a deleted path: its mode, and /dev/null for the new side"
    "git-command: an added path: its mode, and /dev/null for the old side"))
  ("/dev/null reads as an x"
@@ -3474,8 +3474,8 @@
   ("git-fallbacks: a file that is not UTF-8: a note, a diff of lines, each octet one character"))
  ("octets past 127 are dropped from a file that is not UTF-8"
   "src/git.lisp"
-  "(map 'string #'code-char octets)"
-  "(map 'string #'code-char (remove-if (lambda (octet) (> octet 127)) octets))"
+  "(map '(vector character) #'code-char octets)"
+  "(map '(vector character) #'code-char (remove-if (lambda (octet) (> octet 127)) octets))"
   ("git-fallbacks: a file that is not UTF-8: a note, a diff of lines, each octet one character"))
  ("a failed structural diff signals no fallback"
   "src/git.lisp"
@@ -5269,4 +5269,90 @@
   "(or (zerop index)
                              (not (alphanumericp (char text (1- index)))))"
   "t"
-  ("packages: the test of a name of the plan finds one and lets other words be")))
+  ("packages: the test of a name of the plan finds one and lets other words be"))
+ ;;; Strings with an element type, and source files in ASCII.
+ ("a cell of the text view is a string of the default element type"
+  "src/text.lisp"
+  "(make-string 1 :initial-element char :element-type 'character)"
+  "(make-string 1 :initial-element char)"
+  ("strings: every string the library and its tests build names its element type"))
+ ("the text read by the source front end becomes a string of the default element type"
+  "src/source.lisp"
+  "(let* ((*text* (coerce text '(simple-array character (*))))"
+  "(let* ((*text* (coerce text 'simple-string))"
+  ("strings: every string the library and its tests build names its element type"))
+ ("the page of HTML is written to a string of the default element type"
+  "src/html.lisp"
+  "(with-output-to-string (out nil :element-type 'character)"
+  "(with-output-to-string (out)"
+  ("strings: every string the library and its tests build names its element type"))
+ ("what the git command prints is kept in a stream of the default element type"
+  "bin/git-diff.lisp"
+  "(output (make-string-output-stream :element-type 'character))"
+  "(output (make-string-output-stream))"
+  ("strings: every string the library and its tests build names its element type"))
+ ("the generators build a string of the default element type"
+  "tests/generators/source.lisp"
+  "(coerce (nreverse characters) '(vector character))"
+  "(coerce (nreverse characters) 'string)"
+  ("strings: every string the library and its tests build names its element type"))
+ ("a file of the library has a character that is not ASCII"
+  "src/nodes.lisp"
+  ";;;; information."
+  ";;;; information.  ¶"
+  ("strings: every file compiled to run the library and its tests is ASCII"))
+ ("a test writes a lambda as itself"
+  "tests/merge.lisp"
+  "(string-of-code-points #x3BB)"
+  "\"λ\""
+  ("strings: every file compiled to run the library and its tests is ASCII"))
+ ("the name of a symbol keeps its package"
+  "tests/strings.lisp"
+  "(1+ (or (position #\\: label :from-end t) -1))"
+  "0"
+  ("strings: the search for strings of the default element type finds each kind and lets the others be"))
+ ("the name of a symbol keeps its case"
+  "tests/strings.lisp"
+  "(string-downcase (subseq label"
+  "(identity (subseq label"
+  ("strings: the search for strings of the default element type finds each kind and lets the others be"))
+ ("any symbol counts as the keyword :element-type"
+  "tests/strings.lisp"
+  "(string-equal (node-label child) \":element-type\")"
+  "t"
+  ("strings: the search for strings of the default element type finds each kind and lets the others be"))
+ ("with-output-to-string is taken to have a list of bindings"
+  "tests/strings.lisp"
+  "(> (length children) 1)"
+  "t"
+  ("strings: the search for strings of the default element type finds each kind and lets the others be"))
+ ("the type given to coerce is looked for in the wrong place"
+  "tests/strings.lisp"
+  "(\"coerce\" . 2)"
+  "(\"coerce\" . 1)"
+  ("strings: the search for strings of the default element type finds each kind and lets the others be"))
+ ("simple-string is not taken as a type of the default element type"
+  "tests/strings.lisp"
+  "'(\"string\" \"simple-string\" \"base-string\""
+  "'(\"string\" \"base-string\""
+  ("strings: the search for strings of the default element type finds each kind and lets the others be"))
+ ("a call with too few arguments is taken to have the type"
+  "tests/strings.lisp"
+  "(> (length children) place)"
+  "t"
+  ("strings: the search for strings of the default element type finds each kind and lets the others be"))
+ ("the search looks at top-level forms only"
+  "tests/strings.lisp"
+  "(map nil #'walk (node-children node))"
+  "nil"
+  ("strings: the search for strings of the default element type finds each kind and lets the others be"))
+ ("the search gives where a form starts in characters, not its line"
+  "tests/strings.lisp"
+  "(push (third (node-source-range node)) lines)"
+  "(push (first (node-source-range node)) lines)"
+  ("strings: the search for strings of the default element type finds each kind and lets the others be"))
+ ("the check of a file's octets lets Latin-1 through"
+  "tests/strings.lisp"
+  "(< octet 128)"
+  "(< octet 256)"
+  ("strings: the check of a file's octets tells ASCII from other text")))

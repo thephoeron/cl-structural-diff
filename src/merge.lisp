@@ -687,7 +687,7 @@ markers, with the base's lines too when STYLE is :DIFF3.  Returns how many
 chunks were changed."
   (let ((count 0))
     (flet ((marker (char label)
-             (write-string (make-string marker-size :initial-element char) stream)
+             (write-string (make-string marker-size :initial-element char :element-type 'character) stream)
              (when (and label (plusp (length label)))
                (write-char #\Space stream)
                (write-string label stream))
@@ -724,7 +724,7 @@ too.  The node's label is the whole text, the trivia before it included."
                              (text-lines (write-source ours))
                              (text-lines (write-source theirs)))))
     (unless (find :changed chunks :key #'first)
-      (make-node :opaque :label (with-output-to-string (out)
+      (make-node :opaque :label (with-output-to-string (out nil :element-type 'character)
                                   (dolist (chunk chunks)
                                     (dolist (line (second chunk)) (write-string line out))))))))
 
@@ -817,7 +817,7 @@ marker."
                                              (list :stable (third chunk))
                                              chunk)))
                    (count 0)
-                   (text (with-output-to-string (out)
+                   (text (with-output-to-string (out nil :element-type 'character)
                            (setf count (write-merged chunks out :style style
                                                                 :marker-size marker-size
                                                                 :ours-label ours-label

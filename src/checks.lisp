@@ -107,7 +107,7 @@ type STRUCTURAL-DIFF-TYPE-ERROR when BASE is not source."
         (problem :text :head))
       (unless (equal (second listed) (list :definition definition :level level))
         (problem :ranges :head))
-      (unless (search (with-output-to-string (out)
+      (unless (search (with-output-to-string (out nil :element-type 'character)
                         (format out "data-level=\"~A\">~%<p class=\"csd-head\">" (attribute-text level))
                         (write-escaped summary out))
                       page)

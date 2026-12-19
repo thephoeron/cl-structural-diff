@@ -81,6 +81,7 @@
                (:file "output-targets")
                (:file "merge-view")
                (:file "packages")
+               (:file "strings")
                (:file "system")
                (:file "export-table")
                (:file "suite"))

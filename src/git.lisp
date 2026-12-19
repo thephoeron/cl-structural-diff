@@ -153,7 +153,7 @@ PATH-PARSER.  The file /dev/null is empty, on any system."
 (defun octets-as-text (octets)
   "The string OCTETS hold, each octet one character, as ISO 8859-1 reads
 them."
-  (map 'string #'code-char octets))
+  (map '(vector character) #'code-char octets))
 
 ;;; The header.
 
@@ -309,7 +309,7 @@ the files differ, because git takes any other status as a failure."
           (write-string *usage* stream)
           (return-from git-diff 0))
         (flet ((labelled (prefix name file)
-                 (if (dev-null-p file) "/dev/null" (concatenate 'string prefix name))))
+                 (if (dev-null-p file) "/dev/null" (concatenate '(vector character) prefix name))))
           (case (length words)
             (1
              (format stream "* Unmerged path ~A~%" (first words)))
@@ -371,7 +371,7 @@ Options:
 merges them.  Two values: the merged text, with conflict markers, and
 how many conflicts it holds."
   (let ((count 0))
-    (values (with-output-to-string (out)
+    (values (with-output-to-string (out nil :element-type 'character)
               (setf count (write-merged (merge-lines (text-lines base) (text-lines ours)
                                                      (text-lines theirs))
                                         out :style style :marker-size size

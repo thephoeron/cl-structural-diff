@@ -70,7 +70,7 @@ below LIMIT, and the two surrogates of UTF-16 where it is not."
 one character each where it has a character for the code point, and the
 two surrogates of UTF-16 where its characters stop at #xFFFF.  No code
 point may be a surrogate or a noncharacter."
-  (map 'string #'code-char (code-units code-points char-code-limit)))
+  (map '(vector character) #'code-char (code-units code-points char-code-limit)))
 
 (defun string-of-codes (&rest codes)
   "A string of one character for each of CODES, or NIL when this
@@ -80,7 +80,7 @@ have no characters whose codes are surrogates, and so no such strings."
                               (and (< code char-code-limit) (code-char code)))
                             codes)))
     (and (every #'characterp characters)
-         (coerce characters 'string))))
+         (coerce characters '(vector character)))))
 
 (defun mixed (hash code-points)
   "HASH combined, with MIX, with the number of CODE-POINTS and then with

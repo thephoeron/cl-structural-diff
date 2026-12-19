@@ -299,7 +299,7 @@ the line end left out."
         (open '())
         (column 0))
     (flet ((add (char style)
-             (push (cons (string char) style) cells)
+             (push (cons (make-string 1 :initial-element char :element-type 'character) style) cells)
              (incf column)))
       (dolist (piece pieces)
         (destructuring-bind (text styles &rest ignored) piece
@@ -461,10 +461,10 @@ and :BASE-LINE and :TARGET-LINE where it starts."
 (defun side-texts (parts)
   "Two values: the text of the base and the text of the target, from
 PARTS."
-  (values (with-output-to-string (out)
+  (values (with-output-to-string (out nil :element-type 'character)
             (dolist (part parts)
               (when (part-base-start part) (write-string (part-text part) out))))
-          (with-output-to-string (out)
+          (with-output-to-string (out nil :element-type 'character)
             (dolist (part parts)
               (when (part-target-start part) (write-string (part-text part) out))))))
 
@@ -508,7 +508,7 @@ argument is of the wrong type."
              (write-text description out style colour context layout width)))
       (if stream
           (progn (render stream) nil)
-          (with-output-to-string (out)
+          (with-output-to-string (out nil :element-type 'character)
             (render out))))))
 
 (defun write-text (description stream style colour context layout width)

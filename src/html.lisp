@@ -400,5 +400,5 @@ STRUCTURAL-DIFF-TYPE-ERROR when an argument is of the wrong type."
              (write-html description out style context layout page stylesheet title id-prefix)))
       (if stream
           (progn (render stream) nil)
-          (with-output-to-string (out)
+          (with-output-to-string (out nil :element-type 'character)
             (render out))))))

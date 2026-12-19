@@ -32,6 +32,11 @@ Fixed:
 - A merge in which both sides gave a form the same new layout, and moved
   it into new forms that conflict, signalled an `edit-error`. The layout
   now gives way, as other new layout does.
+- On LispWorks, which builds strings of base characters unless told
+  otherwise, the tests failed to load with a type error on a lambda, and
+  the library could fail the same way on text with a character past
+  Latin-1. Every string the library and its tests build now has the
+  element type `character`, and a check reads the source to keep it so.
 
 ## 0.0.8 (2026-12-19)
 

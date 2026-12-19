@@ -361,7 +361,7 @@ the wrong type."
              (write-merge-text description out colour context layout)))
       (if stream
           (progn (render stream) nil)
-          (with-output-to-string (out)
+          (with-output-to-string (out nil :element-type 'character)
             (render out))))))
 
 (defun write-merge-text (description stream colour context layout)
@@ -589,7 +589,7 @@ type."
              (write-merge-html description out context layout page stylesheet title id-prefix)))
       (if stream
           (progn (render stream) nil)
-          (with-output-to-string (out)
+          (with-output-to-string (out nil :element-type 'character)
             (render out))))))
 
 (defun write-merge-html (description stream context layout page stylesheet title id-prefix)
@@ -651,7 +651,7 @@ type."
         (problem :text :head))
       (unless (equal (second listed) (list :definition definition :level level))
         (problem :ranges :head))
-      (unless (search (with-output-to-string (out)
+      (unless (search (with-output-to-string (out nil :element-type 'character)
                         (format out "data-level=\"~A\">~%<p class=\"csd-head\">" (attribute-text level))
                         (write-escaped summary out))
                       page)

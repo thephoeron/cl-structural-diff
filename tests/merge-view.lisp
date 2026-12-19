@@ -36,7 +36,7 @@ MERGE-SOURCE writes it: between git's markers, or, where both sides have
 the same lines, as those lines."
   (let ((merged (merge-description-merged description))
         (at 0))
-    (with-output-to-string (out)
+    (with-output-to-string (out nil :element-type 'character)
       (flet ((index (offset) (cl-structural-diff/merge::string-at merged offset)))
         (dolist (region (merge-description-conflicts description))
           (write-string merged out :start (index at) :end (index (conflict-region-start region)))
@@ -197,7 +197,7 @@ sides, each the base after up to four random edits."
          (search "[-b 1-]{+b 2+}" (render-merge "(a 1)" "(a 2)" "(a 2)" :context nil)))
   (check "render-merge writes to a stream and returns nil, and checks its arguments"
          (equal (list (let ((value :none))
-                        (list (with-output-to-string (out)
+                        (list (with-output-to-string (out nil :element-type 'character)
                                 (setf value (render-merge "(a)" "(a)" "(a)" :stream out)))
                               value))
                       (type-error-datum-of (lambda () (render-merge "(a)" "(a)" "(a)" :context -1)))
@@ -274,7 +274,7 @@ sides, each the base after up to four random edits."
                      (search "id=\"m-x1-kept\"" page)
                      (well-formed-p page)
                      (equal (list (type-error-datum-of (lambda () (render-merge-html "(a)" "(a)" "(a)" :page 3)))
-                                  (with-output-to-string (out)
+                                  (with-output-to-string (out nil :element-type 'character)
                                     (render-merge-html "(a)" "(a)" "(a)" :stream out :page nil
                                                                          :context nil)))
                             (list 3 (format nil "<div class=\"csd-diff csd-merge csd-inline\" data-definition=\"common-lisp\" data-level=\"1\">~%<p class=\"csd-head\">Merged as Common Lisp at level 1 (layout): no changes.</p>~%<div class=\"csd-hunk\"><pre class=\"csd-text\">(a)</pre></div>~%</div>~%")))))))

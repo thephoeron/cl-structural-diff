@@ -194,7 +194,7 @@ decoded, or NIL when there is no error."
                     (:before ((:block-comment "#| a #| b |# c |#") (:whitespace " ")))
                     (:unparseable)))))
   (check "a byte order mark at the start is trivia, and elsewhere it is not"
-         (let ((mark (string (code-char #xFEFF))))
+         (let ((mark (string-of-code-points #xFEFF)))
            (equal (list (node-trivia (form (format nil "~Ax" mark)))
                         (outlines (format nil "x ~Ay" mark)))
                   (list (list :before (list (list :byte-order-mark mark)))
@@ -224,10 +224,10 @@ decoded, or NIL when there is no error."
          (flet ((opening (text)
                   (getf (node-trivia (read-quietly text)) :before)))
            (equal (mapcar (lambda (ends) (length (opening (concatenate (quote string) ";a" ends "(f)"))))
-                          (list (coerce '(#\Return #\Linefeed) 'string)
-                                (coerce '(#\Return #\Linefeed #\Return #\Linefeed) 'string)
-                                (coerce '(#\Return #\Return) 'string)
-                                (coerce '(#\Linefeed #\Return) 'string)))
+                          (list (coerce '(#\Return #\Linefeed) '(vector character))
+                                (coerce '(#\Return #\Linefeed #\Return #\Linefeed) '(vector character))
+                                (coerce '(#\Return #\Return) '(vector character))
+                                (coerce '(#\Linefeed #\Return) '(vector character))))
                   '(0 2 2 2))))
   (check "nodes that differ only in trivia are equal, and trivia is plain data"
          (let ((a (read-quietly "(defun f (x) (* 2 x))"))
@@ -249,11 +249,11 @@ decoded, or NIL when there is no error."
                 '((2 4 1 2 1 4) (0 6 1 0 1 6) (0 7 1 0 1 7))))
   (check "lines end at LF, at CR LF and at CR alone"
          (let ((text (coerce (list #\a #\Linefeed #\b #\Return #\Linefeed #\c #\Return #\d)
-                             'string)))
+                             '(vector character))))
            (equal (list (range-of text 0) (range-of text 1) (range-of text 2) (range-of text 3))
                   '((0 1 1 0 1 1) (2 3 2 0 2 1) (5 6 3 0 3 1) (7 8 4 0 4 1)))))
   (check "offsets and columns count code points, so a surrogate pair is one"
-         (let ((text (concatenate 'string "(" (string-of-code-points #x1D465 #x1D466) " y)")))
+         (let ((text (concatenate '(vector character) "(" (string-of-code-points #x1D465 #x1D466) " y)")))
            (equal (list (range-of text 0 0) (range-of text 0 1) (range-of text 0))
                   '((1 3 1 1 1 3) (4 5 1 4 1 5) (0 6 1 0 1 6)))))
   (check "a surrogate pair held as two characters counts as one code point"
@@ -339,7 +339,7 @@ decoded, or NIL when there is no error."
                 (tree (read-quietly text)))
            (all-true (string= (write-source tree) text)
                 (eq nil (write-source tree (make-broadcast-stream)))
-                (string= (with-output-to-string (out) (write-source tree out)) text))))
+                (string= (with-output-to-string (out nil :element-type 'character) (write-source tree out)) text))))
   (check "write-source writes a node made of others, and refuses what isn't source"
          (let ((made (make-node :list :children (list (form "a") (form " b"))
                                       :trivia '(:end ((:whitespace " "))))))
@@ -387,8 +387,8 @@ decoded, or NIL when there is no error."
   (check "decode-utf-8 decodes every length of sequence, and a byte order mark"
          (string= (decode-utf-8 (octets #x41 #xCE #xBB #xE2 #x80 #xB2 #xEF #xBB #xBF
                                         #xF0 #x9D #x91 #xA5 #x7F))
-                  (concatenate 'string (string-of-code-points #x41 #x3BB #x2032 #xFEFF #x1D465)
-                               (string (code-char #x7F)))))
+                  (concatenate '(vector character) (string-of-code-points #x41 #x3BB #x2032 #xFEFF #x1D465)
+                               (string-of-code-points #x7F))))
   (check "decode-utf-8 refuses what is not well-formed, at the octet that starts it"
          (equal (mapcar (lambda (codes) (decoding-error-offset (apply #'octets codes)))
                         '((#x41 #x80) (#x41 #xC0 #x80) (#xC1 #xBF) (#x41 #xC2) (#xC2 #x41)
@@ -405,7 +405,7 @@ decoded, or NIL when there is no error."
              (all-true (string= (write-source tree) text)
                   (= (char-code (char text 0)) #xFEFF)
                   (equal (first (getf (node-trivia tree) :before))
-                         (list :byte-order-mark (string (code-char #xFEFF))))
+                         (list :byte-order-mark (string-of-code-points #xFEFF)))
                   (eq nil (getf (node-trivia defun) :before))
                   (equal (outline (aref (node-children defun) 2))
                          (list :list nil (list :symbol (string-of-code-points #x1D465))))

@@ -735,7 +735,7 @@ the source ranges.  An error of type STRUCTURAL-DIFF-TYPE-ERROR is
 signalled when TEXT is not a string."
   (unless (stringp text)
     (error 'structural-diff-type-error :datum text :expected-type 'string))
-  (let* ((*text* (coerce text 'simple-string))
+  (let* ((*text* (coerce text '(simple-array character (*))))
          (*length* (length *text*))
          (*offsets* (code-point-offsets *text*))
          (*line-starts* (line-starts *text* *offsets*)))
@@ -787,7 +787,7 @@ octet that does not start a well-formed sequence (Unicode, table 3-7)."
                        (put (+ #xD800 (ash offset -10)))
                        (put (+ #xDC00 (logand offset #x3FF)))))
                  (incf index count))))
-    (coerce string 'simple-string)))
+    (coerce string '(simple-array character (*)))))
 
 (defun encode-utf-8 (string)
   "The octets of STRING in UTF-8, a vector of (UNSIGNED-BYTE 8).  A pair of
@@ -885,7 +885,7 @@ label is neither NIL nor a string, and when a piece of trivia is not a
 list of a keyword and a string."
   (if stream
       (progn (write-node tree stream) nil)
-      (with-output-to-string (out)
+      (with-output-to-string (out nil :element-type 'character)
         (write-node tree out))))
 
 (defun round-trip-difference (back text)
