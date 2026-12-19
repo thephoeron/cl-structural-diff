@@ -90,9 +90,10 @@ UTF-8, such as tests/fixtures/not-utf-8.lisp, is copied as it is."
 
 (defun source-files ()
   "The files a run needs, each as a name from the top of the checkout: the
-system definition, every Lisp file under src/ and tests/, and the fixtures."
+system definition, every Lisp file under src/, bin/ and tests/, and the
+fixtures."
   (cons "cl-structural-diff.asd"
-        (loop for pattern in '("src/**/*.lisp" "tests/**/*.lisp" "tests/fixtures/*.html"
+        (loop for pattern in '("src/**/*.lisp" "bin/*.lisp" "tests/**/*.lisp" "tests/fixtures/*.html"
                                 "tests/fixtures/*.txt")
               append (mapcar (lambda (pathname)
                                (enough-namestring pathname (truename *root*)))
