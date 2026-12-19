@@ -420,8 +420,9 @@ commit differs where the person who resolved the merge changed something
 neither side had: twice kept an old name that one side had fixed, twice
 left out a line or a dependency that one side had added, once took out
 a form that neither side had touched, and twice changed only white space
-or the line feed at the end of the file. The merges took 3.2 s in all,
-the same counts with the comment conflict as without it.
+or the line feed at the end of the file. The merges took 3.2 s in all.
+A second run, with a new comment kept as a conflict, gave the same
+counts in 2.7 s.
 
 ## Branch coverage (SBCL)
 
