@@ -38,8 +38,9 @@ includes three-way merge and all output formats. The additional languages
 and the semantic ladder levels are left to later versions on the roadmap.
 In this plan v0.1 is M1 to M9: everything up to the git external diff (M1
 to M6), three-way merge with its git merge driver (M7), all four output
-targets (M8) and the release (M9). Semantic levels 2 to 5 for Common Lisp
-(M14) and every other syntax (M10 to M13) come after v0.1, and no version
+targets (M8), and a merge shown on every output target with the release
+(M9). Semantic levels 2 to 5 for Common Lisp (M14) and every other syntax
+(M10 to M13) come after v0.1, and no version
 after v0.1 has a number yet. Level 1 (layout) stays in v0.1. It is the
 default comparison of the source diff, and without it a reindented form
 would show as a change. That, and the other readings of his words, are the
@@ -114,9 +115,14 @@ keep their numbers.
   M8. Colin approved the plan for M8 that suggested this, in his words
   "Build to this plan", when asked whether to build it "with option 1 for
   D11". Conflicts stay as data and as git markers in the merged file, as
-  M7 built them, and the git command has no switch for HTML. Whether a
-  merge and its conflicts should show on every output target is left for
-  later; no milestone plans it yet.
+  M7 built them, and the git command has no switch for HTML.
+  Amended on 2026-12-19, after M8 was merged: Colin asked "Can you add
+  HTML output for a merge and its conflicts to Milestone 9?", and when
+  asked whether a merge should show on all four output targets, answered
+  "Yes, let's do all four. At the end of Milestone 9 instead of the
+  beginning." So a merge and its conflicts show on the marker tree, the
+  text view, the ranges and HTML in F9.4, the last feature of M9. The git
+  command still has no switch for HTML.
 
 ## Open decisions
 
@@ -420,7 +426,8 @@ readings behind this milestone are in D11.
 ## M9. v0.1
 
 The release of M1 to M8: diff, patch, three-way merge and all four output
-targets for Common Lisp, at level 1.
+targets for Common Lisp, at level 1, with a merge and its conflicts shown
+on all four output targets (F9.4, by Colin's amendment of D11).
 
 ### F9.1 Documentation
 
@@ -439,6 +446,25 @@ targets for Common Lisp, at level 1.
 
 - Check every result on the seven Lisps and record it in the README.
 - Write the release notes and changelog for 0.1.0. Colin makes the tag.
+
+### F9.4 A merge and its conflicts on every output target
+
+Placed last in M9 by Colin's decision (D11, as amended).
+
+- Describe a merge once, in the way F8.1 describes a diff: each edit taken
+  from either side, with the side it came from, and each conflict with its
+  base and both sides.
+- Show that description on the marker tree, the text view, the ranges and
+  HTML, with each conflict marked as such. In HTML, link the parts of a
+  conflict to each other.
+- Keep the git markers that M7 writes into the merged file as they are.
+  The git command gets no switch for HTML.
+- Extend the checks of F8.5 to merges: every conflict shows on every
+  output target, the HTML is well formed with compared text escaped, and
+  the output is the same on every implementation.
+- Bring F9.1 to F9.3 up to date for it before Colin tags 0.1.0: the
+  guide and API reference, the coverage evidence, and the results and
+  release notes.
 
 ## M10. Roadmap B1: the syntax definition language
 
