@@ -39,6 +39,9 @@ the tree, EDITS the edits, and TABLE maps each edit, and each change of
 trivia, to its change."
   definition level changes parts source-p base edits table)
 
+;;; SIDE is not in the constructor's lambda list, so it needs its own
+;;; initial value: without one, reading it is undefined (CLHS 3.4.6), and
+;;; Clasp leaves the slot unbound.
 (defstruct (change (:constructor make-change (kind level group record base target edits))
                    (:copier nil) (:predicate nil))
   "A change in a description: its NUMBER, from 1 in reading order; its
@@ -47,7 +50,7 @@ or (:unwrap n), or NIL; its RECORD, the provenance of its edit; where it
 is in the BASE and in the TARGET; the EDITS it stands for; and, in the
 description of a merge, the SIDE it came from, :OURS, :THEIRS or :BOTH,
 or NIL in a diff."
-  (number 0) kind level group record base target edits side)
+  (number 0) kind level group record base target edits (side nil))
 
 (defstruct (conflict-region (:constructor make-conflict-region (number start end kept ours theirs))
                             (:copier nil) (:predicate nil))

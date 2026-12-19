@@ -206,8 +206,7 @@ LAYOUT is true, and its conflicts."
 its text: two pieces."
   (destructuring-bind (text marks base-start target-start) piece
     (let ((index (string-at text at)))
-      (values (list (subseq text 0 index) marks (and base-start base-start)
-                    (and target-start target-start))
+      (values (list (subseq text 0 index) marks base-start target-start)
               (list (subseq text index) marks (and base-start (+ base-start at))
                     (and target-start (+ target-start at)))))))
 
@@ -258,11 +257,9 @@ pieces."
                    (emit before)
                    (setf piece after)))
                 ;; The conflict is over: write it, and look at the piece
-                ;; again against the next.
-                ((or (> at (conflict-region-end region))
-                     (and (= at (conflict-region-end region))
-                          (or (fourth piece)
-                              (/= (conflict-region-start region) (conflict-region-end region)))))
+                ;; again against the next.  (Deleted text where an empty
+                ;; conflict is went before it, above.)
+                ((>= at (conflict-region-end region))
                  (finish region kept)
                  (setf region (pop regions)
                        kept '()))
@@ -302,8 +299,7 @@ base-start target-start), the styles outermost first."
    (loop for part in (description-parts (merge-description-diff description))
          for shown = (shown-styles (mapcar (lambda (mark)
                                              (cons (car mark)
-                                                   (and (cdr mark)
-                                                        (side-label (cdr mark) (mark-number mark)))))
+                                                   (side-label (cdr mark) (mark-number mark))))
                                            (part-marks part))
                                    layout)
          unless (eq shown :hidden)
@@ -418,8 +414,7 @@ type."
                                    :kept (conflict-region-kept region)
                                    :ours (conflict-region-ours region)
                                    :theirs (conflict-region-theirs region))))
-                (position (position-if (lambda (entry) (and (>= (car entry) (conflict-region-start region))
-                                                            (not (eq (getf (cdr entry) :kind) :conflict))))
+                (position (position-if (lambda (entry) (>= (car entry) (conflict-region-start region)))
                                        entries)))
             (setf entries (if position
                               (append (subseq entries 0 position) (list entry) (nthcdr position entries))

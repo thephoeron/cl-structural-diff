@@ -162,15 +162,13 @@ part."
                                                ((:theirs :end) :kept)))
                          stream)
           (format stream "\" data-conflict=\"~D\">" (conflict-region-number region)))
-        (let* ((part (ecase kind (:conflict-kept :kept) (:conflict-ours :ours) (:conflict-theirs :theirs)))
-               (first (not (gethash mark *opened*))))
-          (setf (gethash mark *opened*) t)
-          (format stream "<span class=\"csd-conflict csd-conflict-~A\"" (attribute-text part))
-          (when first
-            (write-string " id=\"" stream)
-            (write-escaped (conflict-id what part) stream)
-            (write-string "\"" stream))
-          (format stream " data-conflict=\"~D\">" (conflict-region-number what))))))
+        ;; The pieces of one part of a conflict come together, and are
+        ;; all in one hunk, as every line of a conflict is changed, so the
+        ;; span of a part opens once and takes its id.
+        (let ((part (ecase kind (:conflict-kept :kept) (:conflict-ours :ours) (:conflict-theirs :theirs))))
+          (format stream "<span class=\"csd-conflict csd-conflict-~A\" id=\"" (attribute-text part))
+          (write-escaped (conflict-id what part) stream)
+          (format stream "\" data-conflict=\"~D\">" (conflict-region-number what))))))
 
 (defun write-html-pieces (pieces stream)
   "Write PIECES, a list of (text marks ...), with an element for each

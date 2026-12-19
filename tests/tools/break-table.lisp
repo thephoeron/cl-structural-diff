@@ -1820,8 +1820,8 @@
  ;;; The marker tree.
  ("an insert is marked with two pluses"
   "src/rendering.lisp"
-  "(:insert (format stream \"{+ ~S}\" (first parts)))"
-  "(:insert (format stream \"{++ ~S}\" (first parts)))"
+  "(:insert (format stream \"{+~@[~A~] ~S}\" side (first parts)))"
+  "(:insert (format stream \"{++~@[~A~] ~S}\" side (first parts)))"
   ("rendering: an insert, a delete and a replace are marked where they happen"))
  ("a replace of the root is shown the wrong way round"
   "src/rendering.lisp"
@@ -1858,8 +1858,8 @@
   ("rendering: a wrap shows what it takes in, and an unwrap what it lets go, with no moves"))
  ("nothing lands inside an insert"
   "src/rendering.lisp"
-  "append (landed (list :in insert path gap))"
-  "append '()"
+  "(gethash (list :in insert path gap) landings)"
+  "nil"
   ("rendering: a move into an insert is marked inside the insert"))
  ("a vector is shown as a list"
   "src/rendering.lisp"
@@ -2908,8 +2908,8 @@
    "source-rendering: with layout, the white space that comes and goes is marked, inside the mark next to it"))
  ("a move's start mark has no space"
   "src/text.lisp"
-  "(:move-from (format nil \"[<~D \" number))"
-  "(:move-from (format nil \"[<~D\" number))"
+  "(:move-from (format nil \"[<~A \" label))"
+  "(:move-from (format nil \"[<~A\" label))"
   ("source-diff-properties: trials: without layout, no mark starts with white space"
    "source-rendering: side by side, two marks next to each other close and open in turn"
    "source-rendering: with layout, changes of white space are marked too"))
@@ -4644,8 +4644,8 @@
    "rendering: no edits give the base back as an object, and a list of edits will do"))
  ("an insert of a wrap is always a wrap marker"
   "src/rendering.lisp"
-  "(make-marker (if (eq (kind edit) :wrap) :wrap :insert)"
-  "(make-marker :wrap"
+  "(mark edit (if (eq (kind edit) :wrap) :wrap :insert)"
+  "(mark edit :wrap"
   ("rendering: a move into an insert is marked inside the insert"
    "rendering: an insert, a delete and a replace are marked where they happen"))
  ("ranges have no group"
@@ -4668,8 +4668,8 @@
    "source-changes: each change is a kind, the ranges of both sides and a move number"))
  ("a wrap is marked as an insert"
   "src/text.lisp"
-  "(:wrap \"{&\")"
-  "(:wrap \"{+\")"
+  "(:wrap (format nil \"{&~@[~A ~]\" label))"
+  "(:wrap (format nil \"{+~@[~A ~]\" label))"
   ("level-details: a wrap or an unwrap inside a moved form shows as such where the form lands and where it leaves"))
  ("a wrap is coloured as a move"
   "src/text.lisp"
@@ -4781,8 +4781,8 @@
   ("html: a page links a stylesheet given by name, or has none"))
  ("the div names no style"
   "src/html.lisp"
-  "(format stream \"<div class=\\\"csd-diff csd-~A\\\"\" (attribute-text style))"
-  "(format stream \"<div class=\\\"csd-diff\\\"\")"
+  "(write-diff-head stream (format nil \"csd-diff csd-~A\" (attribute-text style))"
+  "(write-diff-head stream (format nil \"csd-diff\")"
   ("html: a fragment is the div alone, with its head"
    "html: a page has a doctype, a title, the stylesheet and the diff"))
  ("render-html to a stream returns t"
@@ -4846,4 +4846,398 @@
   "src/checks.lisp"
   "(description (source-description base script))"
   "(description (ignore-errors (source-description base script)))"
-  ("output-target-checks: check-output-targets checks its arguments")))
+  ("output-target-checks: check-output-targets checks its arguments"))
+ ;;; The view of a merge.
+ ("a change of edits of both sides is ours"
+  "src/merge-view.lisp"
+  "(cond ((rest found) :both)"
+  "(cond ((rest found) :ours)"
+  ("merge-description: a change made of edits of both sides is from both, and one the view makes with no edit is the merge's"))
+ ("every change of one side is ours"
+  "src/merge-view.lisp"
+  "(found (first found))"
+  "(found :ours)"
+  ("merge-description: describe-merge names each change's side and each conflict, with both sides' lines"
+   "merge-views: render-merge marks each change with its side, and shows each conflict on lines of its own"
+   "merge-description: an edit both sides made is from both, and a merge with no conflict has none"))
+ ("a change the view makes with no edit has no side"
+  "src/merge-view.lisp"
+  "                      (t :both)))))"
+  "                      (t nil)))))"
+  ("merge-description: a change made of edits of both sides is from both, and one the view makes with no edit is the merge's"))
+ ("a change of layout the view makes is from both"
+  "src/merge-view.lisp"
+  "((eq (change-kind change) :layout) nil)"
+  "((eq (change-kind change) :layout) :both)"
+  ("merge-description: a change of layout the view makes with no edit has no side"))
+ ("a conflict's sides are swapped"
+  "src/merge-view.lisp"
+  "(push (make-conflict-region (incf number) offset end kept (text ours) (text theirs))"
+  "(push (make-conflict-region (incf number) offset end kept (text theirs) (text ours))"
+  ("merge-description: describe-merge names each change's side and each conflict, with both sides' lines"
+   "merge-target-checks: trials: the conflicts are where merge-source writes git's markers, and the HTML is well formed"
+   "merge-description: a conflict where one side deleted the lines has no lines on that side"))
+ ("the lines before a conflict are not counted"
+  "src/merge-view.lisp"
+  "(incf offset (code-point-length (text (second chunk))))"
+  "(incf offset 0)"
+  ("merge-description: describe-merge names each change's side and each conflict, with both sides' lines"
+   "merge-description: the sides' conflicts are written where git's markers go, in the text merge-source writes"))
+ ("a merge has no conflicts"
+  "src/merge-view.lisp"
+  "(and sides-texts
+                                   (conflict-regions"
+  "(and nil
+                                   (conflict-regions"
+  ("merge-description: describe-merge names each change's side and each conflict, with both sides' lines"
+   "merge-views: render-merge marks each change with its side, and shows each conflict on lines of its own"
+   "merge-description: a conflict on lines that hold no form, at the end of a text with no line end, and in an empty base"
+   "merge-description: the sides' conflicts are written where git's markers go, in the text merge-source writes"
+   "merge-description: a conflict where one side deleted the lines has no lines on that side"))
+ ("the summary does not say which side"
+  "src/merge-view.lisp"
+  "(push (format nil \"~A from ~A\" (counted count \"change\" \"changes\") name) words)"
+  "(push (counted count \"change\" \"changes\") words)"
+  ("merge-views: render-merge marks each change with its side, and shows each conflict on lines of its own"))
+ ("the summary calls a conflict a clash"
+  "src/merge-view.lisp"
+  "(push (counted conflicts \"conflict\" \"conflicts\") words)"
+  "(push (counted conflicts \"clash\" \"clashes\") words)"
+  ("merge-views: render-merge marks each change with its side, and shows each conflict on lines of its own"))
+ ("the summary counts layout when not asked"
+  "src/merge-view.lisp"
+  "(when (and layout (plusp layouts))"
+  "(when (plusp layouts)"
+  ("merge-views: a change of layout is counted and shown only when asked"))
+ ("a piece split in two starts its second half at the same place"
+  "src/merge-view.lisp"
+  "(list (subseq text index) marks (and base-start (+ base-start at))"
+  "(list (subseq text index) marks (and base-start base-start)"
+  ("merge-views: a conflict inside a string of many lines holds the string's form, and its hunk is numbered by its own line"))
+ ("a line feed does not end a line"
+  "src/merge-view.lisp"
+  "(member (char text (1- (length text))) '(#\\Linefeed #\\Return))"
+  "(member (char text (1- (length text))) '(#\\Return))"
+  ("merge-views: render-merge marks each change with its side, and shows each conflict on lines of its own"))
+ ("a conflict's kept pieces are in reverse"
+  "src/merge-view.lisp"
+  "(dolist (piece (funcall conflict-pieces region (reverse kept)))"
+  "(dolist (piece (funcall conflict-pieces region kept))"
+  ("merge-views: a conflict shows our empty side, and a deletion among its lines"))
+ ("a conflict at the end of the text is not shown"
+  "src/merge-view.lisp"
+  "        ;; Conflicts at the end of the text.
+        (loop while region"
+  "        ;; Conflicts at the end of the text.
+        (loop while nil"
+  ("merge-views: render-merge marks each change with its side, and shows each conflict on lines of its own"
+   "merge-target-checks: trials: every output target shows every merge of random texts as its description says"))
+ ("a move's number and side run together"
+  "src/merge-view.lisp"
+  "(format nil \"~D~@[ ~A~]\" number letter)"
+  "(format nil \"~D~@[~A~]\" number letter)"
+  ("merge-views: render-merge marks each change with its side, and shows each conflict on lines of its own"))
+ ("ours and theirs have each other's letter"
+  "src/rendering.lisp"
+  "(case side (:ours \"o\") (:theirs \"t\") (:both \"b\"))"
+  "(case side (:ours \"t\") (:theirs \"o\") (:both \"b\"))"
+  ("merge-views: render-merge marks each change with its side, and shows each conflict on lines of its own"
+   "merge-views: render-merge-markers names each marker's side, and puts each conflict in place of its forms"))
+ ("the kept lines are called the base"
+  "src/merge-view.lisp"
+  "(append (list (line \"[?~D kept~%\"))"
+  "(append (list (line \"[?~D base~%\"))"
+  ("merge-views: render-merge marks each change with its side, and shows each conflict on lines of its own"
+   "merge-target-checks: every output target of the example merge shows what its description says"))
+ ("our lines are called mine"
+  "src/merge-view.lisp"
+  "(list (line \"|?~D ours~%\"))"
+  "(list (line \"|?~D mine~%\"))"
+  ("merge-views: render-merge marks each change with its side, and shows each conflict on lines of its own"
+   "merge-target-checks: every output target of the example merge shows what its description says"))
+ ("a conflict's end has no question mark"
+  "src/merge-view.lisp"
+  "(list (line \"?~D]~%\"))"
+  "(list (line \"~D]~%\"))"
+  ("merge-views: render-merge marks each change with its side, and shows each conflict on lines of its own"
+   "merge-target-checks: every output target of the example merge shows what its description says"))
+ ("kept lines with no line end run into the next label"
+  "src/merge-view.lisp"
+  "                 (unless (equal (with-line-end (conflict-region-kept region))
+                                (conflict-region-kept region))
+                   (list (list (string #\\Linefeed) (list style) nil nil)))"
+  "                 nil"
+  ("merge-views: a conflict shows our empty side, and a deletion among its lines"))
+ ("merge-changes gives no sides"
+  "src/merge-view.lisp"
+  ":record (change-record change) :side (change-side change)))"
+  ":record (change-record change) :side nil))"
+  ("merge-views: merge-changes lists the changes with their sides, and the conflict, in the order of the text"))
+ ("merge-changes puts every conflict last"
+  "src/merge-view.lisp"
+  "(position (position-if (lambda (entry) (>= (car entry) (conflict-region-start region)))"
+  "(position (position-if (lambda (entry) (< (car entry) 0))"
+  ("merge-views: merge-changes puts a conflict before a change that comes after it"))
+ ("the marker tree drops the forms no conflict holds"
+  "src/merge-view.lisp"
+  "                                          (push (list start objects) placed)"
+  "                                          (push (list start '()) placed)"
+  ("merge-views: render-merge-markers names each marker's side, and puts each conflict in place of its forms"))
+ ("a conflict keeps only the first form its lines hold"
+  "src/merge-view.lisp"
+  "(append (first (marker-parts marker)) objects))"
+  "(first (marker-parts marker)))"
+  ("merge-views: a conflict whose lines hold two forms keeps both"))
+ ("a conflict that holds no form is not shown in the marker tree"
+  "src/merge-view.lisp"
+  "                                (unless (gethash region markers)"
+  "                                (unless t"
+  ("merge-views: a conflict that holds no form is a marker of its own between the forms, and keeps nothing"))
+ ("the marker tree of a merge is headed as a diff's"
+  "src/merge-view.lisp"
+  "        (list :merge
+              :definition"
+  "        (list :diff
+              :definition"
+  ("merge-views: render-merge-markers names each marker's side, and puts each conflict in place of its forms"
+   "merge-target-checks: every output target of the example merge shows what its description says"))
+ ("the kept lines' label links to theirs"
+  "src/html.lisp"
+  "(:kept :ours)
+                                               (:ours :theirs)"
+  "(:kept :theirs)
+                                               (:ours :theirs)"
+  ("merge-views: render-merge-html marks each change with its side, and links the parts of each conflict"))
+ ("every part of a conflict takes the id of the kept lines"
+  "src/html.lisp"
+  "(write-escaped (conflict-id what part) stream)"
+  "(write-escaped (conflict-id what :kept) stream)"
+  ("merge-views: render-merge-html marks each change with its side, and links the parts of each conflict"
+   "merge-target-checks: every output target of the example merge shows what its description says"))
+ ("HTML gives no side"
+  "src/html.lisp"
+  "      (when (change-side change)
+        (format stream \" data-side="
+  "      (when nil
+        (format stream \" data-side="
+  ("merge-views: render-merge-html marks each change with its side, and links the parts of each conflict"))
+ ("a label's link is closed as a span"
+  "src/html.lisp"
+  "(cond ((eq (car mark) :conflict-label) \"a\")"
+  "(cond ((eq (car mark) :conflict-label) \"span\")"
+  ("merge-views: render-merge-html marks each change with its side, and links the parts of each conflict"
+   "merge-views: in HTML a side with no lines is its label alone"))
+ ("the div of a merge is not marked as one"
+  "src/merge-view.lisp"
+  "(write-diff-head stream \"csd-diff csd-merge csd-inline\""
+  "(write-diff-head stream \"csd-diff csd-inline\""
+  ("merge-views: render-merge-html marks each change with its side, and links the parts of each conflict"
+   "merge-views: render-merge-html makes a page, escapes the text, and checks its arguments"))
+ ("render-merge-html makes no page"
+  "src/merge-view.lisp"
+  "      (when page
+        (write-page-head stream title stylesheet))
+      (write-diff-head stream \"csd-diff csd-merge"
+  "      (when nil
+        (write-page-head stream title stylesheet))
+      (write-diff-head stream \"csd-diff csd-merge"
+  ("merge-views: render-merge-html makes a page, escapes the text, and checks its arguments"))
+ ("render-merge checks no options"
+  "src/merge-view.lisp"
+  "  (check-text-options :inline context 5)
+  (let ((description (describe-merge base ours theirs)))"
+  "  (let ((description (describe-merge base ours theirs)))"
+  ("merge-views: render-merge writes to a stream and returns nil, and checks its arguments"))
+ ("render-merge to a stream returns t"
+  "src/merge-view.lisp"
+  "(write-merge-text description out colour context layout)))
+      (if stream
+          (progn (render stream) nil)"
+  "(write-merge-text description out colour context layout)))
+      (if stream
+          (progn (render stream) t)"
+  ("merge-views: render-merge writes to a stream and returns nil, and checks its arguments"))
+ ("render-merge-html checks no options"
+  "src/merge-view.lisp"
+  "  (check-html-options :inline context page stylesheet title id-prefix)"
+  ""
+  ("merge-views: render-merge-html makes a page, escapes the text, and checks its arguments"))
+ ("check-merge-targets misses a marker tree's head"
+  "src/merge-view.lisp"
+  "(problem :marker-tree :head))"
+  "nil)"
+  ("merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets misses a text's head"
+  "src/merge-view.lisp"
+  "(problem :text :head))"
+  "nil)"
+  ("merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets misses the ranges' head"
+  "src/merge-view.lisp"
+  "(problem :ranges :head))"
+  "nil)"
+  ("merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets misses the HTML's head"
+  "src/merge-view.lisp"
+  "(problem :html :head))"
+  "nil)"
+  ("merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets misses a change the marker tree leaves out"
+  "src/merge-view.lisp"
+  "(problem :marker-tree :missing :change number))"
+  "nil)"
+  ("merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets misses a change the ranges leave out"
+  "src/merge-view.lisp"
+  "(problem :ranges :missing :change number))"
+  "nil)"
+  ("merge-target-checks: check-merge-targets finds a target that leaves a conflict or a side out"
+   "merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets misses a change HTML leaves out"
+  "src/merge-view.lisp"
+  "(problem :html :missing :change number))"
+  "nil)"
+  ("merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets misses a change the text leaves out"
+  "src/merge-view.lisp"
+  "(problem :text :missing :change number)"
+  "nil"
+  ("merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets misses a conflict the marker tree leaves out"
+  "src/merge-view.lisp"
+  "(problem :marker-tree :missing :conflict n))"
+  "nil)"
+  ("merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets misses a conflict the text leaves out"
+  "src/merge-view.lisp"
+  "(problem :text :missing :conflict n))"
+  "nil)"
+  ("merge-target-checks: check-merge-targets finds a target that leaves a conflict or a side out"
+   "merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets misses a conflict the ranges leave out"
+  "src/merge-view.lisp"
+  "(problem :ranges :missing :conflict n))"
+  "nil)"
+  ("merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets misses a conflict HTML leaves out"
+  "src/merge-view.lisp"
+  "(problem :html :missing :conflict n))))"
+  "nil)))"
+  ("merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets misses a conflict too many in the marker tree"
+  "src/merge-view.lisp"
+  "(problem :marker-tree :extra))"
+  "nil)"
+  ("merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets misses a conflict too many in the ranges"
+  "src/merge-view.lisp"
+  "(problem :ranges :extra)))"
+  "nil))"
+  ("merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("check-merge-targets lists its problems last first"
+  "src/merge-view.lisp"
+  "(problem :ranges :extra)))
+    (nreverse problems)))"
+  "(problem :ranges :extra)))
+    problems))"
+  ("merge-target-checks: check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"))
+ ("merge-edits gives each side the other's name"
+  "src/merge.lisp"
+  "(:ours :ours)
+                                     (:theirs :theirs)"
+  "(:ours :theirs)
+                                     (:theirs :ours)"
+  ("merge-description: describe-merge names each change's side and each conflict, with both sides' lines"))
+ ("nul matches only in lower case"
+  "src/git.lisp"
+  "(string-equal file \"nul\")"
+  "(string= file \"nul\")"
+  ("git-command: nul names a missing side only on Windows"))
+ ("nul names a missing side everywhere"
+  "src/git.lisp"
+  "(and (intersection '(:win32 :windows :mswindows) *features*)
+           (string-equal file \"nul\"))"
+  "(string-equal file \"nul\")"
+  ("git-command: nul names a missing side only on Windows"
+   "git-command: on Windows git names that side nul, in any case, and elsewhere nul is a file"))
+ ("a conflict's lines start with a question mark"
+  "src/text.lisp"
+  "          (:conflict \"\")))))"
+  "          (:conflict \"?\")))))"
+  ("merge-views: render-merge marks each change with its side, and shows each conflict on lines of its own"))
+ ("a conflict is blue"
+  "src/text.lisp"
+  "((:conflict) 33))"
+  "((:conflict) 34))"
+  ("merge-views: render-merge shows hunks with context, a conflict in each, and colour"))
+ ("a deletion has no side in the text"
+  "src/text.lisp"
+  "(:delete (format nil \"[-~@[~A ~]\" label))"
+  "(:delete (format nil \"[-\"))"
+  ("merge-views: render-merge marks each change with its side, and shows each conflict on lines of its own"))
+ ("deleted layout has no side in the text"
+  "src/text.lisp"
+  "(layout (push (cons :delete (cdr style)) shown))"
+  "(layout (push (cons :delete nil) shown))"
+  ("merge-views: a change of layout is counted and shown only when asked"))
+ ("a conflict marker names ours mine"
+  "src/rendering.lisp"
+  "(:conflict (format stream \"{?~D~{ ~S~} |ours ~A |theirs ~A}\""
+  "(:conflict (format stream \"{?~D~{ ~S~} |mine ~A |theirs ~A}\""
+  ("merge-views: render-merge-markers names each marker's side, and puts each conflict in place of its forms"))
+ ("no marker has a side"
+  "src/rendering.lisp"
+  "(setf (marker-side marker) side))))"
+  "(setf (marker-side marker) nil))))"
+  ("merge-views: render-merge-markers names each marker's side, and puts each conflict in place of its forms"))
+ ("the root of a merge's marker tree is built as a diff's"
+  "src/rendering.lisp"
+  "(if (and root-hook (eq occ root))"
+  "(if nil"
+  ("merge-views: render-merge-markers names each marker's side, and puts each conflict in place of its forms"))
+ ("a change of a diff is ours"
+  "src/description.lisp"
+  "(number 0) kind level group record base target edits (side nil))"
+  "(number 0) kind level group record base target edits (side :ours))"
+  ("merge-description: a diff has no sides"
+   "merge-views: a marker of a diff has no side and prints as before"))
+ ("the merged text is the text with our side"
+  "src/merge-view.lisp"
+  "                              merged))))"
+  "                              (if sides-texts (first sides-texts) merged)))))"
+  ("merge-description: the merged text keeps the base where the sides conflict"))
+ ("a merge's changes are a copy of its diff's"
+  "src/merge-view.lisp"
+  "  (description-changes (merge-description-diff description)))"
+  "  (copy-list (description-changes (merge-description-diff description))))"
+  ("merge-description: the description holds the diff from the base to the merged text"))
+ ("a merge is described by a list"
+  "src/merge-view.lisp"
+  "(defstruct (merge-description (:conc-name merge-description-)"
+  "(defstruct (merge-description (:type list) (:conc-name merge-description-)"
+  ("merge-description: a merge is described by a merge-description, and each conflict by a conflict-region"))
+ ("describe-merge takes a source that is not one as empty"
+  "src/merge-view.lisp"
+  "(merge-sources base ours theirs)
+    (declare (ignore conflicts))"
+  "(merge-sources base ours (if (characterp theirs) \"\" theirs))
+    (declare (ignore conflicts))"
+  ("merge-description: describe-merge checks its sources"))
+ ("check-merge-targets hides the errors of its sources"
+  "src/merge-view.lisp"
+  "  (let* ((description (describe-merge base ours theirs))
+         (definition (merge-description-definition description))"
+  "  (let* ((description (handler-case (describe-merge base ours theirs)
+                         (error () (return-from check-merge-targets nil))))
+         (definition (merge-description-definition description))"
+  ("merge-target-checks: check-merge-targets checks its sources"))
+ ("an edit of both sides is marked o"
+  "src/rendering.lisp"
+  "(case side (:ours \"o\") (:theirs \"t\") (:both \"b\"))"
+  "(case side (:ours \"o\") (:theirs \"t\") (:both \"o\"))"
+  ("merge-views: an edit both sides made is marked b"))
+ ("merge-changes lists layout when not asked"
+  "src/merge-view.lisp"
+  "(:layout (when layout (add"
+  "(:layout (when t (add"
+  ("merge-views: merge-changes lists layout only when asked")))

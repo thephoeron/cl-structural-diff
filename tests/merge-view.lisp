@@ -95,9 +95,31 @@ sides, each the base after up to four random edits."
                         (merge-description-conflicts description)
                         (merge-description-merged description))
                   '((:both) nil "(a 2)"))))
+  (check "a change of layout the view makes with no edit has no side"
+         (equal (mapcar (lambda (change) (list (change-kind change) (change-side change)))
+                        (merge-description-changes
+                         (describe-merge (lines "(f 1)" "(g)") (lines "(f 2)") (lines "(f 3)"))))
+                '((:layout nil) (:delete :both))))
   (check "a diff has no sides"
-         (every (lambda (change) (null (change-side change)))
-                (description-changes (describe-diff "(a 1)" (diff-source "(a 1)" "(a 2)")))))
+         (equal (mapcar #'change-side (description-changes (describe-diff "(a 1)" (diff-source "(a 1)" "(a 2)"))))
+                '(nil)))
+  (check "a change made of edits of both sides is from both, and one the view makes with no edit is the merge's"
+         (flet ((sides (seed size)
+                  (multiple-value-bind (base ours theirs) (random-merge-sides (make-rng seed) size)
+                    (let ((changes (merge-description-changes (quietly #'describe-merge base ours theirs))))
+                      (list (some (lambda (change)
+                                    (and (eq (change-kind change) :unwrap)
+                                         (eq (change-side change) :both)))
+                                  changes)
+                            (some (lambda (change)
+                                    (and (null (cl-structural-diff/rendering::change-edits change))
+                                         (not (eq (change-kind change) :layout))
+                                         (change-side change)))
+                                  changes))))))
+           ;; Two merges the generator makes from these seeds: in the
+           ;; first an unwrap is our delete with their moves, and in the
+           ;; second the view puts in the dot of a dotted list.
+           (equal (list (first (sides 5045 25)) (second (sides 745 20))) '(t :both))))
   (check "a conflict on lines that hold no form, at the end of a text with no line end, and in an empty base"
          (equal (list (mapcar #'conflict-region-kept
                               (merge-description-conflicts
@@ -118,6 +140,14 @@ sides, each the base after up to four random edits."
                       (list "(f 1 2)" "(f 3 2)" "(f 4 2)")
                       (list "" "(a)" "(b)")
                       (list (lines "(f)" ";; c" "(g)") (lines "(f)" ";; d" "(g)") (lines "(f)" ";; e" "(g)")))))
+  (check "a conflict where one side deleted the lines has no lines on that side"
+         ;; Our side also took away the line end after the form, which
+         ;; conflicts with nothing and is taken.
+         (equal (mapcar (lambda (region)
+                          (list (conflict-region-kept region) (conflict-region-ours region)
+                                (conflict-region-theirs region)))
+                        (merge-description-conflicts (describe-merge (lines "(f 1)") "" (lines "(f 2)"))))
+                '(("(f 1)" "" "(f 2)"))))
   (check "describe-merge checks its sources"
          (equal (list (type-error-datum-of (lambda () (describe-merge 1 "(a)" "(a)")))
                       (type-error-datum-of (lambda () (describe-merge "(a)" :b "(a)")))
@@ -145,6 +175,24 @@ sides, each the base after up to four random edits."
                                           "|?1 theirs" "(f 3)" "?1]"))
                      (search (format nil "~C[33m[?1 kept" (code-char 27)) colour)
                      (eq nil (search "[-" colour)))))
+  (check "a conflict shows our empty side, and a deletion among its lines"
+         (equal (list (render-merge (lines "(f 1)") "" (lines "(f 2)") :context nil)
+                      (render-merge (lines "(f 1)" "" "(g)") (lines "(f 2)" "") (lines "(f 3)" "") :context nil))
+                (list (lines "Merged as Common Lisp at level 1 (layout): 1 conflict."
+                             "[?1 kept" "(f 1)" "|?1 ours" "|?1 theirs" "(f 2)" "?1]")
+                      (lines "Merged as Common Lisp at level 1 (layout): 1 change from both and 1 conflict."
+                             "[?1 kept" "(f 1)" "" "[-b (g)-]" "|?1 ours" "(f 2)" "|?1 theirs" "(f 3)" "?1]" ""))))
+  (check "in HTML a side with no lines is its label alone"
+         (let ((page (render-merge-html (lines "(f 1)") "" (lines "(f 2)") :page nil)))
+           (all-true (search "href=\"#csd-x1-theirs\" data-conflict=\"1\">|?1 ours
+</a></span><span class=\"csd-conflict csd-conflict-theirs\"" page)
+                     (well-formed-p page))))
+  (check "a change of layout is counted and shown only when asked"
+         (equal (list (render-merge "(a  1)" "(a 1)" "(a  1)")
+                      (render-merge "(a  1)" "(a 1)" "(a  1)" :layout t))
+                (list (lines "Merged as Common Lisp at level 1 (layout): no changes.")
+                      (lines "Merged as Common Lisp at level 1 (layout): 1 change of layout."
+                             "@@ -1,1 +1,1 @@" "(a[-o   -]{+o  +}1)"))))
   (check "an edit both sides made is marked b"
          (search "[-b 1-]{+b 2+}" (render-merge "(a 1)" "(a 2)" "(a 2)" :context nil)))
   (check "render-merge writes to a stream and returns nil, and checks its arguments"
@@ -171,6 +219,21 @@ sides, each the base after up to four random edits."
                                                      (lines "(f)" ";; e" "(g)")))
                                      :tree))
                   "((f) {?1 |ours ;; d |theirs ;; e} (g))"))
+  (check "a conflict whose lines hold two forms keeps both"
+         (string= (flat (getf (rest (render-merge-markers (lines "(f 1) (g 1)" "(h)") (lines "(f 2) (g 2)" "(h)")
+                                                          (lines "(f 3) (g 3)" "(h)")))
+                              :tree))
+                  "({?1 (f 1) (g 1) |ours (f 2) (g 2) |theirs (f 3) (g 3)} (h))"))
+  (check "a conflict inside a string of many lines holds the string's form, and its hunk is numbered by its own line"
+         (let ((base (lines "(a 0)" "(f \"a" "b" "c\")" "(g)"))
+               (ours (lines "(a 9)" "(f \"a" "b" "x\")" "(g)"))
+               (theirs (lines "(a 0)" "(f \"a" "b" "y\")" "(g)")))
+           (equal (list (flat (getf (rest (render-merge-markers base ours theirs)) :tree))
+                        (render-merge base ours theirs :context 0))
+                  (list (format nil "((a {o 0 => 9}) {?1 (f \"a~%b~%c\") |ours x\") |theirs y\")} (g))")
+                        (lines "Merged as Common Lisp at level 1 (layout): 1 change from ours and 1 conflict."
+                               "@@ -1,1 +1,1 @@" "(a [-o 0-]{+o 9+})"
+                               "@@ -4,1 +4,1 @@" "[?1 kept" "c\")" "|?1 ours" "x\")" "|?1 theirs" "y\")" "?1]")))))
   (check "a marker of a diff has no side and prints as before"
          (string= (flat (getf (rest (render-markers "(a 1)" (diff-source "(a 1)" "(a 2)"))) :tree))
                   "((a {1 => 2}))"))
@@ -185,6 +248,10 @@ sides, each the base after up to four random edits."
                           (:replace :theirs (65 71 5 8 5 14)) (:replace :theirs (72 78 5 15 5 21))
                           (:conflict nil (82 104 7 0 8 0)))
                         (lines "(defun f (x) (+ x 2))")))))
+  (check "merge-changes puts a conflict before a change that comes after it"
+         (equal (mapcar (lambda (entry) (getf entry :kind))
+                        (merge-changes (lines "(f 1)" "(g)") (lines "(f 2)") (lines "(f 3)")))
+                '(:conflict :delete)))
   (check "merge-changes lists layout only when asked"
          (equal (list (merge-changes "(a  1)" "(a 1)" "(a  1)")
                       (mapcar (lambda (entry) (getf entry :kind)) (merge-changes "(a  1)" "(a 1)" "(a  1)" :layout t)))
@@ -235,6 +302,35 @@ sides, each the base after up to four random edits."
                    (:target :ranges :change 3 :conflict nil :problem :missing)
                    (:target :ranges :change 4 :conflict nil :problem :missing)
                    (:target :ranges :change 5 :conflict nil :problem :missing)))))
+  (check "check-merge-targets finds every target that leaves the head, a change or a conflict out, or adds one"
+         (flet ((problems (&rest targets)
+                  (mapcar (lambda (problem) (list (getf problem :target) (getf problem :problem)))
+                          (apply #'check-merge-targets *merge-base* *merge-ours* *merge-theirs* targets))))
+           (equal (list (problems :markers (lambda (&rest arguments)
+                                             (declare (ignore arguments))
+                                             (list :merge :definition nil :level 1 :tree '()))
+                                  :text (lambda (&rest arguments)
+                                          (declare (ignore arguments))
+                                          (format nil "Merged.~%"))
+                                  :ranges (lambda (&rest arguments)
+                                            (declare (ignore arguments))
+                                            (values '() '(:definition nil :level 1)))
+                                  :html (lambda (&rest arguments)
+                                          (declare (ignore arguments))
+                                          "<div></div>"))
+                        (problems :markers (lambda (&rest arguments)
+                                             (let ((tree (apply #'render-merge-markers arguments)))
+                                               (append tree (list (car (last (getf (rest tree) :tree)))))))
+                                  :ranges (lambda (&rest arguments)
+                                            (multiple-value-bind (entries head) (apply #'merge-changes arguments)
+                                              (values (append entries (last entries)) head)))))
+                  '(((:marker-tree :head) (:text :head) (:ranges :head) (:html :head)
+                     (:marker-tree :missing) (:ranges :missing) (:html :missing) (:text :missing)
+                     (:marker-tree :missing) (:ranges :missing) (:html :missing) (:text :missing)
+                     (:marker-tree :missing) (:ranges :missing) (:html :missing) (:text :missing)
+                     (:marker-tree :missing) (:ranges :missing) (:html :missing) (:text :missing)
+                     (:marker-tree :missing) (:text :missing) (:ranges :missing) (:html :missing))
+                    ((:marker-tree :extra) (:ranges :extra))))))
   (check "check-merge-targets checks its sources"
          (eql (type-error-datum-of (lambda () (check-merge-targets 1 "(a)" "(a)"))) 1))
   (check-trials "trials: every output target shows every merge of random texts as its description says"

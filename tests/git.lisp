@@ -174,6 +174,14 @@ problem, and its status."
            (if windows
                (equal seen '("n"))
                (equal (reverse seen) '("NUL" "n")))))
+  (check "nul names a missing side only on Windows"
+         (equal (list (let ((*features* (remove-if (lambda (f) (member f '(:win32 :windows :mswindows))) *features*)))
+                        (cl-structural-diff/git::dev-null-p "nul"))
+                      (let ((*features* (cons :win32 *features*)))
+                        (list (cl-structural-diff/git::dev-null-p "NUL")
+                              (cl-structural-diff/git::dev-null-p "null")
+                              (cl-structural-diff/git::dev-null-p "/dev/null"))))
+                '(nil (t nil t))))
   (check "the file names go through the path parser"
          (let ((seen '()))
            (git-diff (list "o" "n")

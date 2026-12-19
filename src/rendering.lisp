@@ -50,7 +50,7 @@ its class and then its parts; or for a conflict, the list of the objects
 the merge keeps there, then our text and their text.  SIDE is, in the
 marker tree of a merge, the side the change came from: :ours, :theirs or
 :both."
-  kind number parts side)
+  kind number parts (side nil))
 
 (defun side-letter (side)
   "The letter that names SIDE in a view of a merge: o for ours, t for
