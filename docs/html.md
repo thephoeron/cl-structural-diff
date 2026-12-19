@@ -97,11 +97,11 @@ the default stylesheet shows.
 
 ## Escaping
 
-All compared text and every value written into an attribute is escaped:
-`&`, `<`, `>`, `"` and `'` as character references, and every control
-character but tab and line feed, a carriage return included, as `&#xN;`,
-so that the page keeps it. The title and a stylesheet's address are
-escaped the same way.
+All compared text is escaped: `&`, `<`, `>`, `"` and `'` as character
+references, and every control character but tab and line feed, a carriage
+return included, as `&#xN;`, so that the page keeps it. The title, a
+stylesheet's address and the name of the definition are escaped the same
+way. The other attributes hold only numbers and the names of keywords.
 
 ## html-stylesheet and write-stylesheet
 
