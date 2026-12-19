@@ -114,8 +114,9 @@ keep their numbers.
   M8. Colin approved the plan for M8 that suggested this, in his words
   "Build to this plan", when asked whether to build it "with option 1 for
   D11". Conflicts stay as data and as git markers in the merged file, as
-  M7 built them. Whether a merge and its conflicts should show on every
-  output target is left for later; no milestone plans it yet.
+  M7 built them, and the git command has no switch for HTML. Whether a
+  merge and its conflicts should show on every output target is left for
+  later; no milestone plans it yet.
 
 ## Open decisions
 

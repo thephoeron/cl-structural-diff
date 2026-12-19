@@ -307,7 +307,7 @@ with status 0 only when every pair passed. The two scripts share their
 code for Quicklisp, in `tests/tools/quicklisp.lisp`.
 
 The results with every changed project (`count` 400), on SBCL 2.6.11,
-between the dists of 2026-01-01 and 2026-11-29:
+between the dists of 2026-01-01 and 2026-11-29, for version 0.0.8:
 
 | Measure | Result |
 | --- | --- |
@@ -317,9 +317,10 @@ between the dists of 2026-01-01 and 2026-11-29:
 | Not UTF-8 | 0 |
 | Diffed | 2,562 |
 | Inline views taken apart | 1,699 |
+| HTML views taken apart | 2,562 |
 | Passed | 2,562 |
-| Edits | 24,774 inserts, 9,703 deletes, 20,653 replaces, 17,174 moves, 61,374 `:trivia` edits |
-| Time to diff | 11.6 s in all, 0.0045 s on average, 1.05 s at most |
+| Edits | 24,774 inserts, 9,703 deletes, 20,653 replaces, 17,174 moves, 61,172 `:trivia` edits |
+| Time to diff | 11.8 s in all, 0.0046 s on average, 0.94 s at most |
 
 The longest diffs were of two versions of lemmy-api's `definitions.lisp`,
 of about half a million characters each, and of fset's `wb-trees.lisp`, of
@@ -447,7 +448,8 @@ left out a line or a dependency that one side had added, once took out
 a form that neither side had touched, and twice changed only white space
 or the line feed at the end of the file. The merges took 3.2 s in all.
 A second run, with a new comment kept as a conflict, gave the same
-counts in 2.7 s.
+counts in 2.7 s, and so did a third, for version 0.0.8, after the comments
+that open a file became the file's, in 2.4 s.
 
 ## Branch coverage (SBCL)
 

@@ -209,26 +209,26 @@ On each it also runs the git command through its launcher, as a diff and
 as a merge driver, and compares its output with the expected one, and on
 SBCL it runs the command under real git. Only SBCL has to pass for a run
 to pass; every implementation shows its own result. These are the results
-of the run of 2026-12-19 for version 0.0.7, commit a111d52:
+of the run of 2026-12-19 for version 0.0.8, commit 15a5819:
 
 | Implementation | Version | `char-code-limit` | Result |
 | --- | --- | --- | --- |
-| SBCL | 2.6.11 (sbcl.org binary) | 1114112 | passed, 563 of 563 checks; git command and merge driver passed |
-| Clozure CL | 1.14 (GitHub release) | 1114112 | passed, 563 of 563 checks; git command and merge driver passed |
-| ECL | 21.2.1 (Ubuntu 24.04 package) | 1114112 | passed, 563 of 563 checks; git command and merge driver passed |
-| ABCL | 1.9.2 (abcl.org binary) | 65536 | passed, 563 of 563 checks; git command and merge driver passed |
-| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | 1114112 | passed, 563 of 563 checks; git command and merge driver passed |
-| CLISP | 2.49.93+ (Ubuntu 24.04 package) | 1114112 | passed, 563 of 563 checks; git command and merge driver passed |
-| CMUCL | 21f (common-lisp.net binary) | 65536 | passed, 563 of 563 checks; git command and merge driver passed |
+| SBCL | 2.6.11 (sbcl.org binary) | 1114112 | passed, 621 of 621 checks; git command and merge driver passed |
+| Clozure CL | 1.14 (GitHub release) | 1114112 | passed, 621 of 621 checks; git command and merge driver passed |
+| ECL | 21.2.1 (Ubuntu 24.04 package) | 1114112 | passed, 621 of 621 checks; git command and merge driver passed |
+| ABCL | 1.9.2 (abcl.org binary) | 65536 | passed, 621 of 621 checks; git command and merge driver passed |
+| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | 1114112 | passed, 621 of 621 checks; git command and merge driver passed |
+| CLISP | 2.49.93+ (Ubuntu 24.04 package) | 1114112 | passed, 621 of 621 checks; git command and merge driver passed |
+| CMUCL | 21f (common-lisp.net binary) | 65536 | passed, 621 of 621 checks; git command and merge driver passed |
 
 Branch coverage and the deliberate breaks are measured on SBCL only, and by
-hand: they are not part of continuous integration yet. For version 0.0.7,
-on SBCL 2.6.11, sb-cover reported 1,744 of 1,752 branches taken, with the 8
+hand: they are not part of continuous integration yet. For version 0.0.8,
+on SBCL 2.6.11, sb-cover reported 2,072 of 2,080 branches taken, with the 8
 others listed because only Lisps whose characters stop at `#xFFFF`, ABCL
-and CMUCL above, can take them, and the tests caught 738 of 738
+and CMUCL above, can take them, and the tests caught 810 of 810
 deliberate breaks. Under real git (git 2.56.1 in that run), the 48 checks
 of `tests/tools/git-check.lisp` passed, the merge driver's among them, and
-the 134 `.lisp` and `.asd` files with contents in the 68 commits of the
+the 159 `.lisp` and `.asd` files with contents in the 75 commits of the
 history all went through the command, one of them, the fixture that is
 not UTF-8, as lines. The replay of real merges is in
 [docs/testing.md](docs/testing.md#three-way-merge).

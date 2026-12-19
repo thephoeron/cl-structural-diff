@@ -1363,7 +1363,7 @@
   "(error 'structural-diff-type-error :datum label"
   ("objects-from-trees: an instance with no function to make it is a type error"))
  ("object-from-node signals an error that is not a type error on a kind it does not make"
-  "src/source-diff.lisp"
+  "src/in-memory.lisp"
   "(t (error 'structural-diff-type-error"
   "(t (error 'structural-diff-error"
   ("objects-from-trees: a node of a kind the front end does not make is a type error"))
@@ -1595,7 +1595,7 @@
    "pinned-scripts: random diffs give the same scripts on every implementation"
    "properties: trials: (diff a a) is empty"))
  ("a wrap must bring children of its own"
-  "src/source-diff.lisp"
+  "src/edits.lisp"
   "(zerop (length (node-children (edit-tree edit))))"
   "(plusp (length (node-children (edit-tree edit))))"
   ("matching: a new node around a run of nodes is a wrap"
@@ -1710,8 +1710,7 @@
   "(error 'structural-diff-type-error :datum object :expected-type 'node)"
   "(error 'structural-diff-type-error :datum (list object) :expected-type 'node)"
   ("inverting: invert checks its arguments as apply-edits does"
-   "edit-scripts: diff checks its arguments: a type error names the one that is wrong"
-   "rendering: edits that don't fit, and what is not a node or a script, are errors"))
+   "edit-scripts: diff checks its arguments: a type error names the one that is wrong"))
  ("invert makes the script the wrong way round"
   "src/edits.lisp"
   "(script-from-matching new-base new-target provenance level t)"
@@ -1830,9 +1829,11 @@
   "(list (plain (edit-tree replacement) source-p)"
   ("rendering: a replace of the root is a marker in place of the tree"))
  ("moves are numbered by twos"
-  "src/source-diff.lisp"
-  "(setf (gethash edit numbers) (incf count))"
-  "(setf (gethash edit numbers) (incf count 2))"
+  "src/description.lisp"
+  "(flet ((group (kind)
+               (list kind (incf (getf counts kind)))))"
+  "(flet ((group (kind)
+               (list kind (incf (getf counts kind) 2))))"
   ("rendering: a move is marked where it leaves and where it lands, numbered in script order"
    "rendering: a marker has a kind, a number and parts"))
  ("a moved node shows its changes where it leaves"
@@ -1843,7 +1844,7 @@
  ("a deleted node is shown as it was"
   "src/rendering.lisp"
   "nil (list (from-base occ)))))))))"
-  "nil (list (plain (occ-node occ))))))))))"
+  "nil (list (plain (occ-node occ) source-p)))))))))"
   ("rendering: a move out of a node that is deleted is marked inside the deleted node"))
  ("an unwrap is shown as a delete"
   "src/rendering.lisp"
@@ -2200,7 +2201,7 @@
   ""
   ("source-generators: source-text prints a description and gives every node's range"))
  ("source-text counts a code point past #xFFFF as two"
-  "src/source-diff.lisp"
+  "tests/generators/source.lisp"
   "             (incf count))
     count))"
   "             (incf count (if (> (char-code (char string (1- index))) #xFFFF) 2 1)))
@@ -2690,11 +2691,10 @@
    "source-diff-properties: trials: what no change covers is the same text in both"))
  ("every move lands as move 0"
   "src/source-diff.lisp"
-  "(make-style kind edit (gethash edit (state :numbers)))"
-  "(make-style kind edit 0)"
+  "(setf (gethash edit numbers) (incf count))"
+  "(setf (gethash edit numbers) 0)"
   ("source-rendering: side by side, two marks next to each other close and open in turn"
-   "source-changes: the changed comment of a moved form is one change, with both sides"
-   "source-diff-properties: trials: what no change covers is the same text in both"))
+   "source-changes: the changed comment of a moved form is one change, with both sides"))
  ("an insert lands unmarked"
   "src/source-diff.lisp"
   "(emit-marked-tree edit (edit-tree edit) styles :insert edit)"
@@ -3208,9 +3208,9 @@
  ("a marked node keeps its leading white space inside the mark"
   "src/source-diff.lisp"
   "(put-space (subseq pieces 0 (leading-count pieces)) styles (if (eq mode :new) :layout-new :space-old))
-    (emit-occ occ mode (cons (make-style kind edit (gethash edit (state :numbers))) styles)
+    (emit-occ occ mode (cons (make-style kind edit) styles)
               edit :leading)))"
-  "(emit-occ occ mode (cons (make-style kind edit (gethash edit (state :numbers))) styles)
+  "(emit-occ occ mode (cons (make-style kind edit) styles)
               edit)))"
   ("source-changes: a delete is listed for each stretch it takes, without what moves out of it"
    "source-diff-properties: trials: without layout, no mark starts with white space"
@@ -3541,12 +3541,12 @@
   "(if nil"
   ("git-line-diff: past the size of its table, the lines that differ are deleted and inserted whole"))
  ("changes close together get hunks of their own"
-  "src/text.lisp"
+  "src/git.lisp"
   "(if (and hunks (<= start (cdr (first hunks))))"
   "(if nil"
   ("git-line-diff: changes as close as twice the context share a hunk"))
  ("changes far apart share a hunk"
-  "src/text.lisp"
+  "src/git.lisp"
   "(if (and hunks (<= start (cdr (first hunks))))"
   "(if hunks"
   ("git-line-diff: changes further apart than twice the context are in hunks of their own"))

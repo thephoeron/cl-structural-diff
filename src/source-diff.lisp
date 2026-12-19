@@ -231,14 +231,12 @@ range between them: the two offsets, then the line and column of each."
 and the CHANGE it belongs to, or NIL."
   text styles change)
 
-(defun make-style (kind change &optional number)
-  "A style of KIND for CHANGE, an edit or a list, with the NUMBER of a
-move."
-  (list kind number change))
+(defun make-style (kind change)
+  "A style of KIND for CHANGE, an edit or a list."
+  (list kind change))
 
 (defun style-kind (style) (first style))
-(defun style-number (style) (second style))
-(defun style-change (style) (third style))
+(defun style-change (style) (second style))
 
 (defun base-only-p (kind)
   (member kind '(:delete :move-from :unwrap :layout-old :space-old)))
@@ -464,7 +462,7 @@ same."
          (trivia (if (and retrivia (eq mode :new)) (edit-tree retrivia) (node-trivia (occ-node occ))))
          (pieces (getf trivia :before)))
     (put-space (subseq pieces 0 (leading-count pieces)) styles (if (eq mode :new) :layout-new :space-old))
-    (emit-occ occ mode (cons (make-style kind edit (gethash edit (state :numbers))) styles)
+    (emit-occ occ mode (cons (make-style kind edit) styles)
               edit :leading)))
 
 (defun emit-marked-tree (insert node styles kind edit)
@@ -899,7 +897,7 @@ script."
           (when (and (eq (edit-kind edit) :move) (not (gethash edit shown)))
             (setf (gethash edit numbers) (incf count))))
         (let ((*state* (list :root root :removed removed :landings landings :retrivia retrivia
-                             :numbers numbers :shown shown
+                             :shown shown
                              :changes (make-hash-table :test 'equal)))
               (*segments* '()))
           (let ((replacement (gethash root removed)))
