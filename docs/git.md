@@ -227,9 +227,10 @@ would conflict.
 Git replaces `%O`, `%A` and `%B` with the files of the base, ours and
 theirs, `%L` with the length of the conflict markers and `%P` with the
 path. From version 2.44 it replaces `%S`, `%X` and `%Y` with the labels of
-the base, ours and theirs (theirs is the branch merged, as git 2.56.1
-was seen to pass), which then name the markers. git before 2.44 passes `%S`, `%X` and `%Y` as they
-are, and the driver then uses the labels `base`, `ours` and `theirs`.
+the base, ours and theirs, which then name the markers; git 2.56.1 was
+seen to pass the branch merged as theirs. git before 2.44 passes `%S`,
+`%X` and `%Y` as they are, and the driver then uses the labels `base`,
+`ours` and `theirs`.
 
 The driver writes the merged text over our file. Its exit status is 0 for
 a clean merge and 1 when it wrote conflict markers, which git then shows
