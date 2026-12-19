@@ -38,8 +38,9 @@ includes three-way merge and all output formats. The additional languages
 and the semantic ladder levels are left to later versions on the roadmap.
 In this plan v0.1 is M1 to M9: everything up to the git external diff (M1
 to M6), three-way merge with its git merge driver (M7), all four output
-targets (M8) and the release (M9). Semantic levels 2 to 5 for Common Lisp
-(M14) and every other syntax (M10 to M13) come after v0.1, and no version
+targets (M8), and a merge shown on every output target with the release
+(M9). Semantic levels 2 to 5 for Common Lisp (M14) and every other syntax
+(M10 to M13) come after v0.1, and no version
 after v0.1 has a number yet. Level 1 (layout) stays in v0.1. It is the
 default comparison of the source diff, and without it a reindented form
 would show as a change. That, and the other readings of his words, are the
@@ -114,9 +115,14 @@ keep their numbers.
   M8. Colin approved the plan for M8 that suggested this, in his words
   "Build to this plan", when asked whether to build it "with option 1 for
   D11". Conflicts stay as data and as git markers in the merged file, as
-  M7 built them, and the git command has no switch for HTML. Whether a
-  merge and its conflicts should show on every output target is left for
-  later; no milestone plans it yet.
+  M7 built them, and the git command has no switch for HTML.
+  Amended on 2026-12-19, after M8 was merged: Colin asked "Can you add
+  HTML output for a merge and its conflicts to Milestone 9?", and when
+  asked whether a merge should show on all four output targets, answered
+  "Yes, let's do all four. At the end of Milestone 9 instead of the
+  beginning." So a merge and its conflicts show on the marker tree, the
+  text view, the ranges and HTML in F9.4, the last feature of M9. The git
+  command still has no switch for HTML.
 
 ## Open decisions
 
@@ -420,7 +426,16 @@ readings behind this milestone are in D11.
 ## M9. v0.1
 
 The release of M1 to M8: diff, patch, three-way merge and all four output
-targets for Common Lisp, at level 1.
+targets for Common Lisp, at level 1, with a merge and its conflicts shown
+on all four output targets (F9.4, by Colin's amendment of D11).
+
+By Colin's request of 2026-12-19, M9 also publishes HTML example pages,
+separate for diffs and merges, "meaningful examples from the repo itself
+to show structural diffs and merges in action over real source-code",
+that "match the style and layout of the configured Jekyll theme". The
+site uses the "minimal" theme, as cl-isaac, baphomet and protocol-phi do
+(docs/_config.yml, set up with this plan change). M9 ends with a logo
+(F9.5) and a tidy-up that moves the planning documents to notes/ (F9.6).
 
 ### F9.1 Documentation
 
@@ -428,6 +443,15 @@ targets for Common Lisp, at level 1.
   not do.
 - Write a guide to the tree model, edit scripts, merge and rendering.
 - Write the API reference with a docstring for every exported symbol.
+- Publish HTML example pages of diffs under docs/examples/, one page per
+  example, rendered by the library from real changes in this
+  repository's own history, and link them from the guide and the API
+  pages.
+- Give each example page the site's own layout: the theme's default
+  layout from its front matter, with the library's stylesheet, so the
+  page reads as part of the site and the diff keeps its marks.
+- Regenerate the example pages in CI and fail when they differ from the
+  committed files, so they never drift from the code.
 
 ### F9.2 Coverage evidence
 
@@ -439,6 +463,56 @@ targets for Common Lisp, at level 1.
 
 - Check every result on the seven Lisps and record it in the README.
 - Write the release notes and changelog for 0.1.0. Colin makes the tag.
+
+### F9.4 A merge and its conflicts on every output target
+
+Placed last in M9 by Colin's decision (D11, as amended).
+
+- Describe a merge once, in the way F8.1 describes a diff: each edit taken
+  from either side, with the side it came from, and each conflict with its
+  base and both sides.
+- Show that description on the marker tree, the text view, the ranges and
+  HTML, with each conflict marked as such. In HTML, link the parts of a
+  conflict to each other.
+- Keep the git markers that M7 writes into the merged file as they are.
+  The git command gets no switch for HTML.
+- Extend the checks of F8.5 to merges: every conflict shows on every
+  output target, the HTML is well formed with compared text escaped, and
+  the output is the same on every implementation.
+- Publish HTML example pages of merges beside the diff examples, by the
+  rules of F9.1, from real commits of this repository. Where its history
+  has no pair of commits that conflict, combine two real commits against
+  their common base, and say on the page how the pair was chosen.
+- Bring F9.1 to F9.3 up to date for it before Colin tags 0.1.0: the
+  guide and API reference, the coverage evidence, and the results and
+  release notes.
+
+### F9.5 A logo
+
+Placed at the end of M9 by Colin's request of 2026-12-19.
+
+- Draw Colin's idea, a stylized lowercase delta in parentheses, after the
+  lambda-in-parentheses logo used for Lisp, to convey "differential
+  forms" without being confused with it, and two or three other designs
+  beside it, as SVG and PNG like the logos of his other libraries. Colin
+  chooses.
+- Put the chosen logo on the site (the logo setting of
+  docs/_config.yml) and in the README before Colin tags 0.1.0.
+
+### F9.6 Release tidy-up
+
+The last feature before Colin tags 0.1.0, in his words "Add it as F9.6",
+modelled on cl-photonic's tidy-up commit (c34732e).
+
+- Move PITCH.md, SURVEY.md and BUILD-PLAN.md to notes/, and write
+  notes/build-history.md: which milestone built which package, with its
+  features and version, and which features each page of the
+  documentation covers.
+- Take milestone, feature and decision numbers out of the README, the
+  pages in docs/ and the docstrings. Point source comments at
+  notes/BUILD-PLAN.md, and link notes/ from the README.
+- Add a test that no docstring names a build-plan milestone, and a
+  deliberate break that injects one.
 
 ## M10. Roadmap B1: the syntax definition language
 
