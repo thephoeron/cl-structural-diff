@@ -48,7 +48,7 @@ plan's own and are listed in D12.
 **Output targets and levels.** By Colin's request of 2026-12-18 the plan
 has HTML with CSS as an output target (M8), and every semantic level is to
 show in a meaningful way on every output target. The plan counts four
-output targets (its own reading, D11): the marker tree, the text view
+output targets (D11, by Colin's decision): the marker tree, the text view
 (plain or with ANSI colour, which is also what the git command prints), the
 changed ranges as data, and HTML with CSS. The pitch's section 4 has a table
 of what each level shows. Two rules carry it through the plan:
@@ -86,8 +86,8 @@ language.
 
 ## Decisions made
 
-Colin made D1 to D3 on 2026-12-18 and D4 on 2026-12-19. They keep their
-numbers.
+Colin made D1 to D3 on 2026-12-18, and D4 and D11 on 2026-12-19. They
+keep their numbers.
 
 - **D1, what "full coverage" means**: as the pitch proposes, in four
   parts: every exported symbol has a test; branch coverage on SBCL with
@@ -109,12 +109,19 @@ numbers.
   every edit the other side doesn't conflict with. The pitch leaned to a
   recursive three-way merge of child sequences; the third choice was the
   encoding Spork and Mergiraf use.
+- **D11, the readings behind M8**: the four output targets are the marker
+  tree, the text view, the ranges and HTML, and merges stay off them in
+  M8. Colin approved the plan for M8 that suggested this, in his words
+  "Build to this plan", when asked whether to build it "with option 1 for
+  D11". Conflicts stay as data and as git markers in the merged file, as
+  M7 built them. Whether a merge and its conflicts should show on every
+  output target is left for later; no milestone plans it yet.
 
 ## Open decisions
 
 These are Colin's to make. None of them is decided by this plan. Each comes
-from the pitch, which states its lean, except D11 and D12, which list the
-plan's own readings of his words.
+from the pitch, which states its lean, except D12, which lists the plan's
+own readings of his words.
 
 - **D5, which track comes first after v0.1** (before M10): breadth (M10 to
   M13) or depth for Common Lisp (M14). The pitch would take M10 and then
@@ -136,17 +143,6 @@ plan's own readings of his words.
 - **D10, an adapter to diff-protocol** (any time after M3): the pitch
   suggests presenting edit scripts as diff-protocol values, and talking to
   that project's author.
-- **D11, the readings behind M8** (before M8). Colin asked for HTML and CSS
-  output, for meaningful renderings at each ladder level for all output
-  targets, and then for all output formats in v0.1. Three things here are
-  the plan's reading and not his words. "All output targets" and "all
-  output formats" are taken as the four named above. Conflicts written into
-  a merged file (F7.2) and an HTML switch on the git commands are not
-  counted; with merge now in v0.1, whether a merge and its conflicts
-  should show on every output target as well is open. And M8 still builds
-  the one description of a diff (F8.1) after the first renderers of M3 and
-  M5 and then moves them onto it; building it in M3 would write them once,
-  and would change M3 and M5.
 - **D12, the readings behind v0.1's scope** (before M7). Colin's words are
   in D3. Five things are the plan's reading. "Merge" is taken as all of
   M7: the engine, conflicts written into source, and the git merge driver.

@@ -297,10 +297,12 @@ downloads and unpacks both releases of each, as the round trip does, and
 pairs the files that have the same path in both. For each pair whose text
 changed, it diffs the two with `diff-source` and checks that
 `patch-source` gives the newer text exactly, that `source-changes` and the
-side-by-side view run, and, where neither text holds a bracket that could
+side-by-side view run, where neither text holds a bracket that could
 make the plain marks ambiguous (see
-[`render-source-diff`](source-diff.md#render-source-diff)), that the
-inline view gives back both texts once its marks are taken out. It exits
+[`render-source-diff`](rendering.md#render-source-diff)), that the
+inline view gives back both texts once its marks are taken out, and that
+the HTML of the inline view is well formed and gives back both texts once
+its tags are taken out and its character references read. It exits
 with status 0 only when every pair passed. The two scripts share their
 code for Quicklisp, in `tests/tools/quicklisp.lisp`.
 
@@ -324,6 +326,29 @@ of about half a million characters each, and of fset's `wb-trees.lisp`, of
 about 300,000.
 The times are one run's on a shared machine, and they don't count reading
 the files.
+
+## The output targets
+
+The groups `description`, `level-markers`, `level-text`, `html`,
+`html-properties`, `output-target-checks`, `level-details` and
+`output-target-failures` test the [description](rendering.md#describe-diff)
+and the four output targets on every Lisp:
+
+- The description holds the definition, the level and the changes in
+  reading order, and its parts give both texts, on hand-made cases and on
+  random pairs of texts.
+- Each target names the definition and the level, and shows wraps,
+  unwraps, comments and layout as such. A wrap or an unwrap that can't be
+  shown in place is an insert or a delete and moves on every target.
+- The HTML of `tests/fixtures/git-old.lisp` and `git-new.lisp` is compared
+  octet for octet with `tests/fixtures/html-expected.html`, so it is the
+  same on every Lisp.
+- On random pairs, the HTML is well formed and gives back both texts once
+  its tags are taken out. A small checker in the tests, with no library,
+  says whether HTML is well formed; it is tested on its own too.
+- `check-output-targets` finds nothing wrong with the fixture or with
+  random pairs, in both layouts, and it reports each kind of problem when
+  it is handed a renderer that has it.
 
 ## The git command
 

@@ -16,6 +16,7 @@ diff --git a/a.lisp b/a.lisp
 index 95e0041..f23e029 100644
 --- a/a.lisp
 +++ b/a.lisp
+Compared as Common Lisp at level 1 (layout): 1 replacement and 1 move.
 @@ -1,4 +1,4 @@
 {>1 (defun g () 2)>}
 
@@ -25,9 +26,12 @@ index 95e0041..f23e029 100644
 [<1 (defun g () 2)<]
 ```
 
-`(defun g () 2)` moved above `f` (move 1), and in `f` the `1` became `2`.
-The marks are those of the source diff: `[-x-]` deleted, `{+x+}` inserted,
-`[<1 x<]` where move 1 takes `x` from and `{>1 x>}` where it lands.
+The first line after the header names the definition and the level and
+counts the changes. `(defun g () 2)` moved above `f` (move 1), and in `f`
+the `1` became `2`. The marks are those of the
+[text view](rendering.md#render-source-diff): `[-x-]` deleted, `{+x+}`
+inserted, `[<1 x<]` where move 1 takes `x` from and `{>1 x>}` where it
+lands.
 
 The output is for reading. It is not a patch that `git apply` takes.
 
@@ -137,7 +141,9 @@ For a file git calls it on, the command prints:
    lines (similarity, `rename from`, `rename to`, `index`), and the
    command prints those.
 3. If the contents changed, `--- a/<path>` and `+++ b/<path>`, with
-   `/dev/null` for a side that doesn't exist, and then the diff.
+   `/dev/null` for a side that doesn't exist, and then the diff: a line
+   that names the definition and the level and counts the changes, and
+   the hunks.
 
 The diff is the source diff in hunks, with its options. Four cases are
 shown otherwise. The first three are more primitive diffs, and each
@@ -191,6 +197,7 @@ of one path to `stream` and returns the exit status, 0 or 2.
 ;; prints
 ;;   --- old.lisp
 ;;   +++ new.lisp
+;;   Compared as Common Lisp at level 1 (layout): 1 replacement.
 ;;   @@ -1,3 +1,3 @@
 ;;   (defun f (x)
 ;;     ;; Add one.

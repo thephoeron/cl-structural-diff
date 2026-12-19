@@ -13,12 +13,12 @@ extends the same core to free text, Markdown, LaTeX, other Lisp dialects
 and other languages, with a fallback to more primitive diffs wherever a
 structural one fails.
 
-**Status: version 0.0.7, milestone 7 of the build plan. It can diff two
-texts of Common Lisp source, show the diff inline or side by side, list
-the changed ranges, patch the old text into the new, and merge two
-versions made from one base, and git can call it as an external diff and
-as a merge driver for Lisp files. The other output formats are still to
-come.** What exists:
+**Status: version 0.0.8, milestone 8 of the build plan. It can diff two
+texts of Common Lisp source, show the diff inline or side by side, as HTML
+with CSS, as a marker tree or as a list of changed ranges, patch the old
+text into the new, and merge two versions made from one base, and git can
+call it as an external diff and as a merge driver for Lisp files. Next is
+the release of version 0.1.** What exists:
 
 - the tree model: the node protocol, a content hash that does not depend
   on the implementation (within the limits [docs/nodes.md](docs/nodes.md)
@@ -33,13 +33,16 @@ come.** What exists:
 - matching, and edit scripts with insert, delete, replace, move, wrap and
   unwrap, which can be applied, inverted, checked for overlap, and printed
   as plain data and read back;
-- the marker tree, which shows a script on its tree;
+- one description of a diff, from which four output targets are made,
+  each naming the definition and the level it was made with: the marker
+  tree, the text view, the changed ranges and HTML with CSS, with a check
+  that they all show the same changes;
 - the source diff: top-level forms paired by name, `#+` and `#-` guards
   included; a changed comment shown as a change of its own and a change of
   white space only when asked for; marks that hug what they mark; the
-  text shown inline or side by side, with optional ANSI colour, and the
-  changed ranges as data for editors;
-  and a patch of the old text that changes only what the edits touch;
+  text shown inline or side by side, with optional ANSI colour, as HTML,
+  and the changed ranges as data for editors; a wrap or an unwrap shown as
+  one change; and a patch of the old text that changes only what the edits touch;
 - a command that git calls as an external diff, and git difftool's
   command, which shows each changed Lisp file as the source diff does, and
   falls back to git's line for a binary file and to a diff of lines for a
@@ -61,7 +64,7 @@ come.** What exists:
   a source diff over Quicklisp, a check of the git command under real
   git, a replay of real merges, and continuous integration.
 
-HTML and CSS output comes next, in milestone 8.
+The release of version 0.1 comes next, in milestone 9.
 
 ```lisp
 (use-package '#:cl-structural-diff)
@@ -76,7 +79,7 @@ HTML and CSS output comes next, in milestone 8.
 
 (defparameter *script* (diff *old* *new*))
 (render-markers *old* *script*)
-;; => (DEFUN TWICE (N) (* {+ N} 2 {- N}))
+;; => (:DIFF :DEFINITION NIL :LEVEL 1 :TREE (DEFUN TWICE (N) (* {+ N} 2 {- N})))
 (node-equal (apply-edits *old* *script*) *new*)
 ;; => T
 
@@ -89,10 +92,13 @@ HTML and CSS output comes next, in milestone 8.
 (defparameter *changed* (format nil "(defun twice (n)~%  ;; Double it.~%  (* n 2))~%"))
 (defparameter *source-script* (diff-source *text* *changed*))
 (render-source-diff *text* *source-script* :context nil)
-;; => "(defun twice (n)
+;; => "Compared as Common Lisp at level 1 (layout): 1 insertion and 1 deletion.
+;;    (defun twice (n)
 ;;      ;; Double it.
 ;;      (* {+n+} 2 [-n-]))
 ;;    "
+(render-html *text* *source-script* :title "twice")
+;; => "<!DOCTYPE html> ..." a whole page, with its own stylesheet
 (string= (patch-source *text* *source-script*) *changed*)
 ;; => T
 
@@ -125,7 +131,7 @@ git config merge.lisp.driver \
 - [SURVEY.md](SURVEY.md): the novelty survey (metadata only) of prior art
   in Common Lisp and other languages.
 - [docs/](docs/index.md): the documentation, one page per layer and per
-  front end, and a page on the tests.
+  front end, a page on HTML, and a page on the tests.
 
 ## Loading
 
