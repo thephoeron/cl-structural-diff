@@ -264,6 +264,8 @@ jobs:
           if ($status -ne 1) { throw "launcher-check.ps1 with no Lisp ended with status $status, where 1 was expected" }
           if (-not (Select-String -Path launcher-fails.log -Pattern '^LAUNCHER-CHECK-FAILED$' -Quiet)) { throw 'launcher-check.ps1 with no Lisp did not print LAUNCHER-CHECK-FAILED' }
           'launcher-check.ps1 fails as it should when the Lisp is missing' | Add-Content $env:GITHUB_STEP_SUMMARY
+          # The failing run left $LASTEXITCODE at 1, which would end this step with it.
+          exit 0
 
       - name: Check with real git
         timeout-minutes: 25

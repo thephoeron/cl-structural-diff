@@ -166,6 +166,24 @@ or, to keep them, set them in the system settings for environment
 variables. git for Windows names a file that doesn't exist on a side
 `nul`, where git elsewhere writes `/dev/null`; the command takes either.
 
+To check the launcher on a Windows computer with its Lisp, run
+`tests/tools/launcher-check.ps1` from the top of the checkout:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/tools/launcher-check.ps1
+```
+
+It starts the launcher as git does, in Windows PowerShell and in
+PowerShell 7 where each is installed, with LispWorks (`lw81.exe`) unless
+`-Lisp` and `-Program` name another Lisp, as in
+`-Lisp sbcl -Program sbcl`. `-Shell powershell` or `-Shell pwsh` picks
+one PowerShell. It checks the diff of two fixtures, the diff of a
+rename with git's words, and the merge driver with its one conflict, and
+compares line by line, so CR LF and LF read alike. It prints PASS or FAIL
+for each check, with the lines that differ, and ends with
+`LAUNCHER-CHECK-PASSED` and status 0 or `LAUNCHER-CHECK-FAILED` and
+status 1. Continuous integration runs it with SBCL.
+
 ## What it prints
 
 For a file git calls it on, the command prints:

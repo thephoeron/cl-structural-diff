@@ -387,11 +387,17 @@ The groups `git-command`, `git-fallbacks`, `git-line-diff`,
 [`git-diff`](git.md#git-diff) on every Lisp. They write the files they
 diff under `.scratch/git/` in the checkout, which git ignores.
 
-Two more checks run outside the suite. Continuous integration runs
+Three more checks run outside the suite. Continuous integration runs
 `bin/cl-structural-diff-git` on each of the seven Lisps, with git
 difftool's two words and with git's nine for a rename, and compares what
-it prints with `tests/fixtures/git-expected.txt`. And on SBCL a script
-runs the command under real git:
+it prints with `tests/fixtures/git-expected.txt`. On Windows the
+PowerShell script `tests/tools/launcher-check.ps1` does the same for
+`bin/cl-structural-diff-git.ps1`, and for the merge driver, with
+LispWorks unless told another Lisp ([the git command's page](git.md#on-windows)
+says how to run it). It is the one script in `tests/tools/` that is not
+Common Lisp: it checks a PowerShell script as PowerShell starts it, and
+needs no Lisp but the one under test. CI runs it with SBCL. And on SBCL
+a script runs the command under real git:
 
 ```sh
 sbcl --non-interactive --no-userinit --load tests/tools/git-check.lisp

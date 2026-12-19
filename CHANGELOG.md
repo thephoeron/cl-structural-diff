@@ -19,7 +19,8 @@ The first release. Everything below is in it, and this version adds:
   the merge targets use.
 - The git command on Windows: `bin/cl-structural-diff-git.ps1`, for
   Windows PowerShell 5.1 and PowerShell 7. Both launchers can start
-  LispWorks.
+  LispWorks. `tests/tools/launcher-check.ps1` checks the PowerShell
+  launcher on a Windows computer, with LispWorks unless told another Lisp.
 - Continuous integration with SBCL on macOS and on Windows, and a check
   that the example pages are up to date.
 - Example pages of diffs and merges of this repository's own files, on
