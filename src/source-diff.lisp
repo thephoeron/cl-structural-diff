@@ -5,30 +5,31 @@
 ;;;; Released under the MIT License. See cl-structural-diff/LICENSE for more
 ;;;; information.
 
-;;;; The source diff: diffing Common Lisp source, patching it, and showing
-;;;; a diff of it as text or as ranges.
+;;;; The source diff: diffing Common Lisp source, and patching it.
 ;;;;
 ;;;;   TOP-LEVEL-KEY     the key of a top-level form, such as DEFUN FOO
 ;;;;   DIFF-SOURCE       DIFF on two texts, with the keys and :TRIVIA edits
 ;;;;   PATCH-SOURCE      the text a script makes of a base text
-;;;;   RENDER-SOURCE-DIFF  the text view, inline or side by side
-;;;;   SOURCE-CHANGES    the changed ranges as data
 ;;;;
-;;;; The last three all work from one view of a script on its base: a list
-;;;; of segments of text, each with the styles it is shown in and the
-;;;; change it belongs to.  A style is a pair (kind . number).  The kinds
-;;;; :DELETE, :MOVE-FROM and :LAYOUT-OLD are text of the base only, and
-;;;; :INSERT, :MOVE-TO and :LAYOUT-NEW text of the target only; a segment
-;;;; with no style is in both.  Styles nest, innermost first, so a delete
-;;;; inside a move that lands is (:delete (:move-to . 1)) and is in
-;;;; neither.  The base text is the segments with no style of the target
-;;;; only, and the patched text the segments with no style of the base
-;;;; only.  So the text view, the ranges and the patch can't disagree.
+;;;; The patch, and the description of a diff of source that every output
+;;;; target is made from (src/description.lisp), work from one view of a
+;;;; script on its base: a list of segments of text, each with the styles
+;;;; it is shown in and the change it belongs to.  A style is a list (kind
+;;;; number change): its kind, the number of a move, and the change it
+;;;; marks.  The kinds :DELETE, :MOVE-FROM, :UNWRAP, :LAYOUT-OLD and
+;;;; :SPACE-OLD are text of the base only, and :INSERT, :MOVE-TO, :WRAP and
+;;;; :LAYOUT-NEW text of the target only; a segment with no style is in
+;;;; both.  Styles nest, innermost first, so a delete inside a move that
+;;;; lands is in neither.  The base text is the segments with no style of
+;;;; the target only, and the patched text the segments with no style of
+;;;; the base only.  So the output targets and the patch can't disagree.
 ;;;;
 ;;;; A node that a script keeps in place is shown with both sides of the
 ;;;; changes inside it.  A node that is deleted, replaced, or moved away is
 ;;;; shown as the base has it, with the changes the base side sees inside
-;;;; it; a node that lands somewhere is shown as the target has it.
+;;;; it; a node that lands somewhere is shown as the target has it.  A
+;;;; wrap or an unwrap is shown as such where its nodes can stay in their
+;;;; place: see "Wraps and unwraps" below.
 
 (in-package #:cl-structural-diff/source-diff)
 
@@ -230,19 +231,26 @@ range between them: the two offsets, then the line and column of each."
 and the CHANGE it belongs to, or NIL."
   text styles change)
 
+(defun make-style (kind change)
+  "A style of KIND for CHANGE, an edit or a list."
+  (list kind change))
+
+(defun style-kind (style) (first style))
+(defun style-change (style) (second style))
+
 (defun base-only-p (kind)
-  (member kind '(:delete :move-from :layout-old :space-old)))
+  (member kind '(:delete :move-from :unwrap :layout-old :space-old)))
 
 (defun target-only-p (kind)
-  (member kind '(:insert :move-to :layout-new)))
+  (member kind '(:insert :move-to :wrap :layout-new)))
 
 (defun in-base-p (segment)
   "True if SEGMENT is text of the base."
-  (notany (lambda (style) (target-only-p (car style))) (segment-styles segment)))
+  (notany (lambda (style) (target-only-p (style-kind style))) (segment-styles segment)))
 
 (defun in-target-p (segment)
   "True if SEGMENT is text of the target."
-  (notany (lambda (style) (base-only-p (car style))) (segment-styles segment)))
+  (notany (lambda (style) (base-only-p (style-kind style))) (segment-styles segment)))
 
 (defvar *segments* '()
   "The segments of the view being made, last first.")
@@ -273,19 +281,20 @@ and the CHANGE it belongs to, or NIL."
            (member char '(#\Space #\Tab #\Linefeed #\Return #\Page)))))
 
 (defvar *state* nil
-  "The tables of the script being viewed: a property list of :REMOVED,
-:LANDINGS, :RETRIVIA, :NUMBERS and :CHANGES.")
+  "The tables of the script being viewed: a property list of :ROOT,
+:REMOVED, :LANDINGS, :RETRIVIA, :NUMBERS, :SHOWN and :CHANGES.")
 
 (defun state (key)
   (getf *state* key))
 
 (defun trivia-change (edit part layout)
   "The change for the PART of the trivia that EDIT, a :TRIVIA edit, gives:
-the same object each time, a list (:trivia kind), whose kind is :LAYOUT
-when LAYOUT is true and :COMMENT otherwise."
+the same object each time, a list (:trivia kind edit), whose kind is
+:LAYOUT when LAYOUT is true and :COMMENT otherwise."
   (let ((table (state :changes)))
     (or (gethash (cons edit part) table)
-        (setf (gethash (cons edit part) table) (list :trivia (if layout :layout :comment))))))
+        (setf (gethash (cons edit part) table)
+              (list :trivia (if layout :layout :comment) edit)))))
 
 (defun leading-count (pieces)
   "How many pieces of white space PIECES starts with."
@@ -300,7 +309,8 @@ when LAYOUT is true and :COMMENT otherwise."
 (defun put-space (pieces styles style)
   "Show PIECES, white space, in STYLES with STYLE, a layout style, as a
 change of layout of its own."
-  (put (pieces-text pieces) (cons (list style) styles) (list :space)))
+  (let ((change (list :space)))
+    (put (pieces-text pieces) (cons (make-style style change) styles) change)))
 
 (defun put-trivia (part old new edit mode styles change &optional skip-leading)
   "Show the PART of the trivia of a node, OLD in the base and NEW in the
@@ -321,9 +331,9 @@ so that a mark holds the comments and never starts with white space."
           ((layout-only-p old-pieces new-pieces)
            (let ((change (trivia-change edit part t)))
              (unless (eq mode :new)
-               (put (pieces-text old-pieces) (cons (list :layout-old) styles) change))
+               (put (pieces-text old-pieces) (cons (make-style :layout-old change) styles) change))
              (unless (eq mode :old)
-               (put (pieces-text new-pieces) (cons (list :layout-new) styles) change))))
+               (put (pieces-text new-pieces) (cons (make-style :layout-new change) styles) change))))
           (t
            (let* ((change (trivia-change edit part nil))
                   (head (or (mismatch old-pieces new-pieces :test #'equal) 0))
@@ -351,9 +361,9 @@ so that a mark holds the comments and never starts with white space."
                    (unless (eq mode :old)
                      (put-space new-lead styles :layout-new))
                    (unless (eq mode :new)
-                     (put (pieces-text old-core) (cons (list :delete) styles) change))
+                     (put (pieces-text old-core) (cons (make-style :delete change) styles) change))
                    (unless (eq mode :old)
-                     (put (pieces-text new-core) (cons (list :insert) styles) change))
+                     (put (pieces-text new-core) (cons (make-style :insert change) styles) change))
                    (unless (eq mode :new)
                      (put-space old-trail styles :layout-old))
                    (unless (eq mode :old)
@@ -363,7 +373,7 @@ so that a mark holds the comments and never starts with white space."
 (defun gap-mark (styles)
   "Mark a place between two siblings of the target where a space may have
 to go, so that they don't run together as one token.  VIEW decides."
-  (push (make-segment "" (cons (list :layout-new) styles) :gap) *segments*))
+  (push (make-segment "" (cons (make-style :layout-new nil) styles) :gap) *segments*))
 
 (defun emit-items (items styles change dotted mode trivia)
   "Show ITEMS, a list of (base-p target-p thunk), the children of a node
@@ -393,8 +403,8 @@ that shows that part of the node's trivia."
                                   (pieces (getf (funcall trivia :old nil) :dot)))
                               (put-space (subseq pieces 0 (leading-count pieces)) styles :space-old)
                               (put (pieces-text (nthcdr (leading-count pieces) pieces))
-                                   (cons (list :delete) styles) dot)
-                              (put "." (cons (list :delete) styles) dot)))
+                                   (cons (make-style :delete dot) styles) dot)
+                              (put "." (cons (make-style :delete dot) styles) dot)))
                           (progn
                             (funcall trivia :dot mode)
                             (put "." styles change))))
@@ -405,8 +415,8 @@ that shows that part of the node's trivia."
                                   (pieces (getf (funcall trivia :new nil) :dot)))
                               (put-space (subseq pieces 0 (leading-count pieces)) styles :layout-new)
                               (put (pieces-text (nthcdr (leading-count pieces) pieces))
-                                   (cons (list :insert) styles) dot)
-                              (put "." (cons (list :insert) styles) dot)))
+                                   (cons (make-style :insert dot) styles) dot)
+                              (put "." (cons (make-style :insert dot) styles) dot)))
                           (progn
                             (funcall trivia :dot mode)
                             (put "." styles change))))))
@@ -442,9 +452,9 @@ trivia TRIVIA gives for its :END and :DOT parts, by MODE."
        (emit-items items styles change nil mode trivia)
        (funcall trivia :end mode)))))
 
-(defun emit-marked-occ (occ mode styles mark edit)
+(defun emit-marked-occ (occ mode styles kind edit)
   "Show the node of the base at OCC by MODE, :OLD or :NEW, in STYLES and
-inside the mark MARK, for EDIT.  The white space the node starts with is
+inside a mark of KIND, for EDIT.  The white space the node starts with is
 shown before the mark, so that the mark hugs the node: as new layout in
 mode :NEW, and in mode :OLD as old white space that is shown all the
 same."
@@ -452,28 +462,30 @@ same."
          (trivia (if (and retrivia (eq mode :new)) (edit-tree retrivia) (node-trivia (occ-node occ))))
          (pieces (getf trivia :before)))
     (put-space (subseq pieces 0 (leading-count pieces)) styles (if (eq mode :new) :layout-new :space-old))
-    (emit-occ occ mode (cons mark styles) edit :leading)))
+    (emit-occ occ mode (cons (make-style kind edit) styles)
+              edit :leading)))
 
-(defun emit-marked-tree (insert node styles mark edit)
+(defun emit-marked-tree (insert node styles kind edit)
   "Show NODE, the root of a tree that INSERT, or a replace when INSERT is
-NIL, brings in, in STYLES and inside the mark MARK, for EDIT, with the
+NIL, brings in, in STYLES and inside a mark of KIND, for EDIT, with the
 white space it starts with before the mark, as new layout."
   (let ((pieces (getf (node-trivia node) :before)))
     (put-space (subseq pieces 0 (leading-count pieces)) styles :layout-new)
-    (emit-tree insert node '() (cons mark styles) edit :leading)))
+    (emit-tree insert node '() (cons (make-style kind edit) styles) edit :leading)))
 
 (defun emit-landed (edit styles)
   "Show what EDIT, an insert or a move, brings to where it lands."
   (if (eq (edit-kind edit) :insert)
-      (emit-marked-tree edit (edit-tree edit) styles (list :insert) edit)
-      (emit-marked-occ (occ-at (state :root) (edit-path edit)) :new styles
-                       (cons :move-to (gethash edit (state :numbers))) edit)))
+      (emit-marked-tree edit (edit-tree edit) styles :insert edit)
+      (emit-marked-occ (occ-at (state :root) (edit-path edit)) :new styles :move-to edit)))
 
 (defun landing-items (key styles)
-  "The items of what lands in the gap KEY."
-  (mapcar (lambda (edit)
-            (list nil t (lambda () (emit-landed edit styles))))
-          (gethash key (state :landings))))
+  "The items of what lands in the gap KEY, but for the parts of a wrap or
+an unwrap shown as such, which are shown where their nodes are."
+  (loop for edit in (gethash key (state :landings))
+        unless (gethash edit (state :shown))
+          collect (let ((edit edit))
+                    (list nil t (lambda () (emit-landed edit styles))))))
 
 (defun opaque-lines (text)
   "The lines of TEXT, each with its line end."
@@ -504,7 +516,8 @@ shown there, and that of the old is layout."
            (or (position-if-not (lambda (char) (member char '(#\Space #\Tab #\Page))) line)
                (length line)))
          (space (text style)
-           (put text (cons (list style) styles) (list :space))))
+           (let ((space (list :space)))
+             (put text (cons (make-style style space) styles) space))))
   (let* ((xs (opaque-lines old))
          (ys (opaque-lines new))
          (n (length xs))
@@ -532,7 +545,7 @@ shown there, and that of the old is layout."
             for (kind line) = (first tail)
             for next = (second tail)
             do (flet ((core (line mark)
-                        (put (subseq line (lead line)) (cons (list mark) styles) change)))
+                        (put (subseq line (lead line)) (cons (make-style mark change) styles) change)))
                  (cond ((eq kind :keep)
                         (put line styles change))
                        ((and (eq kind :delete) (eq (first next) :insert) (plusp (length line))
@@ -562,7 +575,9 @@ a change of layout alone is shown."
   (let* ((old (occ-node occ))
          (new (edit-tree edit))
          (before (getf (node-trivia old) :before))
-         (shared (equal before (getf (node-trivia new) :before))))
+         (shared (equal before (getf (node-trivia new) :before)))
+         (delete (cons (make-style :delete edit) styles))
+         (insert (cons (make-style :insert edit) styles)))
     (when shared
       (put (pieces-text before) styles nil))
     (if (and (eq (node-kind old) :opaque) (eq (node-kind new) :opaque))
@@ -576,22 +591,161 @@ a change of layout alone is shown."
             (emit-line-diff old-text (text new :layout-new) styles edit)))
         (if shared
             (progn
-              (emit-occ occ :old (cons (list :delete) styles) edit t)
-              (emit-tree nil new '() (cons (list :insert) styles) edit t))
+              (emit-occ occ :old delete edit t)
+              (emit-tree nil new '() insert edit t))
             (let ((old-before (getf (node-trivia old) :before))
                   (new-before (getf (node-trivia new) :before)))
               ;; Both leads first, so that the marks of the old and the
               ;; new stand together.
               (put-space (subseq old-before 0 (leading-count old-before)) styles :layout-old)
               (put-space (subseq new-before 0 (leading-count new-before)) styles :layout-new)
-              (emit-occ occ :old (cons (list :delete) styles) edit :leading)
-              (emit-tree nil new '() (cons (list :insert) styles) edit :leading))))))
+              (emit-occ occ :old delete edit :leading)
+              (emit-tree nil new '() insert edit :leading))))))
+
+;;; Wraps and unwraps.
+;;;
+;;; A wrap or an unwrap is shown as such when its nodes can be shown where
+;;; they are without changing the order of the target: nothing but the
+;;; wrap itself lands in the gaps from where it lands to its nodes, and
+;;; nothing but its moves lands in the new node; for an unwrap, nothing
+;;; but its moves lands in the gaps from the old node to where they land.
+;;; Then the new node's own text is marked as a wrap around its nodes, or
+;;; the old node's own text as an unwrap around them, and the nodes are
+;;; not marked as moved.  Otherwise its edits are shown as they are, an
+;;; insert or a delete and numbered moves.
+
+(defun gaps-clear-p (landings parent from to allowed)
+  "True if what lands in the gaps of the occurrence PARENT from FROM to
+TO, by the table LANDINGS, is all in the list ALLOWED."
+  (loop for gap from from to to
+        always (subsetp (gethash (list :at parent gap) landings) allowed)))
+
+(defun gone-between-p (removed parent gap first last)
+  "True if every child of the occurrence PARENT between the gap GAP and the
+children from index FIRST to LAST is gone from the target, deleted or
+moved away, by the table REMOVED: a replaced child stays in its place."
+  (loop for index from (if (<= gap first) gap (1+ last)) below (if (<= gap first) first gap)
+        always (member (let ((edit (gethash (aref (occ-children parent) index) removed)))
+                         (and edit (edit-kind edit)))
+                       '(:delete :move))))
+
+(defun wrap-shown (root edit landings removed)
+  "The edits of the wrap EDIT, an insert of shape :WRAP, when it can be
+shown as such: the insert and its moves; or NIL."
+  (let ((moves (gethash (list :in edit '() 0) landings)))
+    (when (and moves (zerop (length (node-children (edit-tree edit)))))
+      (let* ((parent (occ-at root (second (edit-place edit))))
+             (gap (third (edit-place edit)))
+             (sources (mapcar (lambda (move) (occ-at root (edit-path move))) moves))
+             (first (occ-index (first sources)))
+             (last (+ first (length sources) -1)))
+        (when (and (loop for source in sources
+                         for index from first
+                         always (and (eq (occ-parent source) parent)
+                                     (= (occ-index source) index)))
+                   (gaps-clear-p landings parent (min gap first) (max gap (1+ last)) (list edit))
+                   (gone-between-p removed parent gap first last))
+          (cons edit moves))))))
+
+(defun unwrap-shown (root edit landings removed)
+  "The edits of the unwrap EDIT, a delete of shape :UNWRAP, when it can be
+shown as such: the delete and its moves; or NIL."
+  (let* ((occ (occ-at root (edit-path edit)))
+         (parent (occ-parent occ))
+         (index (occ-index occ))
+         (moves (map 'list (lambda (child) (gethash child removed)) (occ-children occ)))
+         (place (and (first moves) (edit-place (first moves))))
+         (gap (third place)))
+    (when (and (not (eq (node-kind (occ-node occ)) :dotted-list))
+               (eq (first place) :at)
+               (equal (second place) (occ-path parent))
+               (gaps-clear-p landings parent (min gap index) (max gap (1+ index)) moves)
+               (gone-between-p removed parent gap index index))
+      (cons edit moves))))
+
+(defun shown-shapes (root edits landings removed)
+  "A table of the edits of EDITS that are part of a wrap or an unwrap shown
+as such, each with the insert or the delete of its shape."
+  (let ((shown (make-hash-table :test 'eq)))
+    (dolist (edit edits)
+      (let ((parts (case (edit-kind edit)
+                     (:insert (and (eq (edit-shape edit) :wrap)
+                                   (wrap-shown root edit landings removed)))
+                     (:delete (and (eq (edit-shape edit) :unwrap)
+                                   (unwrap-shown root edit landings removed))))))
+        (dolist (part parts)
+          (setf (gethash part shown) edit))))
+    shown))
+
+(defun emit-wrap (insert sources mode styles change)
+  "Show the wrap INSERT, shown as such, around the nodes of the base at
+SOURCES, by MODE, :NEW or :KEPT: the new node's own text marked as a
+wrap, and the nodes shown in their place."
+  (let* ((node (edit-tree insert))
+         (trivia (node-trivia node))
+         (pieces (getf trivia :before))
+         (wrap (cons (make-style :wrap insert) styles)))
+    (put-space (subseq pieces 0 (leading-count pieces)) styles :layout-new)
+    (put (pieces-text (nthcdr (leading-count pieces) pieces)) wrap insert)
+    (emit-shell node
+                (mapcar (lambda (source)
+                          (list t t (lambda () (emit-occ source mode styles change))))
+                        sources)
+                wrap insert :new
+                (lambda (part mode)
+                  (declare (ignore mode))
+                  (case part
+                    ((:old :new) trivia)
+                    (t (let ((pieces (getf trivia part)))
+                         ;; The white space that starts it is outside the
+                         ;; mark, so that the mark hugs what it marks.
+                         (put-space (subseq pieces 0 (leading-count pieces)) styles :layout-new)
+                         (put (pieces-text (nthcdr (leading-count pieces) pieces)) wrap insert))))))))
+
+(defun emit-unwrap (occ edit mode styles change)
+  "Show the unwrap EDIT, shown as such, of the node of the base at OCC, by
+MODE: :OLD or :KEPT, the old node's own text marked as an unwrap around
+its children in their place, and :NEW the children alone."
+  (let ((children (coerce (occ-children occ) 'list)))
+    (if (eq mode :new)
+        (emit-items (mapcar (lambda (child)
+                              (list t t (lambda () (emit-occ child :new styles change))))
+                            children)
+                    styles change nil :new (lambda (part mode) (declare (ignore part mode))))
+        (let* ((node (occ-node occ))
+               (trivia (node-trivia node))
+               (pieces (getf trivia :before))
+               (unwrap (cons (make-style :unwrap edit) styles))
+               (first t))
+          (put-space (subseq pieces 0 (leading-count pieces)) styles :space-old)
+          (put (pieces-text (nthcdr (leading-count pieces) pieces)) unwrap edit)
+          (emit-shell node
+                      (mapcar (lambda (child)
+                                (list t nil
+                                      (lambda ()
+                                        ;; The children are in the target too:
+                                        ;; they must not run together there.
+                                        (when (and (eq mode :kept) (not first))
+                                          (gap-mark styles))
+                                        (setf first nil)
+                                        (emit-occ child mode styles change))))
+                              children)
+                      unwrap edit :old
+                      (lambda (part mode)
+                        (declare (ignore mode))
+                        (case part
+                          ((:old :new) trivia)
+                          (t (let ((pieces (getf trivia part)))
+                               (put-space (subseq pieces 0 (leading-count pieces)) styles :space-old)
+                               (put (pieces-text (nthcdr (leading-count pieces) pieces))
+                                    unwrap edit))))))))))
 
 (defun child-items (occ mode styles change)
   "The items of the children of the base node at OCC, with what lands
 among them, by MODE."
   (let ((children (occ-children occ))
         (removed (state :removed))
+        (shown (state :shown))
         (items '()))
     (dotimes (gap (1+ (length children)))
       (unless (eq mode :old)
@@ -600,35 +754,44 @@ among them, by MODE."
       (when (< gap (length children))
         (let* ((child (aref children gap))
                (edit (gethash child removed))
-               (kind (and edit (edit-kind edit))))
+               (kind (and edit (edit-kind edit)))
+               (shape (and edit (gethash edit shown))))
           (push
-           (ecase mode
-             (:old
-              (list t nil
-                    (lambda ()
-                      (case kind
-                        ((nil) (emit-occ child :old styles change))
-                        ((:delete :replace) (emit-marked-occ child :old styles (list :delete) edit))
-                        (:move (emit-marked-occ child :old styles
-                                                (cons :move-from (gethash edit (state :numbers)))
-                                                edit))))))
-             (:new
-              (case kind
-                ((nil) (list t t (lambda () (emit-occ child :new styles change))))
-                (:replace (list t t (lambda ()
-                                      (emit-marked-tree nil (edit-tree edit) styles (list :insert)
-                                                        edit))))
-                (t nil)))
-             (:kept
-              (case kind
-                ((nil) (list t t (lambda () (emit-occ child :kept styles change))))
-                (:replace (list t t (lambda () (emit-replace child edit styles))))
-                (:delete (list t nil (lambda ()
-                                       (emit-marked-occ child :old styles (list :delete) edit))))
-                (:move (list t nil (lambda ()
-                                     (emit-marked-occ child :old styles
-                                                      (cons :move-from (gethash edit (state :numbers)))
-                                                      edit)))))))
+           (cond
+             ;; A node a wrap shown as such takes in: in the base, it is
+             ;; shown as it is; in the target, the first of them shows the
+             ;; wrap around them all.
+             ((and shape (eq kind :move) (eq (edit-kind shape) :insert))
+              (let ((sources (loop for move in (gethash (list :in shape '() 0) (state :landings))
+                                   collect (occ-at (state :root) (edit-path move)))))
+                (cond ((eq mode :old)
+                       (list t nil (lambda () (emit-occ child :old styles change))))
+                      ((eq child (first sources))
+                       (list t t (lambda () (emit-wrap shape sources mode styles change)))))))
+             ((and shape (eq kind :delete))
+              (list t t (lambda () (emit-unwrap child edit mode styles change))))
+             (t
+              (ecase mode
+                (:old
+                 (list t nil
+                       (lambda ()
+                         (case kind
+                           ((nil) (emit-occ child :old styles change))
+                           ((:delete :replace) (emit-marked-occ child :old styles :delete edit))
+                           (:move (emit-marked-occ child :old styles :move-from edit))))))
+                (:new
+                 (case kind
+                   ((nil) (list t t (lambda () (emit-occ child :new styles change))))
+                   (:replace (list t t (lambda ()
+                                         (emit-marked-tree nil (edit-tree edit) styles :insert edit))))
+                   (t nil)))
+                (:kept
+                 (case kind
+                   ((nil) (list t t (lambda () (emit-occ child :kept styles change))))
+                   (:replace (list t t (lambda () (emit-replace child edit styles))))
+                   (:delete (list t nil (lambda () (emit-marked-occ child :old styles :delete edit))))
+                   (:move (list t nil (lambda ()
+                                        (emit-marked-occ child :old styles :move-from edit)))))))))
            items))))
     (remove nil (nreverse items))))
 
@@ -704,7 +867,12 @@ dropped elsewhere."
                                                   (in-target-p later))
                                           return (char (segment-text later) 0))))
                         (when (and next (inside-token-p) (token-end-p next))
-                          (push (make-segment " " (segment-styles segment) (list :separator)) out)
+                          (let ((separator (list :separator)))
+                            (push (make-segment " "
+                                                (cons (make-style :layout-new separator)
+                                                      (rest (segment-styles segment)))
+                                                separator)
+                                  out))
                           (setf recent " "))))
                      (t
                       (push segment out)
@@ -714,26 +882,32 @@ dropped elsewhere."
     (nreverse out)))
 
 (defun view (base script)
-  "The view of SCRIPT on the source BASE: three values, the list of
-segments in order, the tree of BASE, and the list of the edits."
+  "The view of SCRIPT on the source BASE: five values, the list of
+segments in order, the tree of BASE, the list of the edits, the table of
+the edits of wraps and unwraps shown as such, and the table of the
+numbers of the moves shown as moves, numbered from 1 in the order of the
+script."
   (let* ((base (source-tree base))
          (edits (edit-list script))
          (numbers (make-hash-table :test 'eq))
          (count 0))
-    (dolist (edit edits)
-      (when (eq (edit-kind edit) :move)
-        (setf (gethash edit numbers) (incf count))))
     (multiple-value-bind (root removed landings retrivia) (prepare base edits)
-      (let ((*state* (list :root root :removed removed :landings landings :retrivia retrivia
-                           :numbers numbers :changes (make-hash-table :test 'equal)))
-            (*segments* '()))
-        (let ((replacement (gethash root removed)))
-          (if replacement
-              (progn
-                (emit-occ root :old (list (list :delete)) replacement)
-                (emit-tree nil (edit-tree replacement) '() (list (list :insert)) replacement))
-              (emit-occ root :kept '() nil)))
-        (values (resolve-gaps (nreverse *segments*)) base edits)))))
+      (let ((shown (shown-shapes root edits landings removed)))
+        (dolist (edit edits)
+          (when (and (eq (edit-kind edit) :move) (not (gethash edit shown)))
+            (setf (gethash edit numbers) (incf count))))
+        (let ((*state* (list :root root :removed removed :landings landings :retrivia retrivia
+                             :shown shown
+                             :changes (make-hash-table :test 'equal)))
+              (*segments* '()))
+          (let ((replacement (gethash root removed)))
+            (if replacement
+                (progn
+                  (emit-occ root :old (list (make-style :delete replacement)) replacement)
+                  (emit-tree nil (edit-tree replacement) '() (list (make-style :insert replacement))
+                             replacement))
+                (emit-occ root :kept '() nil)))
+          (values (resolve-gaps (nreverse *segments*)) base edits shown numbers))))))
 
 (defun side-text (segments test)
   "The text of the segments of SEGMENTS that pass TEST."
@@ -754,529 +928,3 @@ For a part of a script, a space is put between two neighbours that
 would otherwise run together as one token.  An error of type EDIT-ERROR
 is signalled when the edits don't fit BASE, as by APPLY-EDITS."
   (side-text (view base script) #'in-target-p))
-
-;;; Where each segment is.
-
-(defun placed (segments)
-  "For each of SEGMENTS, in order, a list (segment base-start target-start):
-where it starts in the base and in the target, in code points, or NIL
-on a side it is not part of."
-  (let ((base 0)
-        (target 0))
-    (mapcar (lambda (segment)
-              (let ((length (code-point-length (segment-text segment)))
-                    (in-base (in-base-p segment))
-                    (in-target (in-target-p segment)))
-                (prog1 (list segment (and in-base base) (and in-target target))
-                  (when in-base (incf base length))
-                  (when in-target (incf target length)))))
-            segments)))
-
-(defun change-kind (change)
-  "The kind of change CHANGE stands for, an edit or a list."
-  (if (consp change)
-      (ecase (first change)
-        (:trivia (second change))
-        (:dot (second change))
-        ((:separator :space) :layout))
-      (edit-kind change)))
-
-;;; SOURCE-CHANGES.
-
-(defun intervals (spans)
-  "SPANS, a list of (start . end), merged where one ends where the next
-starts, in order."
-  (let ((merged '()))
-    (dolist (span (sort (copy-list spans) #'< :key #'car))
-      (if (and merged (= (cdr (first merged)) (car span)))
-          (setf (cdr (first merged)) (cdr span))
-          (push (cons (car span) (cdr span)) merged)))
-    (nreverse merged)))
-
-(defun source-changes (base script &key layout)
-  "The changes SCRIPT, an edit script or a list of edits, makes to the
-source BASE, a string or a tree READ-SOURCE made, as a list of property
-lists, in the order they come in the text:
-
-  (:kind kind :base range :target range :move number)
-
-The kind is :DELETE, :INSERT, :REPLACE, :MOVE, :COMMENT (trivia whose
-comments changed) or :LAYOUT (trivia that changed in white space only,
-listed only when LAYOUT is true).  The ranges are source ranges, six
-integers as SOURCE-RANGE-START and the other readers take apart: :BASE in
-the text of BASE and :TARGET in the text PATCH-SOURCE gives, NIL on a side
-the change has no text on.  A delete gives one entry for each stretch of
-text it takes away, and an insert one for each it adds, so what moves out
-of a deleted node, or into an inserted one, is not part of them.  NUMBER
-numbers the moves from 1, in the order of the script, and is NIL for the
-others."
-  (let* ((segments (view base script))
-         (base-text (side-text segments #'in-base-p))
-         (target-text (side-text segments #'in-target-p))
-         (base-range (ranger base-text))
-         (target-range (ranger target-text))
-         (spans (make-hash-table :test 'eq))
-         (order '())
-         (numbers (make-hash-table :test 'eq))
-         (moves (make-hash-table))
-         (count 0))
-    (dolist (edit (edit-list script))
-      (when (eq (edit-kind edit) :move)
-        (setf (gethash edit numbers) (incf count)
-              (gethash count moves) edit)))
-    ;; A segment counts for its own change, and for every move it is
-    ;; shown inside: a move's text holds the changes made inside it.
-    (loop for (segment base-start target-start) in (placed segments)
-          for length = (code-point-length (segment-text segment))
-          do (dolist (change (remove-duplicates
-                              (remove nil (cons (segment-change segment)
-                                                (loop for (kind . number) in (segment-styles segment)
-                                                      when (member kind '(:move-from :move-to))
-                                                        collect (gethash number moves))))))
-               (unless (gethash change spans)
-                 (push change order)
-                 (setf (gethash change spans) (list '() '())))
-               (let ((entry (gethash change spans)))
-                 (when base-start
-                   (push (cons base-start (+ base-start length)) (first entry)))
-                 (when target-start
-                   (push (cons target-start (+ target-start length)) (second entry))))))
-    (let ((changes '()))
-      (dolist (change (nreverse order))
-        (let* ((kind (change-kind change))
-               (entry (gethash change spans))
-               (bases (intervals (first entry)))
-               (targets (intervals (second entry)))
-               (number (gethash change numbers)))
-          (flet ((add (base target)
-                   (push (list :kind kind
-                               :base (and base (funcall base-range (car base) (cdr base)))
-                               :target (and target (funcall target-range (car target) (cdr target)))
-                               :move number)
-                         changes))
-                 (whole (spans)
-                   (and spans (cons (car (first spans)) (cdr (car (last spans)))))))
-            (case kind
-              (:layout (when layout (add (whole bases) (whole targets))))
-              (:delete (dolist (span bases) (add span nil)))
-              (:insert (dolist (span targets) (add nil span)))
-              (t (add (whole bases) (whole targets)))))))
-      (nreverse changes))))
-
-;;; RENDER-SOURCE-DIFF.
-
-(defun shown-styles (styles layout)
-  "The styles of STYLES a rendering marks, outermost first, or :HIDDEN
-when the text is not shown at all.  Changes of layout are left unmarked,
-and the old layout hidden, unless LAYOUT is true; the white space a
-deleted or moved node starts with is shown unmarked.  Layout inside a mark
-of its own side is plain text of that mark."
-  (let ((shown '()))
-    (loop for (style . outer) on styles
-          do (flet ((inside (test)
-                      ;; Inside a mark of the same side, layout is plain
-                      ;; text of that mark.
-                      (some (lambda (style) (funcall test (car style))) outer)))
-               (case (car style)
-                 (:layout-old (cond ((inside #'base-only-p))
-                                    (layout (push (cons :delete nil) shown))
-                                    (t (return-from shown-styles :hidden))))
-                 (:space-old (when (and layout (not (inside #'base-only-p)))
-                               (push (cons :delete nil) shown)))
-                 (:layout-new (when (and layout (not (inside #'target-only-p)))
-                                (push (cons :insert nil) shown)))
-                 (t (push style shown)))))
-    shown))
-
-(defun open-mark (style colour)
-  "The text that starts a mark of STYLE, plain or in COLOUR."
-  (destructuring-bind (kind . number) style
-    (if colour
-        (format nil "~C[~Am~@[<~D>~]" (code-char 27)
-                (ecase kind ((:delete) 31) ((:insert) 32) ((:move-from :move-to) 36))
-                number)
-        (ecase kind
-          (:delete "[-")
-          (:insert "{+")
-          (:move-from (format nil "[<~D " number))
-          (:move-to (format nil "{>~D " number))))))
-
-(defun close-mark (style colour)
-  "The text that ends a mark of STYLE, plain; in COLOUR, the reset."
-  (if colour
-      (format nil "~C[0m" (code-char 27))
-      (ecase (car style)
-        (:delete "-]")
-        (:insert "+}")
-        (:move-from "<]")
-        (:move-to ">}"))))
-
-(defun piece-lines (pieces)
-  "PIECES, a list of (text styles base-start target-start), split into
-lines, each a list of pieces whose last text ends with the line end."
-  (let ((lines '())
-        (line '()))
-    (dolist (piece pieces)
-      (destructuring-bind (text styles base target) piece
-        (let ((start 0)
-              (index 0)
-              (base-offset base)
-              (target-offset target))
-          (flet ((emit (end)
-                   (when (< start end)
-                     (let ((part (subseq text start end)))
-                       (push (list part styles base-offset target-offset) line)
-                       (let ((length (code-point-length part)))
-                         (when base-offset (incf base-offset length))
-                         (when target-offset (incf target-offset length))))
-                     (setf start end))))
-            (loop while (< index (length text))
-                  do (let ((end (line-end-at text index)))
-                       (if (plusp end)
-                           (progn
-                             (emit (+ index end))
-                             (push (nreverse line) lines)
-                             (setf line '()
-                                   index (+ index end)))
-                           (incf index))))
-            (emit (length text))))))
-    (when line
-      (push (nreverse line) lines))
-    (nreverse lines)))
-
-(defun changed-line-p (line)
-  (some #'second line))
-
-(defun hunks (count changed context)
-  "The hunks of COUNT lines, of which the predicate CHANGED says which
-changed: a list of (start . end), the lines from START below END, with
-CONTEXT lines around each change, or all lines in one when CONTEXT is
-NIL.  Hunks that touch or overlap are joined."
-  (if (null context)
-      (and (plusp count) (list (cons 0 count)))
-      (let ((hunks '()))
-        (dotimes (i count)
-          (when (funcall changed i)
-            (let ((start (max 0 (- i context)))
-                  (end (min count (+ i context 1))))
-              (if (and hunks (<= start (cdr (first hunks))))
-                  (setf (cdr (first hunks)) (max end (cdr (first hunks))))
-                  (push (cons start end) hunks)))))
-        (nreverse hunks))))
-
-(defun header (stream colour base-line base-count target-line target-count)
-  (format stream "~:[~;~:*~A~]@@ -~D,~D +~D,~D @@~:[~;~:*~A~]~%"
-          (and colour (format nil "~C[36m" (code-char 27)))
-          base-line base-count target-line target-count
-          (and colour (format nil "~C[0m" (code-char 27)))))
-
-(defun line-of (starts offset)
-  "The line, from 1, of the code point OFFSET, by the line starts STARTS."
-  (let ((low 0)
-        (high (1- (length starts))))
-    (loop while (< low high)
-          do (let ((middle (ceiling (+ low high) 2)))
-               (if (<= (aref starts middle) offset)
-                   (setf low middle)
-                   (setf high (1- middle)))))
-    (1+ low)))
-
-(defun span-lines (starts start end)
-  "The first line and the number of lines of the text from the code point
-START below END, which is after it, by the line starts STARTS."
-  (let ((first (line-of starts start)))
-    (values first (1+ (- (line-of starts (1- end)) first)))))
-
-(defun write-marked (pieces stream colour)
-  "Write PIECES, a list of (text styles ...), with their marks: brackets,
-or with COLOUR the ANSI colour of each piece's innermost style, the
-number of a move where it starts, and no colour on line ends."
-  (let ((open '())
-        (current nil))
-    (flet ((colour-to (wanted)
-             ;; Switch the colour written to WANTED, a style or NIL.
-             (let ((code (and wanted (open-mark (cons (car wanted) nil) t))))
-               (unless (equal code current)
-                 (when current
-                   (write-string (close-mark nil t) stream))
-                 (when code
-                   (write-string code stream))
-                 (setf current code)))))
-    (dolist (piece pieces)
-      (destructuring-bind (text styles &rest ignored) piece
-        (declare (ignore ignored))
-        ;; OPEN and STYLES are both innermost first; the outer part they
-        ;; share stays open.
-        (let ((shared (loop for a in (reverse open)
-                            for b in (reverse styles)
-                            while (equal a b)
-                            count t)))
-          (loop while (> (length open) shared)
-                do (let ((style (pop open)))
-                     (unless colour
-                       (write-string (close-mark style nil) stream))))
-          (dolist (style (nthcdr shared (reverse styles)))
-            (push style open)
-            (cond ((not colour)
-                   (write-string (open-mark style nil) stream))
-                  ((cdr style)
-                   (colour-to style)
-                   (format stream "<~D>" (cdr style))))))
-        (if colour
-            (let ((start 0))
-              (dotimes (i (length text))
-                (when (member (char text i) '(#\Linefeed #\Return))
-                  (when (< start i)
-                    (colour-to (first styles))
-                    (write-string text stream :start start :end i))
-                  (colour-to nil)
-                  (write-char (char text i) stream)
-                  (setf start (1+ i))))
-              (when (< start (length text))
-                (colour-to (first styles))
-                (write-string text stream :start start)))
-            (write-string text stream))))
-    (if colour
-        (colour-to nil)
-        (loop while open
-              do (write-string (close-mark (pop open) nil) stream))))))
-
-(defun render-inline (pieces stream colour context base-starts target-starts)
-  "Write the inline view of PIECES."
-  (let* ((lines (coerce (piece-lines pieces) 'vector))
-         (hunks (hunks (length lines) (lambda (i) (changed-line-p (aref lines i))) context)))
-    (dolist (hunk hunks)
-      (let* ((in-hunk (loop for i from (car hunk) below (cdr hunk) append (aref lines i))))
-        (when context
-          (flet ((side (key starts)
-                   ;; A side shows no text in a hunk only when it shows
-                   ;; none before it either: what a hunk changes starts on
-                   ;; a line with text of both, or at the start.  So, as in
-                   ;; diff -u, such a side is at line 0 with no lines.
-                   (let ((offsets (remove nil (mapcar key in-hunk)))
-                         (ends (loop for piece in in-hunk
-                                     when (funcall key piece)
-                                       collect (+ (funcall key piece)
-                                                  (code-point-length (first piece))))))
-                     (if offsets
-                         (span-lines starts (reduce #'min offsets) (reduce #'max ends))
-                         (values 0 0)))))
-            (multiple-value-bind (base-line base-count) (side #'third base-starts)
-              (multiple-value-bind (target-line target-count) (side #'fourth target-starts)
-                (header stream colour base-line base-count target-line target-count)))))
-        (write-marked in-hunk stream colour)
-        (let ((last (first (car (last in-hunk)))))
-          (when (and context (zerop (line-end-at last (1- (length last)))))
-            (terpri stream)))))))
-
-(defun cells (pieces colour)
-  "The cells of one line of one side, PIECES, for a column: a list of
-(string . style-or-nil) of one character each, with the marks as cells
-of their own when plain, tabs as spaces to the next multiple of 8, and
-the line end left out."
-  (let ((cells '())
-        (open '())
-        (column 0))
-    (flet ((add (char style)
-             (push (cons (string char) style) cells)
-             (incf column)))
-      (dolist (piece pieces)
-        (destructuring-bind (text styles &rest ignored) piece
-          (declare (ignore ignored))
-          (when (every (lambda (char) (member char '(#\Linefeed #\Return))) text)
-            (setf styles open))
-          (unless colour
-            (let ((shared (loop for a in (reverse open)
-                                for b in (reverse styles)
-                                while (equal a b)
-                                count t)))
-              (loop while (> (length open) shared)
-                    do (loop for char across (close-mark (pop open) nil) do (add char nil)))
-              (dolist (style (nthcdr shared (reverse styles)))
-                (loop for char across (open-mark style nil) do (add char nil))
-                (push style open))))
-          (when colour
-            ;; A move's number shows where its text starts.
-            (dolist (style styles)
-              (when (and (cdr style) (not (member style open :test #'equal)))
-                (loop for char across (format nil "<~D>" (cdr style))
-                      do (add char style))))
-            (setf open styles))
-          (loop for char across text
-                do (cond ((member char '(#\Linefeed #\Return)))
-                         ((char= char #\Tab)
-                          (loop do (add #\Space (first styles))
-                                until (zerop (mod column 8))))
-                         (t (add char (first styles)))))))
-      (unless colour
-        (loop while open
-              do (loop for char across (close-mark (pop open) nil) do (add char nil)))))
-    (nreverse cells)))
-
-(defun write-cells (cells width stream colour)
-  "Write CELLS, padded with spaces to WIDTH."
-  (let ((current nil))
-    (dolist (cell cells)
-      (when (and colour (not (equal (cdr cell) current)))
-        (when current
-          (write-string (close-mark nil t) stream))
-        (setf current (cdr cell))
-        (when current
-          (write-string (open-mark (cons (car current) nil) t) stream)))
-      (write-string (car cell) stream))
-    (when (and colour current)
-      (write-string (close-mark nil t) stream))
-    (loop repeat (- width (length cells)) do (write-char #\Space stream))))
-
-(defun chunks (cells width)
-  "CELLS cut into rows of WIDTH, at least one row."
-  (if (null cells)
-      (list '())
-      (loop while cells
-            collect (loop repeat width while cells collect (pop cells)))))
-
-(defun side-styles (styles side layout)
-  "The styles of STYLES the SIDE, :BASE or :TARGET, of the side-by-side
-view marks: the layout of that side is left unmarked unless LAYOUT is
-true."
-  (let ((own (if (eq side :base) '(:layout-old :space-old) '(:layout-new))))
-    (loop for style in styles
-          unless (and (member (car style) own) (not layout))
-            collect (if (member (car style) own)
-                        (list (if (eq side :base) :delete :insert))
-                        style))))
-
-(defun logical-lines (placed layout base-starts target-starts)
-  "PLACED, segments with where they start, as the rows of the side-by-side
-view: a vector of property lists, one for each line the two sides share
-and one for each run of lines that differ, with :BASE and :TARGET the
-lines of each side, as lists of pieces, :CHANGED true when a mark shows,
-and :BASE-LINE and :TARGET-LINE where it starts."
-  (let ((merged '())
-        (line '()))
-    ;; Lines of the view, cut only at line ends in text of both sides.
-    (loop for (segment base target) in placed
-          for text = (segment-text segment)
-          do (if (segment-styles segment)
-                 (push (list text (segment-styles segment) base target) line)
-                 (let ((start 0)
-                       (index 0))
-                   (loop while (< index (length text))
-                         do (let ((end (line-end-at text index)))
-                              (if (plusp end)
-                                  (let ((part (subseq text start (+ index end))))
-                                    (push (list part nil base target) line)
-                                    (incf base (code-point-length part))
-                                    (incf target (code-point-length part))
-                                    (push (nreverse line) merged)
-                                    (setf line '()
-                                          index (+ index end)
-                                          start index))
-                                  (incf index))))
-                   (when (< start (length text))
-                     (push (list (subseq text start) nil base target) line)))))
-    (when line
-      (push (nreverse line) merged))
-    (setf merged (nreverse merged))
-    (let ((rows '()))
-      (loop while merged
-            do (let ((run (if (some #'second (first merged))
-                              (loop while (and merged (some #'second (first merged)))
-                                    append (pop merged))
-                              (pop merged))))
-                 (flet ((side (side in)
-                          (piece-lines
-                           (loop for (text styles base target) in run
-                                 when (funcall in styles)
-                                   collect (list text (side-styles styles side layout)
-                                                 base target))))
-                        (start (key)
-                          (loop for piece in run
-                                thereis (funcall key piece))))
-                   (let ((lefts (side :base (lambda (styles)
-                                              (notany (lambda (s) (target-only-p (car s))) styles))))
-                         (rights (side :target (lambda (styles)
-                                                 (notany (lambda (s) (base-only-p (car s))) styles)))))
-                     (push (list :base lefts :target rights
-                                 :changed (or (some #'changed-line-p lefts)
-                                              (some #'changed-line-p rights))
-                                 :base-line (line-of base-starts (or (start #'third) 0))
-                                 :target-line (line-of target-starts (or (start #'fourth) 0)))
-                           rows)))))
-      (coerce (nreverse rows) 'vector))))
-
-(defun render-side-by-side (placed stream colour context width layout base-starts target-starts)
-  "Write the side-by-side view of PLACED, segments with where they start."
-  (let* ((column (max 1 (floor (- width 3) 2)))
-         (logical (logical-lines placed layout base-starts target-starts))
-         (hunks (hunks (length logical)
-                       (lambda (i) (getf (aref logical i) :changed))
-                       context)))
-    (dolist (hunk hunks)
-      (when context
-        (let ((first (aref logical (car hunk))))
-          (format stream "~:[~;~:*~A~]@@ -~D +~D @@~:[~;~:*~A~]~%"
-                  (and colour (format nil "~C[36m" (code-char 27)))
-                  (getf first :base-line) (getf first :target-line)
-                  (and colour (format nil "~C[0m" (code-char 27))))))
-      (loop for i from (car hunk) below (cdr hunk)
-            for block = (aref logical i)
-            do (let ((lefts (getf block :base))
-                     (rights (getf block :target)))
-                 (loop for k from 0 below (max (length lefts) (length rights))
-                       do (let ((left (chunks (cells (nth k lefts) colour) column))
-                                (right (chunks (cells (nth k rights) colour) column)))
-                            (loop for r from 0 below (max (length left) (length right))
-                                  do (write-cells (nth r left) column stream colour)
-                                     (write-string " | " stream)
-                                     (write-cells (nth r right) column stream colour)
-                                     (terpri stream)))))))))
-
-(defun render-source-diff (base script &key (style :inline) colour (context 3) layout
-                                            (width 160) stream)
-  "Show SCRIPT, an edit script or a list of edits, on the source BASE, a
-string or a tree READ-SOURCE made, as text: to STREAM when it is given,
-returning NIL, and as a new string, which is returned, when it is not.
-
-STYLE :INLINE shows the base text with each change marked where it is:
-[-x-] for text deleted, {+x+} for text inserted, [<1 x<] where move 1
-takes x from and {>1 x>} where it lands, with the moves numbered from 1
-in the order of the script.  A replace is a deletion and an insertion,
-and a changed comment the same.  STYLE :SIDE-BY-SIDE shows the base on
-the left and the target on the right, in columns that together take
-WIDTH characters, lined up where the two have the same lines.  With
-COLOUR true, ANSI colours stand for the marks: red for deleted, green for
-inserted and cyan for moved, with the move's number as <1>.  With
-CONTEXT a number, only the lines that changed are shown, with CONTEXT
-lines around them, in hunks headed @@ -line,count +line,count @@ in the
-base and the target; with CONTEXT NIL the whole text is shown.  Changes
-of white space alone show only when LAYOUT is true; otherwise the target's
-layout is shown unmarked.  An error of type EDIT-ERROR is signalled when
-the edits don't fit BASE, and one of type STRUCTURAL-DIFF-TYPE-ERROR when
-an argument is of the wrong type."
-  (unless (member style '(:inline :side-by-side))
-    (error 'structural-diff-type-error :datum style :expected-type '(member :inline :side-by-side)))
-  (unless (typep context '(or null (integer 0)))
-    (error 'structural-diff-type-error :datum context :expected-type '(or null (integer 0))))
-  (unless (typep width '(integer 5))
-    (error 'structural-diff-type-error :datum width :expected-type '(integer 5)))
-  (let* ((segments (view base script))
-         (placed (placed segments))
-         (base-text (side-text segments #'in-base-p))
-         (target-text (side-text segments #'in-target-p))
-         (base-starts (line-starts base-text (code-point-offsets base-text)))
-         (target-starts (line-starts target-text (code-point-offsets target-text))))
-    (flet ((render (out)
-             (if (eq style :inline)
-                 (render-inline (loop for (segment base target) in placed
-                                      for shown = (shown-styles (segment-styles segment) layout)
-                                      unless (eq shown :hidden)
-                                        collect (list (segment-text segment) (reverse shown)
-                                                      base target))
-                                out colour context base-starts target-starts)
-                 (render-side-by-side placed out colour context width layout
-                                      base-starts target-starts))))
-      (if stream
-          (progn (render stream) nil)
-          (with-output-to-string (out)
-            (render out))))))

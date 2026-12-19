@@ -161,39 +161,80 @@ writes the tree back to the same text.")
   (:import-from #:cl-structural-diff/nodes #:code-point-at)
   (:import-from #:cl-structural-diff/source #:code-point-offsets #:line-starts)
   (:import-from #:cl-structural-diff/edits
-                #:diff #:edit-kind #:edit-path #:edit-tree #:edit-list #:check-node #:prepare)
+                #:diff #:edit-kind #:edit-path #:edit-place #:edit-tree #:edit-shape
+                #:edit-list #:check-node #:prepare)
   (:import-from #:cl-structural-diff/matching
-                #:occ-at #:occ-node #:occ-children)
+                #:occ-at #:occ-node #:occ-children #:occ-index #:occ-parent #:occ-path)
   (:export #:top-level-key
            #:diff-source
-           #:patch-source
-           #:render-source-diff
-           #:source-changes)
-  ;; The merge reads its sources as DIFF-SOURCE does.
-  (:intern #:source-tree))
+           #:patch-source)
+  ;; The merge reads its sources as DIFF-SOURCE does, and the description
+  ;; of a diff of source is made from the view.
+  (:intern #:source-tree #:view #:segment-text #:segment-styles #:segment-change
+           #:style-kind #:style-change #:in-base-p #:in-target-p #:base-only-p
+           #:target-only-p #:side-text #:code-point-length #:line-end-at #:ranger
+           #:layout-only-p #:shown-shapes))
 (setf (documentation (find-package '#:cl-structural-diff/source-diff) t)
       "The source diff: Common Lisp source diffed with its top-level forms
-paired by key, patched so that only what changed changes, and shown as
-text or as changed ranges.")
+paired by key, and patched so that only what changed changes.")
 
 (defpackage #:cl-structural-diff/rendering
   (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/edits)
   (:import-from #:cl-structural-diff/edits
-                #:check-node #:edit-list #:prepare)
+                #:check-node #:edit-list #:prepare #:make-provenance)
   (:import-from #:cl-structural-diff/matching
                 #:occ-at #:occ-node #:occ-children)
   (:import-from #:cl-structural-diff/nodes
-                #:node-kind #:node-label #:node-children)
+                #:node #:node-kind #:node-label #:node-children #:node-trivia)
+  (:import-from #:cl-structural-diff/source #:code-point-offsets #:line-starts)
   (:import-from #:cl-structural-diff/in-memory
                 #:object-from-parts)
-  (:export #:render-markers
+  (:import-from #:cl-structural-diff/source-diff
+                #:diff-source #:view #:segment-text #:segment-styles #:segment-change
+                #:style-kind #:style-change #:in-base-p #:in-target-p #:base-only-p
+                #:target-only-p #:side-text #:code-point-length #:line-end-at #:ranger
+                #:layout-only-p #:shown-shapes)
+  (:export #:describe-diff
+           #:diff-description
+           #:description-definition
+           #:description-level
+           #:description-changes
+           #:description-parts
+           #:change
+           #:change-number
+           #:change-kind
+           #:change-level
+           #:change-group
+           #:change-record
+           #:change-base
+           #:change-target
+           #:part
+           #:part-text
+           #:part-marks
+           #:part-change
+           #:part-base-start
+           #:part-target-start
+           #:render-markers
            #:marker
            #:marker-kind
            #:marker-number
-           #:marker-parts))
+           #:marker-parts
+           #:source-token
+           #:source-token-text
+           #:source-form
+           #:source-form-prefix
+           #:source-form-parts
+           #:source-form-suffix
+           #:render-source-diff
+           #:source-changes
+           #:render-html
+           #:html-stylesheet
+           #:write-stylesheet
+           #:check-output-targets))
 (setf (documentation (find-package '#:cl-structural-diff/rendering) t)
-      "Rendering an edit script: the marker tree, the target of a diff made
-as a Lisp object with each change in a marker.")
+      "The output targets of a diff, all made from one description of it:
+the marker tree, the text view, the changed ranges as data, and HTML with
+CSS.")
 
 (defpackage #:cl-structural-diff/merge
   (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/nodes
@@ -225,6 +266,7 @@ one base merged into one, with conflicts as data and restarts.")
 (defpackage #:cl-structural-diff/git
   (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/source-diff)
   (:import-from #:cl-structural-diff/source #:decode-utf-8 #:encode-utf-8)
+  (:import-from #:cl-structural-diff/rendering #:render-source-diff)
   (:import-from #:cl-structural-diff/merge #:merge-source
                 #:text-lines #:line-operations #:merge-lines #:write-merged)
   (:export #:git-diff

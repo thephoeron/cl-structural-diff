@@ -206,12 +206,21 @@ implementation."
         ((and (vectorp tree) (not (stringp tree))) (map 'vector #'without-floats tree))
         (t tree)))
 
-(defun rendered (base script)
-  "The marker tree of SCRIPT on the object BASE, printed as a string."
+(defun marker-tree (base script &rest keys)
+  "The tree of the marker tree of SCRIPT on BASE, without its head."
+  (getf (rest (apply #'render-markers base script keys)) :tree))
+
+(defun printed (object)
+  "OBJECT printed as a string, as the tests print marker trees."
   (with-standard-io-syntax
     (let ((*print-readably* nil)
           (*package* (find-package '#:cl-structural-diff/tests)))
-      (prin1-to-string (render-markers (tree base) script)))))
+      (prin1-to-string object))))
+
+(defun rendered (base script)
+  "The marker tree of SCRIPT on the object BASE, without its head, printed
+as a string."
+  (printed (marker-tree (tree base) script)))
 
 (defun node-at (node path)
   "The node under NODE at PATH."
@@ -251,3 +260,17 @@ are those that no move carries out, and a move 1."
                    (- (node-size (node-at base path))
                       (loop for source in outermost
                             sum (node-size (node-at base source))))))))))
+
+(defun render-body (base script &rest keys)
+  "The text view of SCRIPT on the source BASE, with KEYS, without its first
+line, which names the definition and the level."
+  (let ((text (apply #'render-source-diff base script keys)))
+    (subseq text (1+ (position #\Newline text)))))
+
+(defun listed-changes (base script &rest keys)
+  "The changes SOURCE-CHANGES lists for SCRIPT on the source BASE, with
+KEYS, without their records."
+  (mapcar (lambda (entry)
+            (list :kind (getf entry :kind) :base (getf entry :base) :target (getf entry :target)
+                  :group (getf entry :group) :level (getf entry :level)))
+          (apply #'source-changes base script keys)))

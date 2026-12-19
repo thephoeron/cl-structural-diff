@@ -7,7 +7,7 @@
 
 (asdf:defsystem "cl-structural-diff"
   :description "Structural diff, patch and merge for Lisp code and other trees, in portable Common Lisp with no dependencies."
-  :version "0.0.7"
+  :version "0.0.8"
   :author "Claude (Anthropic)"
   :maintainer "\"the Phoeron\" Colin J.E. Lupton <thephoeron@protonmail.com>"
   :license "MIT"
@@ -24,8 +24,12 @@
                              (:file "source")
                              (:file "matching")
                              (:file "edits")
-                             (:file "rendering")
                              (:file "source-diff")
+                             (:file "description")
+                             (:file "rendering")
+                             (:file "text")
+                             (:file "html")
+                             (:file "checks")
                              (:file "merge")
                              (:file "git")
                              (:file "cl-structural-diff"))))
@@ -37,7 +41,7 @@
 ;;; is written without UIOP for the same reason.
 (asdf:defsystem "cl-structural-diff/tests"
   :description "The tests of cl-structural-diff, with their own harness and no dependencies."
-  :version "0.0.7"
+  :version "0.0.8"
   :author "Claude (Anthropic)"
   :maintainer "\"the Phoeron\" Colin J.E. Lupton <thephoeron@protonmail.com>"
   :license "MIT"
@@ -73,6 +77,7 @@
                (:file "source-diff")
                (:file "git")
                (:file "merge")
+               (:file "output-targets")
                (:file "packages")
                (:file "system")
                (:file "export-table")

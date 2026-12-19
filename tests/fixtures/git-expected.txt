@@ -1,10 +1,11 @@
 --- tests/fixtures/git-old.lisp
 +++ tests/fixtures/git-new.lisp
+Compared as Common Lisp at level 1 (layout): 2 insertions, 1 deletion and 2 moves.
 @@ -1,7 +1,8 @@
-{>1 {+;;; The café of shapes.+}
+;;; The café of shapes.
 
-(defun perimeter (r)
-  (* 2 pi r))>}[-;;; The café of shapes.-]
+{>1 (defun perimeter (r)
+  (* 2 pi r))>}
 
 (defun area (r)
   {+"The area of a circle of radius R: π r²."+}
@@ -19,11 +20,12 @@ rename to new shapes.lisp
 index 1111111..2222222 100644
 --- a/shapes.lisp
 +++ b/new shapes.lisp
+Compared as Common Lisp at level 1 (layout): 2 insertions, 1 deletion and 2 moves.
 @@ -1,7 +1,8 @@
-{>1 {+;;; The café of shapes.+}
+;;; The café of shapes.
 
-(defun perimeter (r)
-  (* 2 pi r))>}[-;;; The café of shapes.-]
+{>1 (defun perimeter (r)
+  (* 2 pi r))>}
 
 (defun area (r)
   {+"The area of a circle of radius R: π r²."+}

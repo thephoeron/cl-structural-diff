@@ -95,7 +95,7 @@ holding a list of pieces:
 
 | Key | What it holds |
 | --- | --- |
-| `:before` | the trivia before the node |
+| `:before` | the trivia before the node; for the root, the comments that open the text (see below) |
 | `:dot` | in a dotted list, the trivia before the dot |
 | `:end` | in a list, a vector or the root, the trivia before the closing parenthesis or the end of the text |
 
@@ -115,6 +115,24 @@ A piece is a list of a keyword and a string:
 ;;   ")))
 (node-trivia *tree*)
 ;; => (:END ((:WHITESPACE "
+;; ")))
+```
+
+The comments that open a file belong to the file and not to its first
+form. When the text starts with comments, and a blank line comes after
+them before the first form, the trivia up to the last such blank line is
+the root's `:before`, and a byte order mark goes there too. So a diff that
+moves or deletes the first form leaves the file's opening comments where
+they are. Trivia with no blank line between it and the first form stays
+that form's, as a comment about it. A blank line is two line ends with
+only white space between them; a carriage return and line feed count as
+one.
+
+```lisp
+(node-trivia (read-source (format nil ";;; Shapes.~%~%(defun area ())~%")))
+;; => (:BEFORE ((:COMMENT ";;; Shapes.") (:WHITESPACE "
+;;
+;; ")) :END ((:WHITESPACE "
 ;; ")))
 ```
 
@@ -144,7 +162,7 @@ line ends at a line feed, at a carriage return and line feed, or at a
 carriage return on its own. A node's range leaves out its `:before`
 trivia and holds the rest, so a list's range runs from its open
 parenthesis to the end of its closing one. The root's range is the whole
-text.
+text, its `:before` included.
 
 Code points are counted and not characters because ABCL and CMUCL hold a
 string in UTF-16, where a code point above `#xFFFF` is two characters, and

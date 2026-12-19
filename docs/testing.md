@@ -297,15 +297,17 @@ downloads and unpacks both releases of each, as the round trip does, and
 pairs the files that have the same path in both. For each pair whose text
 changed, it diffs the two with `diff-source` and checks that
 `patch-source` gives the newer text exactly, that `source-changes` and the
-side-by-side view run, and, where neither text holds a bracket that could
-make the plain marks ambiguous (see
-[`render-source-diff`](source-diff.md#render-source-diff)), that the
-inline view gives back both texts once its marks are taken out. It exits
+side-by-side view run, that the inline view gives back both texts once its
+marks are taken out, where neither text holds a bracket that could make
+the plain marks ambiguous (see
+[`render-source-diff`](rendering.md#render-source-diff)), and that the
+HTML of the inline view is well formed and gives back both texts once
+its tags are taken out and its character references read. It exits
 with status 0 only when every pair passed. The two scripts share their
 code for Quicklisp, in `tests/tools/quicklisp.lisp`.
 
 The results with every changed project (`count` 400), on SBCL 2.6.11,
-between the dists of 2026-01-01 and 2026-11-29:
+between the dists of 2026-01-01 and 2026-11-29, for version 0.0.8:
 
 | Measure | Result |
 | --- | --- |
@@ -315,15 +317,39 @@ between the dists of 2026-01-01 and 2026-11-29:
 | Not UTF-8 | 0 |
 | Diffed | 2,562 |
 | Inline views taken apart | 1,699 |
+| HTML views taken apart | 2,562 |
 | Passed | 2,562 |
-| Edits | 24,774 inserts, 9,703 deletes, 20,653 replaces, 17,174 moves, 61,374 `:trivia` edits |
-| Time to diff | 11.6 s in all, 0.0045 s on average, 1.05 s at most |
+| Edits | 24,774 inserts, 9,703 deletes, 20,653 replaces, 17,174 moves, 61,172 `:trivia` edits |
+| Time to diff | 11.8 s in all, 0.0046 s on average, 0.94 s at most |
 
 The longest diffs were of two versions of lemmy-api's `definitions.lisp`,
 of about half a million characters each, and of fset's `wb-trees.lisp`, of
 about 300,000.
 The times are one run's on a shared machine, and they don't count reading
 the files.
+
+## The output targets
+
+The groups `description`, `level-markers`, `level-text`, `html`,
+`html-properties`, `output-target-checks`, `level-details` and
+`output-target-failures` test the [description](rendering.md#describe-diff)
+and the four output targets on every Lisp:
+
+- The description holds the definition, the level and the changes in
+  reading order, and its parts give both texts, on hand-made cases and on
+  random pairs of texts.
+- Each target names the definition and the level, and shows wraps,
+  unwraps, comments and layout as such. A wrap or an unwrap that can't be
+  shown in place is an insert or a delete and moves on every target.
+- The HTML of `tests/fixtures/git-old.lisp` and `git-new.lisp` is compared
+  octet for octet with `tests/fixtures/html-expected.html`, so it is the
+  same on every Lisp.
+- On random pairs, the HTML is well formed and gives back both texts once
+  its tags are taken out. A small checker in the tests, with no library,
+  says whether HTML is well formed; it is tested on its own too.
+- `check-output-targets` finds nothing wrong with the fixture or with
+  random pairs, in both layouts, and it reports each kind of problem when
+  it is handed a renderer that has it.
 
 ## The git command
 
@@ -422,7 +448,8 @@ left out a line or a dependency that one side had added, once took out
 a form that neither side had touched, and twice changed only white space
 or the line feed at the end of the file. The merges took 3.2 s in all.
 A second run, with a new comment kept as a conflict, gave the same
-counts in 2.7 s.
+counts in 2.7 s, and so did a third, for version 0.0.8, after the comments
+that open a file became the file's, in 2.4 s.
 
 ## Branch coverage (SBCL)
 

@@ -22,8 +22,10 @@
 ;;;; DIFF-SOURCE, checks that PATCH-SOURCE makes the newer text of the
 ;;;; older exactly, that the plain inline view gives both texts back once
 ;;;; its marks are taken out (where neither text holds a bracket or a mark
-;;;; that would make that uncertain), and that SOURCE-CHANGES runs, and it times
-;;;; the diff.  It prints the counts, the edits by kind, the times, and
+;;;; that would make that uncertain), that the HTML of the inline view is
+;;;; well formed and gives both texts back once its tags are taken out and
+;;;; its references read, and that SOURCE-CHANGES runs, and it times the
+;;;; diff.  It prints the counts, the edits by kind, the times, and
 ;;;; every pair that failed.  It exits with status 0 only when every pair
 ;;;; passed.
 ;;;;
@@ -33,7 +35,7 @@
 (load (merge-pathnames "quicklisp.lisp" *load-truename*))
 (in-package #:cl-structural-diff/corpus)
 
-(defparameter *marks* '("[" "{" "-]" "+}" "<]" ">}")
+(defparameter *marks* '("[" "{" "-]" "+}" "<]" ">}" "&]" "&}")
   "Texts that a mark of the plain inline view starts with or ends with.
 The opening brackets stand alone because a deleted [ or an inserted { just
 before its closing mark reads as a mark too, so that the view of a text
@@ -48,14 +50,14 @@ that holds either cannot be taken apart with certainty.")
     (flet ((at (mark)
              (and (<= (+ i (length mark)) n) (string= mark view :start2 i :end2 (+ i (length mark))))))
       (loop while (< i n)
-            do (cond ((at "[-") (push :base stack) (incf i 2))
-                     ((at "{+") (push :target stack) (incf i 2))
+            do (cond ((or (at "[-") (at "[&")) (push :base stack) (incf i 2))
+                     ((or (at "{+") (at "{&")) (push :target stack) (incf i 2))
                      ((and (or (at "[<") (at "{>")) (< (+ i 2) n) (digit-char-p (char view (+ i 2))))
                       (push (if (at "[<") :base :target) stack)
                       (incf i 2)
                       (loop while (digit-char-p (char view i)) do (incf i))
                       (incf i))
-                     ((or (at "-]") (at "+}") (at "<]") (at ">}"))
+                     ((or (at "-]") (at "+}") (at "<]") (at ">}") (at "&]") (at "&}"))
                       (pop stack)
                       (incf i 2))
                      (t
@@ -63,6 +65,65 @@ that holds either cannot be taken apart with certainty.")
                         (write-char (char view i) out))
                       (incf i)))))
     (get-output-stream-string out)))
+
+(defun after-head (view)
+  "VIEW, a text view, without its first line, which names the definition
+and the level."
+  (subseq view (1+ (position #\Newline view))))
+
+(defun html-sides (html)
+  "Two values, the texts of the base and the target in HTML, the HTML of an
+inline view with no context, or NIL when it is not well formed: every
+element closed in the order it was opened, no < or > outside a tag, and
+every & starting a reference."
+  (let ((base (make-string-output-stream))
+        (target (make-string-output-stream))
+        (stack '())
+        (start (search "<pre class=\"csd-text\">" html))
+        (end (search "</pre>" html :from-end t)))
+    (when (null start)
+      (return-from html-sides (values "" "")))
+    (let ((i (+ start (length "<pre class=\"csd-text\">"))))
+      (flet ((emit (char)
+               (unless (member :target stack) (write-char char base))
+               (unless (member :base stack) (write-char char target))))
+        (loop while (< i end)
+              do (let ((char (char html i)))
+                   (case char
+                     (#\<
+                      (let* ((close (position #\> html :start i))
+                             (tag (and close (subseq html (1+ i) close))))
+                        (when (or (null close) (find #\< tag))
+                          (return-from html-sides nil))
+                        (cond ((string= tag "/del") (unless (eq (pop stack) :base)
+                                                      (return-from html-sides nil)))
+                              ((string= tag "/ins") (unless (eq (pop stack) :target)
+                                                      (return-from html-sides nil)))
+                              ((string= tag "/a") (unless (eq (pop stack) :link)
+                                                    (return-from html-sides nil)))
+                              ((eql 0 (search "del " tag)) (push :base stack))
+                              ((eql 0 (search "ins " tag)) (push :target stack))
+                              ((eql 0 (search "a " tag)) (push :link stack))
+                              (t (return-from html-sides nil)))
+                        (setf i (1+ close))))
+                     (#\> (return-from html-sides nil))
+                     (#\&
+                      (let* ((semi (position #\; html :start i))
+                             (name (and semi (subseq html (1+ i) semi))))
+                        (emit (cond ((null name) (return-from html-sides nil))
+                                    ((string= name "amp") #\&)
+                                    ((string= name "lt") #\<)
+                                    ((string= name "gt") #\>)
+                                    ((string= name "quot") #\")
+                                    ((string= name "#39") #\')
+                                    ((and (> (length name) 2) (string= name "#x" :end1 2))
+                                     (code-char (parse-integer name :start 2 :radix 16)))
+                                    (t (return-from html-sides nil))))
+                        (setf i (1+ semi))))
+                     (t (unless (member :link stack) (emit char))
+                        (incf i)))))))
+    (and (null stack)
+         (values (get-output-stream-string base) (get-output-stream-string target)))))
 
 (defun relative-files (directory)
   "The files of Lisp source under DIRECTORY, as a table from their paths
@@ -83,7 +144,7 @@ below it to their pathnames."
          (versions (versions))
          (new (car (last versions)))
          (old (car (last versions 2)))
-         (pairs 0) (same 0) (not-utf-8 0) (compared 0) (viewed 0) (passed 0)
+         (pairs 0) (same 0) (not-utf-8 0) (compared 0) (viewed 0) (html 0) (passed 0)
          (edits (make-hash-table))
          (times '())
          (failures '())
@@ -131,11 +192,18 @@ below it to their pathnames."
                                  (when (notany (lambda (mark) (or (search mark old-text) (search mark new-text)))
                                                *marks*)
                                    (incf viewed)
-                                   (let ((view (cl-structural-diff:render-source-diff
-                                                old-tree script :context nil :layout t)))
+                                   (let ((view (after-head (cl-structural-diff:render-source-diff
+                                                           old-tree script :context nil :layout t))))
                                      (unless (and (string= (strip-view view :base) old-text)
                                                   (string= (strip-view view :target) new-text))
                                        (push "the inline view does not hold both texts" problems))))
+                                 (multiple-value-bind (base target)
+                                     (html-sides (cl-structural-diff:render-html
+                                                  old-tree script :page nil :context nil :layout t))
+                                   (incf html)
+                                   (unless (and base (string= base old-text) (string= target new-text))
+                                     (push "the HTML is not well formed or does not hold both texts"
+                                           problems)))
                                  (cl-structural-diff:source-changes old-tree script :layout t)
                                  (cl-structural-diff:render-source-diff old-tree script :style :side-by-side)
                                  (if problems
@@ -151,8 +219,8 @@ below it to their pathnames."
                                failures)))))))
            old-files))))
     (setf times (sort times #'> :key #'first))
-    (format t "~&Files in both: ~D~%Unchanged: ~D~%Not UTF-8: ~D~%Diffed: ~D~%Inline views taken apart: ~D~%Passed: ~D~%"
-            pairs same not-utf-8 compared viewed passed)
+    (format t "~&Files in both: ~D~%Unchanged: ~D~%Not UTF-8: ~D~%Diffed: ~D~%Inline views taken apart: ~D~%HTML views taken apart: ~D~%Passed: ~D~%"
+            pairs same not-utf-8 compared viewed html passed)
     (format t "~&Edits by kind:~{ ~(~A~) ~D~}~%"
             (let ((list '()))
               (maphash (lambda (kind n) (push n list) (push kind list)) edits)
