@@ -26,9 +26,15 @@
 ;;;; fallbacks and the failures.
 ;;;;
 ;;;; It runs on SBCL only and needs git; the environment variable GIT names
-;;;; another git program.  The history is as deep as the checkout's: in CI
-;;;; it is fetched whole.  It exits with status 0 only when every check
-;;;; passed.
+;;;; another git program, and CL_STRUCTURAL_DIFF_GIT_COMMAND another command
+;;;; for git to call, such as the PowerShell launcher on Windows:
+;;;;
+;;;;   powershell -NoProfile -ExecutionPolicy Bypass -File C:/path/bin/cl-structural-diff-git.ps1
+;;;;
+;;;; The command is a line that git hands to its shell, so a Windows path in
+;;;; it is written with forward slashes.  The history is as deep as the
+;;;; checkout's: in CI it is fetched whole.  It exits with status 0 only when
+;;;; every check passed.
 
 (require "asdf")
 
@@ -42,7 +48,9 @@
                  :defaults *load-truename*)
   "The top of the checkout.")
 
-(defparameter *command* (namestring (merge-pathnames "bin/cl-structural-diff-git" *root*))
+(defparameter *command*
+  (or (sb-ext:posix-getenv "CL_STRUCTURAL_DIFF_GIT_COMMAND")
+      (sb-ext:native-namestring (merge-pathnames "bin/cl-structural-diff-git" *root*)))
   "The command git is to call.")
 
 (defparameter *git* (or (sb-ext:posix-getenv "GIT") "git")
@@ -139,6 +147,8 @@ the next one."
   (git! "config" "user.name" "git-check")
   (git! "config" "user.email" "git-check@example.invalid")
   (git! "config" "commit.gpgsign" "false")
+  ;; Windows: files as they are written, whatever git is set to elsewhere.
+  (git! "config" "core.autocrlf" "false")
   (git! "config" "diff.lisp.command" *command*)
   (put ".gitattributes" (lines "*.lisp diff=lisp"))
   (put "edit.lisp" (lines "(defun f (x)" "  ;; Add one." "  (+ x 1))" "" "(defun g () 2)"))
@@ -158,13 +168,17 @@ the next one."
   (git! "mv" "old-name.lisp" "new-name.lisp")
   (put "new-name.lisp" (lines "(defun named (a b)" "  (list b a))" "" "(defun other () 3)" ""
                               "(defun third-form () 4)"))
+  #-win32
   (sb-ext:run-program "chmod" (list "+x" (namestring (merge-pathnames "mode.lisp" *repository*))) :search t)
   (put "added.lisp" (lines "(defun added () t)"))
   (put "binary.lisp" "(a)" 0 "(c)" 10)
   (put "latin.lisp" (lines "(b)") "(caf" #xE9 ")" 10)
   (put "spaces.lisp" (lines "(defun s (x)" "    (* x x))"))
   (put "plain.txt" (lines "one" "three"))
-  (git! "add" "-A"))
+  (git! "add" "-A")
+  ;; Windows has no mode bits for git to see in the work tree; the index
+  ;; takes the change directly.  Elsewhere this changes nothing.
+  (git! "update-index" "--chmod=+x" "mode.lisp"))
 
 (defun check-kinds (output where)
   "Check what git printed, OUTPUT, for the changes MAKE-REPOSITORY staged."
@@ -314,6 +328,7 @@ the merge left it."
   (mgit! "init" "-q" "-b" "main")
   (mgit! "config" "user.name" "git-check")
   (mgit! "config" "user.email" "git-check@example.invalid")
+  (mgit! "config" "core.autocrlf" "false")
   (mgit! "config" "merge.lisp.name" "cl-structural-diff")
   (mgit! "config" "merge.lisp.driver" (format nil "~A --merge %O %A %B %L %P %S %X %Y" *command*))
   (multiple-value-bind (status text)
@@ -373,7 +388,7 @@ the merge left it."
     (let ((start (get-internal-real-time)))
       (multiple-value-bind (output errors status)
           (git *root* "-c" (format nil "diff.lisp.command=~A" *command*)
-               "-c" (format nil "core.attributesFile=~A" (namestring attributes))
+               "-c" (format nil "core.attributesFile=~A" (sb-ext:native-namestring attributes))
                "log" "-p" "--ext-diff" "-M" "--format=commit %h")
         (let* ((seconds (/ (- (get-internal-real-time) start) internal-time-units-per-second))
                (commits (count-of output (format nil "~%commit ") (if (eql 0 (search "commit " output)) 1 0)))

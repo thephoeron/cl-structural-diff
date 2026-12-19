@@ -1,8 +1,9 @@
 # Run the cl-structural-diff test suite on seven Common Lisp
-# implementations, each installed from its most recent binary release.
-# The suite needs nothing but the Lisp and the ASDF that comes with it.
-# Each implementation is its own job, so each shows its own result; only
-# SBCL's job decides whether the run passes (the others have
+# implementations on Linux, each installed from its most recent binary
+# release, and with SBCL on macOS and on Windows.  The suite needs nothing
+# but the Lisp and the ASDF that comes with it.  Each implementation and
+# each system is its own job, so each shows its own result; only the SBCL
+# jobs decide whether the run passes (the other Lisps have
 # continue-on-error, so a failure there still shows on that job but does
 # not fail the run).
 
@@ -18,6 +19,7 @@ on:
       - '.github/workflows/**'
       - '.github/ci/**'
       - 'bin/**'
+      - '**/*.ps1'
   pull_request:
     paths:
       - '**/*.lisp'
@@ -25,6 +27,7 @@ on:
       - '.github/workflows/**'
       - '.github/ci/**'
       - 'bin/**'
+      - '**/*.ps1'
   workflow_dispatch:
 
 permissions:
@@ -123,3 +126,134 @@ jobs:
             if grep -qx 'MERGE-DRIVER-PASSED' test.log 2>/dev/null; then echo "Merge driver: passed"; else echo "Merge driver: failed"; fi
             grep -E '^[0-9]+ checks: ' git-check.log 2>/dev/null | sed 's/^/Real git: /' || true
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # SBCL on macOS, from Homebrew's prebuilt package (sbcl.org's newest
+  # macOS binary is older, 2.4.0), with the sh launcher as on Linux, and
+  # the git command under real git.
+  macos:
+    name: sbcl on macOS
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out cl-structural-diff
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install SBCL
+        timeout-minutes: 20
+        run: |
+          brew install sbcl
+          echo "SBCL $(sbcl --version | cut -d' ' -f2) (Homebrew), $(sw_vers -productName) $(sw_vers -productVersion), $(uname -m)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Run the tests
+        timeout-minutes: 15
+        run: |
+          sbcl --non-interactive --no-userinit --load tests/tools/run-tests.lisp 2>&1 | tee test.log
+          grep -qx 'CL-STRUCTURAL-DIFF-TESTS-PASSED' test.log
+          ! grep -q '^FAIL ' test.log
+
+      - name: Run the git command and the merge driver
+        timeout-minutes: 10
+        run: |
+          header=$(printf 'similarity index 60%%\nrename from shapes.lisp\nrename to new shapes.lisp\nindex 1111111..2222222 100644')
+          {
+            bin/cl-structural-diff-git tests/fixtures/git-old.lisp tests/fixtures/git-new.lisp
+            bin/cl-structural-diff-git "shapes.lisp" tests/fixtures/git-old.lisp 1111111 100644 \
+              tests/fixtures/git-new.lisp 2222222 100644 "new shapes.lisp" "$header"
+          } > git-command.log
+          diff -u tests/fixtures/git-expected.txt git-command.log
+          cp tests/fixtures/merge-ours.lisp merged.lisp
+          status=0
+          bin/cl-structural-diff-git --merge tests/fixtures/merge-base.lisp merged.lisp \
+            tests/fixtures/merge-theirs.lisp 7 merged.lisp || status=$?
+          test "$status" = 1
+          diff -u tests/fixtures/merge-expected.lisp merged.lisp
+
+      - name: Check with real git
+        timeout-minutes: 15
+        run: |
+          sbcl --non-interactive --no-userinit --load tests/tools/git-check.lisp 2>&1 | tee git-check.log
+          grep -qE '^[0-9]+ checks: [0-9]+ passed, 0 failed\.$' git-check.log
+          grep -E '^[0-9]+ checks: ' git-check.log | sed 's/^/Real git: /' >> "$GITHUB_STEP_SUMMARY"
+
+  # SBCL on Windows, from sbcl.org's installer, with the PowerShell
+  # launcher, bin/cl-structural-diff-git.ps1, in Windows PowerShell 5.1 and
+  # in PowerShell 7, and the git command under real git through it.  The
+  # steps that compare output run in Git for Windows' bash, as git runs a
+  # driver's command.
+  windows:
+    name: sbcl on Windows
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The files exactly as committed: no line ends changed on checkout.
+      - name: Keep line ends as committed
+        run: git config --global core.autocrlf false
+
+      - name: Check out cl-structural-diff
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The x86-64 installer from sbcl.org.  The release's signed checksum
+      # list covers only its Linux files, so the installer is pinned by the
+      # SHA-256 it had when this was written.
+      - name: Install SBCL
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          $v = '2.6.11'
+          $sha = '6e95e95b6b86f479d91d72b58cd4d693d9cce734320f1875f8c88703364bc4e4'
+          $msi = Join-Path $env:RUNNER_TEMP 'sbcl.msi'
+          Invoke-WebRequest -Uri "https://downloads.sourceforge.net/project/sbcl/sbcl/$v/sbcl-$v-x86-64-windows-binary.msi" -OutFile $msi -UserAgent 'curl'
+          $actual = (Get-FileHash -Algorithm SHA256 $msi).Hash.ToLower()
+          if ($actual -ne $sha) { throw "sbcl.msi has SHA-256 $actual" }
+          Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart' -Wait
+          $exe = Get-ChildItem 'C:\Program Files\Steel Bank Common Lisp' -Recurse -Filter sbcl.exe | Select-Object -First 1
+          $dir = $exe.DirectoryName
+          Add-Content $env:GITHUB_PATH $dir
+          Add-Content $env:GITHUB_ENV "SBCL_HOME=$dir"
+          & $exe.FullName --version
+          $os = (Get-CimInstance Win32_OperatingSystem).Caption
+          "SBCL $v (sbcl.org installer), $os, PowerShell $($PSVersionTable.PSVersion) and Windows PowerShell $(powershell -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'), $(git --version)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+
+      - name: Run the tests
+        timeout-minutes: 15
+        run: |
+          sbcl --non-interactive --no-userinit --load tests/tools/run-tests.lisp 2>&1 | tee test.log
+          grep -qx 'CL-STRUCTURAL-DIFF-TESTS-PASSED' <(tr -d '\r' < test.log)
+          ! grep -q '^FAIL ' test.log
+
+      - name: Run the git command and the merge driver, in both PowerShells
+        timeout-minutes: 15
+        run: |
+          header=$(printf 'similarity index 60%%\nrename from shapes.lisp\nrename to new shapes.lisp\nindex 1111111..2222222 100644')
+          for shell in powershell pwsh; do
+            launcher="$shell -NoProfile -ExecutionPolicy Bypass -File bin/cl-structural-diff-git.ps1"
+            {
+              $launcher tests/fixtures/git-old.lisp tests/fixtures/git-new.lisp
+              $launcher "shapes.lisp" tests/fixtures/git-old.lisp 1111111 100644 \
+                tests/fixtures/git-new.lisp 2222222 100644 "new shapes.lisp" "$header"
+            } > git-command.log
+            diff -u tests/fixtures/git-expected.txt git-command.log
+            cp tests/fixtures/merge-ours.lisp merged.lisp
+            status=0
+            $launcher --merge tests/fixtures/merge-base.lisp merged.lisp \
+              tests/fixtures/merge-theirs.lisp 7 merged.lisp || status=$?
+            echo "$shell: merge driver status $status"
+            test "$status" = 1
+            diff -u tests/fixtures/merge-expected.lisp merged.lisp
+            echo "$shell: git command and merge driver passed" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Check with real git
+        timeout-minutes: 25
+        run: |
+          export CL_STRUCTURAL_DIFF_GIT_COMMAND="powershell -NoProfile -ExecutionPolicy Bypass -File $(pwd -W)/bin/cl-structural-diff-git.ps1"
+          sbcl --non-interactive --no-userinit --load tests/tools/git-check.lisp 2>&1 | tee git-check.log
+          grep -qE '^[0-9]+ checks: [0-9]+ passed, 0 failed\.$' <(tr -d '\r' < git-check.log)
+          grep -E '^[0-9]+ checks: ' git-check.log | sed 's/^/Real git: /' >> "$GITHUB_STEP_SUMMARY"
