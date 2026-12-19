@@ -281,11 +281,11 @@ sides, each the base after up to four random edits."
 
 (define-group merge-target-checks
   (check "the HTML of the merge of the fixtures is the same on every implementation"
-         (string= (render-merge-html (fixture-text "tests/fixtures/merge-base.lisp")
-                                     (fixture-text "tests/fixtures/merge-ours.lisp")
-                                     (fixture-text "tests/fixtures/merge-theirs.lisp")
-                                     :title "merge-ours.lisp and merge-theirs.lisp")
-                  (fixture-text "tests/fixtures/merge-html-expected.html")))
+         (same-text-p (render-merge-html (fixture-text "tests/fixtures/merge-base.lisp")
+                                          (fixture-text "tests/fixtures/merge-ours.lisp")
+                                          (fixture-text "tests/fixtures/merge-theirs.lisp")
+                                          :title "merge-ours.lisp and merge-theirs.lisp")
+                       (fixture-text "tests/fixtures/merge-html-expected.html")))
   (check "every output target of the example merge shows what its description says"
          (equal (list (example-merge #'check-merge-targets) (example-merge #'check-merge-targets :layout t))
                 '(nil nil)))

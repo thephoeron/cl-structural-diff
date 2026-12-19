@@ -157,6 +157,16 @@ out."
                           "(merge 'string a b #'char<)"
                           "(apply #'merge 'base-string args)"))
                 '((1) () (1) () (1) () () (1) (1))))
+  (check "same-text-p reads CR LF and a CR alone as LF, and tells other text apart"
+         (let ((cr (string-of-code-points 13))
+               (lf (string-of-code-points 10)))
+           (equal (list (same-text-p (lines "a" "b") (format nil "a~A~Ab~A~A" cr lf cr lf))
+                        (same-text-p (format nil "a~Ab~A" cr cr) (lines "a" "b"))
+                        (same-text-p (format nil "a~A~A~A" cr cr lf) (lines "a" ""))
+                        (same-text-p (lines "a") (lines "b"))
+                        (same-text-p (lines "a") (lines "a" ""))
+                        (same-text-p "" ""))
+                  '(t t t nil nil t))))
   (check "the check of a file's octets tells ASCII from other text"
          (equal (list (ascii-octets-p (utf-8-octets "(f x) ; a ~ b"))
                       (ascii-octets-p (utf-8-octets (string-of-code-points #x3BB)))

@@ -410,11 +410,11 @@ except to start a tag or a reference."
                      (search "<ins class=\"csd-change csd-layout csd-kind-layout\"" shown)
                      (eq nil (search "csd-change" hidden)))))
   (check "the HTML of the fixture is the same on every implementation"
-         (string= (render-html (fixture-text "tests/fixtures/git-old.lisp")
-                               (diff-source (fixture-text "tests/fixtures/git-old.lisp")
-                                            (fixture-text "tests/fixtures/git-new.lisp"))
-                               :title "git-old.lisp and git-new.lisp")
-                  (fixture-text "tests/fixtures/html-expected.html")))
+         (same-text-p (render-html (fixture-text "tests/fixtures/git-old.lisp")
+                                    (diff-source (fixture-text "tests/fixtures/git-old.lisp")
+                                                 (fixture-text "tests/fixtures/git-new.lisp"))
+                                    :title "git-old.lisp and git-new.lisp")
+                       (fixture-text "tests/fixtures/html-expected.html")))
   (check "to a stream, it writes the HTML and returns nil"
          (let* ((value :none)
                 (text (with-output-to-string (out nil :element-type 'character)
@@ -435,7 +435,7 @@ except to start a tag or a reference."
                      (search ".csd-delete" (html-stylesheet))
                      (eq (write-stylesheet file) file)
                      (eq (write-stylesheet file) file)
-                     (string= (fixture-text-of file) (html-stylesheet))))))
+                     (same-text-p (fixture-text-of file) (html-stylesheet))))))
 
 (defun fixture-text-of (pathname)
   "The text of the file PATHNAME, read as UTF-8."

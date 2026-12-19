@@ -5387,4 +5387,25 @@
   "tests/strings.lisp"
   "(\"merge\" . 1)"
   "(\"merge\" . 2)"
-  ("strings: the search finds strings built through apply or funcall, and by merge")))
+  ("strings: the search finds strings built through apply or funcall, and by merge"))
+ ;;; Line ends read alike in the tests.
+ ("same-text-p reads CR LF as two line ends"
+  "tests/support.lisp"
+  "                 (incf index))))))))"
+  "                 nil)))))))"
+  ("strings: same-text-p reads CR LF and a CR alone as LF, and tells other text apart"))
+ ("same-text-p takes any character after a CR as its LF"
+  "tests/support.lisp"
+  "(char= (char text (1+ index)) #\\Linefeed)"
+  "t"
+  ("strings: same-text-p reads CR LF and a CR alone as LF, and tells other text apart"))
+ ("same-text-p keeps a CR alone"
+  "tests/support.lisp"
+  "               (write-char #\\Linefeed out)"
+  "               (write-char char out)"
+  ("strings: same-text-p reads CR LF and a CR alone as LF, and tells other text apart"))
+ ("same-text-p takes any two texts as the same"
+  "tests/support.lisp"
+  "(string= (lf-line-ends one) (lf-line-ends other))"
+  "t"
+  ("strings: same-text-p reads CR LF and a CR alone as LF, and tells other text apart")))

@@ -237,6 +237,16 @@ source file matters. A test that needs a character past ASCII builds it
 from its code, with `string-of-code-points`. The SBCL-only scripts in
 `tests/tools/` are left out.
 
+## Line ends
+
+A Lisp writes a file of text with its system's line ends, and LispWorks on
+Windows writes CR LF where SBCL writes LF. So a test that reads back
+a file written as text, or compares output with a fixture, compares with
+`same-text-p`, which reads CR LF and a CR alone as LF. The tests of how
+the source front end keeps line ends still compare exactly: they read
+fixtures that git keeps byte for byte (`.gitattributes` marks
+`tests/fixtures/` as not text), or text the test builds itself.
+
 ## Scripts against the tree edit distance
 
 ```sh

@@ -129,7 +129,9 @@ way. The other attributes hold only numbers and the names of keywords.
 
 Functions. `(html-stylesheet)` returns the default stylesheet as a string
 of CSS. `(write-stylesheet pathname)` writes it to the file `pathname`,
-replacing it if it exists, and returns `pathname`.
+replacing it if it exists, and returns `pathname`. The file is written as
+text, so its line ends are those the Lisp writes on its system: CR LF on
+LispWorks for Windows, for one.
 
 The default stylesheet has light colours, and dark ones when the reader's
 system asks for them (`prefers-color-scheme: dark`). Deleted text is red

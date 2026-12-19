@@ -274,3 +274,27 @@ KEYS, without their records."
             (list :kind (getf entry :kind) :base (getf entry :base) :target (getf entry :target)
                   :group (getf entry :group) :level (getf entry :level)))
           (apply #'source-changes base script keys)))
+
+;;; Line ends.  A Lisp writes a file of text with its system's line ends:
+;;; LispWorks on Windows writes CR LF where SBCL writes LF.  A test
+;;; that reads such a file back, or compares output with a fixture, reads
+;;; the two alike.
+
+(defun lf-line-ends (text)
+  "TEXT with every CR LF, and every CR alone, read as one LF."
+  (with-output-to-string (out nil :element-type 'character)
+    (do ((index 0 (1+ index)))
+        ((>= index (length text)))
+      (let ((char (char text index)))
+        (cond ((char/= char #\Return)
+               (write-char char out))
+              (t
+               (write-char #\Linefeed out)
+               (when (and (< (1+ index) (length text))
+                          (char= (char text (1+ index)) #\Linefeed))
+                 (incf index))))))))
+
+(defun same-text-p (one other)
+  "True when the texts ONE and OTHER are the same once every CR LF, and
+every CR alone, is read as one LF."
+  (string= (lf-line-ends one) (lf-line-ends other)))

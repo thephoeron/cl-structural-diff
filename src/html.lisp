@@ -310,7 +310,9 @@ encoding.")
 (defun write-stylesheet (pathname)
   "Write the default stylesheet of RENDER-HTML to the file PATHNAME,
 replacing it if it exists, and return PATHNAME.  The stylesheet is ASCII,
-so the file reads the same in any encoding."
+so the file reads the same in any encoding.  It is written as text, with
+the line ends the Lisp writes on its system: CR LF on LispWorks for
+Windows, for one."
   (with-open-file (out pathname :direction :output :if-exists :supersede
                                 :if-does-not-exist :create)
     (write-string *stylesheet* out))
