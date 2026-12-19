@@ -85,4 +85,11 @@ ends nor outputs.")
   (check-none "every package of the library says what it is for"
               (remove-if (lambda (name)
                            (stringp (documentation (find-package name) t)))
-                         *library-packages*)))
+                         *library-packages*))
+  (check-none "every symbol the library exports has documentation"
+              ;; A function, a macro, a variable, a class, a condition type
+              ;; or a structure: each has its own kind of documentation.
+              (remove-if (lambda (symbol)
+                           (some (lambda (kind) (stringp (documentation symbol kind)))
+                                 '(function variable type structure)))
+                         (external-symbols "CL-STRUCTURAL-DIFF"))))

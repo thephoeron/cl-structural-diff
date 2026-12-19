@@ -52,6 +52,17 @@ marker tree of a merge, the side the change came from: :ours, :theirs or
 :both."
   kind number parts (side nil))
 
+(setf (documentation 'marker-kind 'function)
+      "The kind of a MARKER: :INSERT, :DELETE, :REPLACE, :MOVE-FROM, :MOVE-TO,
+:WRAP, :UNWRAP, :COMMENT, :LAYOUT, :INSTANCE or, in a merge, :CONFLICT."
+      (documentation 'marker-number 'function)
+      "The number of a move or a conflict, of a MARKER, or NIL."
+      (documentation 'marker-parts 'function)
+      "The parts of a MARKER: the objects it shows, as its kind says."
+      (documentation 'marker-side 'function)
+      "In the marker tree of a merge, the side a MARKER's change came from,
+:OURS, :THEIRS or :BOTH; NIL in a diff.")
+
 (defun side-letter (side)
   "The letter that names SIDE in a view of a merge: o for ours, t for
 theirs and b for both, or NIL."
@@ -87,6 +98,9 @@ theirs and b for both, or NIL."
 tree: it prints as TEXT, the text as written."
   text)
 
+(setf (documentation 'source-token-text 'function)
+      "The text of a SOURCE-TOKEN, as written.")
+
 (defmethod print-object ((token source-token) stream)
   (if *print-readably*
       (call-next-method)
@@ -100,6 +114,13 @@ tree: it prints as TEXT, the text as written."
 vector, 'x or #+f x: it prints as PREFIX, then its PARTS with a space
 between each two, then SUFFIX."
   prefix parts suffix)
+
+(setf (documentation 'source-form-prefix 'function)
+      "The text a SOURCE-FORM prints before its parts."
+      (documentation 'source-form-parts 'function)
+      "The parts of a SOURCE-FORM, printed with a space between each two."
+      (documentation 'source-form-suffix 'function)
+      "The text a SOURCE-FORM prints after its parts.")
 
 (defmethod print-object ((form source-form) stream)
   (if *print-readably*

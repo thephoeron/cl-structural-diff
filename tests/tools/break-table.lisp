@@ -5240,4 +5240,15 @@
   "src/merge-view.lisp"
   "(:layout (when layout (add"
   "(:layout (when t (add"
-  ("merge-views: merge-changes lists layout only when asked")))
+  ("merge-views: merge-changes lists layout only when asked"))
+ ("layout both sides gave a node stays where its node is gone"
+  "src/merge.lisp"
+  "                             while gone"
+  "                             while nil"
+  ("merge-source: layout both sides gave a form gives way where the moves that keep the form conflict"))
+ ("an exported reader has no documentation"
+  "src/rendering.lisp"
+  "(setf (documentation 'source-token-text 'function)
+      \"The text of a SOURCE-TOKEN, as written.\")"
+  "(setf (documentation 'source-token-text 'function) nil)"
+  ("packages: every symbol the library exports has documentation")))

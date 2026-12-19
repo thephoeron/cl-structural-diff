@@ -41,6 +41,15 @@ CONFLICTS, the places where the sides conflict, in the order of the text;
 and MERGED, the merged text, with the base kept where they conflict."
   diff conflicts merged)
 
+(setf (documentation 'merge-description-diff 'function)
+      "The description of the diff from the base to the merged text, of a
+MERGE-DESCRIPTION."
+      (documentation 'merge-description-conflicts 'function)
+      "The CONFLICT-REGIONs of a MERGE-DESCRIPTION, in the order of the text."
+      (documentation 'merge-description-merged 'function)
+      "The merged text of a MERGE-DESCRIPTION, with the base kept where the
+sides conflict.")
+
 (defun merge-description-definition (description)
   "The definition the merge DESCRIPTION was made with."
   (description-definition (merge-description-diff description)))
