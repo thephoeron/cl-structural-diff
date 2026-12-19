@@ -6,10 +6,11 @@
 # Released under the MIT License. See cl-structural-diff/LICENSE for more
 # information.
 
-# The command git calls as an external diff, and git difftool's command.
+# The command git calls as an external diff, git difftool's command, and,
+# with --merge as its first word, the command git calls as a merge driver.
 # It starts a Lisp on bin/git-diff.lisp, which loads cl-structural-diff
-# from this checkout and calls GIT-DIFF with this command's words.  See
-# docs/git.md for the git configuration.
+# from this checkout and calls GIT-DIFF, or GIT-MERGE, with this
+# command's words.  See docs/git.md for the git configuration.
 #
 #   CL_STRUCTURAL_DIFF_LISP          which Lisp: sbcl (the default), ccl,
 #                                    ecl, abcl, clasp, clisp or cmucl
@@ -21,8 +22,9 @@
 # what it prints comes back in files, so that no Lisp's own handling of a
 # command line, or anything it prints while it starts, can change them.
 # The exit status is GIT-DIFF's: 0, or 2 for a mistake in the words or a
-# file that can't be read; 3 when the Lisp stopped before GIT-DIFF
-# returned, with what the Lisp printed shown on standard error.
+# file that can't be read; or GIT-MERGE's: 0 for a clean merge, 1 for
+# conflicts, 2 as for GIT-DIFF; and 3 when the Lisp stopped before the
+# function returned, with what the Lisp printed shown on standard error.
 
 self=$0
 while [ -L "$self" ]; do
@@ -82,7 +84,7 @@ if [ -f "$work/status" ]; then
   [ -f "$work/errors" ] && cat "$work/errors" >&2
   exit "$(cat "$work/status")"
 else
-  echo "cl-structural-diff-git: $lisp stopped before the diff was made. What it printed:" >&2
+  echo "cl-structural-diff-git: $lisp stopped before it finished. What it printed:" >&2
   cat "$work/log" >&2
   exit 3
 fi

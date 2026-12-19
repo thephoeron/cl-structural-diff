@@ -40,7 +40,9 @@
            #:diff-fallback-from
            #:diff-fallback-to
            #:source-encoding-error
-           #:source-encoding-error-offset))
+           #:source-encoding-error-offset
+           #:merge-conflict
+           #:merge-conflict-conflict))
 (setf (documentation (find-package '#:cl-structural-diff/conditions) t)
       "The condition hierarchy of cl-structural-diff, shared by every layer.")
 
@@ -113,7 +115,10 @@ level, and the similarity of two trees.")
            #:provenance-granularity
            #:provenance-level
            #:provenance-fallback)
-  (:intern #:check-node #:edit-list #:prepare))
+  (:intern #:check-node #:edit-list #:prepare
+           ;; The merge makes edits and scripts, and walks paths, as this
+           ;; package does.
+           #:make-edit #:make-edit-script #:make-provenance #:under-p #:edit-landing))
 (setf (documentation (find-package '#:cl-structural-diff/edits) t)
       "Edit scripts as plain data, and the operations on them: DIFF makes
 one, APPLY-EDITS applies one, INVERT undoes one, and SCRIPT-TO-SEXP and
@@ -144,7 +149,7 @@ such as conses, vectors, strings and atoms, and objects back from trees.")
            #:source-range-end-column)
   ;; The source diff counts code points and lines as the reader does, and
   ;; the git command decodes files as the reader does.
-  (:intern #:code-point-offsets #:line-starts #:decode-utf-8))
+  (:intern #:code-point-offsets #:line-starts #:decode-utf-8 #:encode-utf-8))
 (setf (documentation (find-package '#:cl-structural-diff/source) t)
       "The source front end: it reads Common Lisp source text into a tree of
 nodes that keeps every character, comments and white space included, and
@@ -163,7 +168,9 @@ writes the tree back to the same text.")
            #:diff-source
            #:patch-source
            #:render-source-diff
-           #:source-changes))
+           #:source-changes)
+  ;; The merge reads its sources as DIFF-SOURCE does.
+  (:intern #:source-tree))
 (setf (documentation (find-package '#:cl-structural-diff/source-diff) t)
       "The source diff: Common Lisp source diffed with its top-level forms
 paired by key, patched so that only what changed changes, and shown as
@@ -188,15 +195,47 @@ text or as changed ranges.")
       "Rendering an edit script: the marker tree, the target of a diff made
 as a Lisp object with each change in a marker.")
 
+(defpackage #:cl-structural-diff/merge
+  (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/nodes
+        #:cl-structural-diff/source)
+  (:import-from #:cl-structural-diff/nodes #:label-equal)
+  (:import-from #:cl-structural-diff/edits
+                #:diff #:apply-edits #:check-node #:edit-list #:edit-kind #:edit-path
+                #:edit-place #:edit-tree #:edit-shape #:edit-provenance #:make-edit
+                #:make-edit-script #:script-edits #:make-provenance #:provenance-fallback
+                #:under-p #:edit-landing)
+  (:import-from #:cl-structural-diff/source-diff #:diff-source #:patch-source #:source-tree)
+  (:export #:merge-scripts
+           #:merge-trees
+           #:merge-source
+           #:conflict
+           #:conflict-kind
+           #:conflict-ours
+           #:conflict-theirs
+           #:take-ours
+           #:take-theirs
+           #:take-base
+           #:take-both)
+  ;; The git command merges lines, and diffs them, as MERGE-SOURCE does.
+  (:intern #:text-lines #:line-operations #:merge-lines #:write-merged))
+(setf (documentation (find-package '#:cl-structural-diff/merge) t)
+      "Three-way merge: two edit scripts, two trees or two sources made from
+one base merged into one, with conflicts as data and restarts.")
+
 (defpackage #:cl-structural-diff/git
   (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/source-diff)
-  (:import-from #:cl-structural-diff/source #:decode-utf-8)
-  (:export #:git-diff)
-  ;; The tests bind it to reach the fallback for a failed structural diff.
-  (:intern #:*structural-view*))
+  (:import-from #:cl-structural-diff/source #:decode-utf-8 #:encode-utf-8)
+  (:import-from #:cl-structural-diff/merge #:merge-source
+                #:text-lines #:line-operations #:merge-lines #:write-merged)
+  (:export #:git-diff
+           #:git-merge)
+  ;; The tests bind them to reach the fallback for a failed structural diff
+  ;; and merge.
+  (:intern #:*structural-view* #:*structural-merge*))
 (setf (documentation (find-package '#:cl-structural-diff/git) t)
       "The command git calls as an external diff, and git difftool's
-command, as the function GIT-DIFF.")
+command, as the function GIT-DIFF, and the command git calls as a merge
+driver, as the function GIT-MERGE.")
 
 (defpackage #:cl-structural-diff
   (:use #:cl
@@ -208,6 +247,7 @@ command, as the function GIT-DIFF.")
         #:cl-structural-diff/source
         #:cl-structural-diff/source-diff
         #:cl-structural-diff/rendering
+        #:cl-structural-diff/merge
         #:cl-structural-diff/git)
   (:export))
 (setf (documentation (find-package '#:cl-structural-diff) t)

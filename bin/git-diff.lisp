@@ -8,11 +8,12 @@
 ;;;; What bin/cl-structural-diff-git runs in the Lisp it starts.  It loads
 ;;;; cl-structural-diff from the checkout CL_STRUCTURAL_DIFF_HOME names,
 ;;;; calls GIT-DIFF with the words in CL_STRUCTURAL_DIFF_ARG_1 and on
-;;;; (CL_STRUCTURAL_DIFF_ARGC of them), and writes what it printed, in
+;;;; (CL_STRUCTURAL_DIFF_ARGC of them), or GIT-MERGE with the words after
+;;;; the first when the first is --merge, and writes what it printed, in
 ;;;; UTF-8, to the files CL_STRUCTURAL_DIFF_OUTPUT and
 ;;;; CL_STRUCTURAL_DIFF_ERRORS, and then its exit status to the file
 ;;;; CL_STRUCTURAL_DIFF_STATUS.  The launcher takes the status file as the
-;;;; sign that GIT-DIFF returned.
+;;;; sign that the function returned.
 ;;;;
 ;;;; Like the test runner, this script uses UIOP, which comes with ASDF,
 ;;;; for what standard Common Lisp has no way to do: read the environment,
@@ -78,8 +79,10 @@ library makes of a code point past a Lisp's characters, is one code point."
                       collect (setting (format nil "CL_STRUCTURAL_DIFF_ARG_~D" i))))
          (output (make-string-output-stream))
          (errors (make-string-output-stream))
-         (status (funcall (uiop:find-symbol* "GIT-DIFF" "CL-STRUCTURAL-DIFF/GIT")
-                          words
+         (merging (and words (string= (first words) "--merge")))
+         (status (funcall (uiop:find-symbol* (if merging "GIT-MERGE" "GIT-DIFF")
+                                             "CL-STRUCTURAL-DIFF/GIT")
+                          (if merging (rest words) words)
                           :stream output :error-stream errors
                           :path-parser #'uiop:parse-native-namestring)))
     (write-file-octets (setting "CL_STRUCTURAL_DIFF_OUTPUT") (get-output-stream-string output))
