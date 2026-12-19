@@ -159,6 +159,18 @@ acts on; or both land in one gap."
                          (hand-script '(:move (1) (:at () 3) nil))
                          (hand-script '(:replace (1 0) nil x) '(:insert () (:at (1) 2) y))))
                 '((a d (x c y)) nil)))
+  (check "an edit under a node its own side moves goes with the move only when the other side deletes above it"
+         (let ((conflict nil))
+           (handler-bind ((merge-conflict (lambda (c) (setf conflict (merge-conflict-conflict c)))))
+             (merge-scripts (tree '(a (b (c d)) e))
+                            (hand-script '(:move (1 1) (:at () 0) nil) '(:replace (1 1 0) nil x))
+                            (hand-script '(:delete (1) nil nil))))
+           (equal (list (sort (mapcar #'edit-kind (conflict-ours conflict)) #'string<)
+                        (multiple-value-list
+                         (merged '(a (b (c d)) e)
+                                 (hand-script '(:move (1) (:at () 0) nil) '(:replace (1 0) nil x))
+                                 (hand-script '(:replace (1 0) nil y)))))
+                  '((:move :replace) (((b (c d)) a e) (:overlap))))))
   (check "two moves of one node conflict"
          (equal (nth-value 1 (merged '(a b c)
                                      (hand-script '(:move (0) (:at () 3) nil))
@@ -328,6 +340,12 @@ acts on; or both land in one gap."
   (check "a move on one side and an edit of the moved form on the other merge"
          (string= (merged-text (lines "(a)" "(b)") (lines "(b)" "(a)") (lines "(a)" "(b 1)"))
                   (lines "(b 1)" "(a)")))
+  (check "a form moved and changed on one side, and changed on the other, conflicts where it moved"
+         (string= (merged-text (lines "(defun a () 1)" "" "(defparameter *x* 10)")
+                               (lines "(defparameter *x* 20)" "" "(defun a () 1)")
+                               (lines "(defun a () 1)" "" "(defparameter *x* 30)"))
+                  (lines "<<<<<<< ours" "(defparameter *x* 20)" "=======" "(defparameter *x* 30)"
+                         ">>>>>>> theirs" "" "(defun a () 1)")))
   (check "new layout gives way to an edit of the same node, and the edit takes the layout"
          (string= (merged-text (lines "(defun f ()" "  1)") (lines "(defun f () 1)") (lines "(defun f ()" "  2)"))
                   (lines "(defun f () 2)")))
@@ -603,7 +621,8 @@ return their names."
            (let* ((calls 0)
                   (parser (lambda (name)
                             (if (and (string= name ours) (> (incf calls) 1))
-                                (checkout-file ".scratch/no-such-directory/ours.lisp")
+                                ;; A file under a file, which no system can make.
+                                (pathname (concatenate 'string base "/ours.lisp"))
                                 (pathname name)))))
              (multiple-value-bind (out err status)
                  (run-git-merge base (namestring (checkout-file ".scratch/git/missing.lisp")) theirs)

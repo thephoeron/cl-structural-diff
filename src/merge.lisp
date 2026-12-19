@@ -237,7 +237,17 @@ SHARED are the edits both sides made, and SIDES maps every edit to
                                           (eq (gethash other sides) (gethash edit sides)))
                                      (join parents edit other)))))
                           (when move
-                            (when (eq (gethash move sides) (gethash edit sides))
+                            ;; An edit under a node its own side moves goes
+                            ;; with the move when the other side deletes or
+                            ;; replaces what is above it: without the move,
+                            ;; the edit would be lost with it.
+                            (when (and (eq (gethash move sides) (gethash edit sides))
+                                       (loop for above in (rest (ancestors path))
+                                             thereis (some (lambda (other)
+                                                             (and (member (edit-kind other)
+                                                                          '(:delete :replace))
+                                                                  (other-side-p other edit)))
+                                                           (gethash above removed))))
                               (join parents edit move))
                             (return))))))
       (dolist (edit xs)
@@ -332,15 +342,17 @@ when both sides land there and theirs come first."
 was resolved: :OURS, :THEIRS, :BASE, (:BOTH first) or NIL, kept."
   (let ((condition (make-condition 'merge-conflict :conflict conflict)))
     (restart-case (progn (signal condition) nil)
+      ;; Each body is a form after the options, so a keyword alone would
+      ;; be read as one more option.
       (take-ours ()
         :report "Take our side's edits."
-        :ours)
+        (values :ours))
       (take-theirs ()
         :report "Take their side's edits."
-        :theirs)
+        (values :theirs))
       (take-base ()
         :report "Take neither side's edits: keep the base."
-        :base)
+        (values :base))
       (take-both (&optional (first :ours))
         :report "Take both sides' edits."
         :test (lambda (c) (declare (ignore c)) (eq (conflict-kind conflict) :same-gap))

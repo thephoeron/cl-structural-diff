@@ -16,9 +16,14 @@
 ;;;; deletion, a rename with an edit, a change of mode, a binary file, a
 ;;;; file that is not UTF-8, a change of white space alone, a conflict),
 ;;;; and checks what git diff, git show --ext-diff, git log -p --ext-diff
-;;;; and git difftool print.  Then it runs git log -p --ext-diff over the
-;;;; history of this checkout, every .lisp and .asd file through the
-;;;; command, and counts the paths, the fallbacks and the failures.
+;;;; and git difftool print.  In a second repository, in
+;;;; .scratch/git-check/merge-repository/, with the attribute merge=lisp
+;;;; and the command with --merge as that driver, it merges branches that
+;;;; change files in ways git's own merge of lines can't merge, and in
+;;;; ways that conflict, and checks what the merge leaves.  Then it runs
+;;;; git log -p --ext-diff over the history of this checkout, every .lisp
+;;;; and .asd file through the command, and counts the paths, the
+;;;; fallbacks and the failures.
 ;;;;
 ;;;; It runs on SBCL only and needs git; the environment variable GIT names
 ;;;; another git program.  The history is as deep as the checkout's: in CI
@@ -235,6 +240,107 @@ the next one."
   (check-has "an unmerged path" (git! "diff" "--cached" "--" "edit.lisp") "* Unmerged path edit.lisp")
   (git! "merge" "--abort"))
 
+;;; The merge driver.
+
+(defparameter *merge-repository* (merge-pathnames ".scratch/git-check/merge-repository/" *root*)
+  "Where the repository for the merge driver is made.")
+
+(defun mgit (&rest arguments)
+  "Run git in the merge driver's repository.  Three values, as GIT."
+  (apply #'git *merge-repository* arguments))
+
+(defun mgit! (&rest arguments)
+  (multiple-value-bind (output errors status) (apply #'mgit arguments)
+    (unless (zerop status)
+      (error "git ~{~A~^ ~} exited with status ~D: ~A" arguments status errors))
+    output))
+
+(defun mput (name &rest parts)
+  (let ((*repository* *merge-repository*))
+    (apply #'put name parts)))
+
+(defun file-text (name)
+  "The text of the file NAME in the merge driver's repository, each octet a
+character."
+  (with-open-file (in (merge-pathnames name *merge-repository*) :element-type '(unsigned-byte 8))
+    (let ((octets (make-array (file-length in) :element-type '(unsigned-byte 8))))
+      (read-sequence octets in)
+      (map 'string #'code-char octets))))
+
+(defun merge-branches (name base ours theirs)
+  "Commit BASE as the file NAME on a new branch, OURS on top of it as the
+branch ours and THEIRS as the branch theirs, check ours out and merge
+theirs into it.  Each side is a list of the parts of the file, or NIL for
+a file that isn't there.  Two values: git merge's status and the file as
+the merge left it."
+  (mgit! "checkout" "-q" "--orphan" (format nil "base-~A" name))
+  (mgit "rm" "-q" "-rf" "--cached" ".")
+  (mput ".gitattributes" (lines "*.lisp merge=lisp" "big.lisp merge=lisp conflict-marker-size=10"
+                                "*.dat merge=lisp"))
+  (apply #'mput name base)
+  (mgit! "add" ".gitattributes" name)
+  (mgit! "commit" "-q" "-m" "Base")
+  (mgit! "checkout" "-q" "-b" (format nil "theirs-~A" name))
+  (apply #'mput name theirs)
+  (mgit! "commit" "-q" "-am" "Theirs")
+  (mgit! "checkout" "-q" "-b" (format nil "ours-~A" name) (format nil "base-~A" name))
+  (apply #'mput name ours)
+  (mgit! "commit" "-q" "-am" "Ours")
+  (multiple-value-bind (output errors status) (mgit "merge" "-q" "--no-edit" (format nil "theirs-~A" name))
+    (declare (ignore output errors))
+    (let ((text (file-text name)))
+      (when (/= status 0)
+        (mgit "merge" "--abort"))
+      (values status text))))
+
+(defun check-merge-driver ()
+  (let ((old *merge-repository*))
+    (when (probe-file old)
+      (sb-ext:delete-directory old :recursive t)))
+  (ensure-directories-exist *merge-repository*)
+  (mgit! "init" "-q" "-b" "main")
+  (mgit! "config" "user.name" "git-check")
+  (mgit! "config" "user.email" "git-check@example.invalid")
+  (mgit! "config" "merge.lisp.name" "cl-structural-diff")
+  (mgit! "config" "merge.lisp.driver" (format nil "~A --merge %O %A %B %L %P %S %X %Y" *command*))
+  (multiple-value-bind (status text)
+      (merge-branches "one-line.lisp" (list (lines "(defun f (x) (+ x 1))"))
+                      (list (lines "(defun f (y) (+ x 1))")) (list (lines "(defun f (x) (+ x 2))")))
+    (check "two edits on one line of one form merge" (zerop status))
+    (check "and the file holds both" (string= text (lines "(defun f (y) (+ x 2))")) text))
+  (multiple-value-bind (status text)
+      (merge-branches "moved.lisp" (list (lines "(defun f () 1)" "" "(defun g () 2)"))
+                      (list (lines "(defun g () 2)" "" "(defun f () 1)"))
+                      (list (lines "(defun f () 10)" "" "(defun g () 2)")))
+    (check "a moved form and an edit of it merge" (zerop status))
+    (check "and the edit is where the form moved" (string= text (lines "(defun g () 2)" "" "(defun f () 10)"))
+           text))
+  (multiple-value-bind (status text)
+      (merge-branches "conflict.lisp" (list (lines "(f 1)")) (list (lines "(f 2)")) (list (lines "(f 3)")))
+    (check "two edits of one number conflict" (= status 1))
+    (check-has "and the conflict is written with markers" text "<<<<<<< " "(f 2)" "=======" "(f 3)" ">>>>>>> ")
+    (check "and no label is a placeholder git didn't fill" (not (search "%X" text)) text))
+  (multiple-value-bind (status text)
+      (merge-branches "big.lisp" (list (lines "(f 1)")) (list (lines "(f 2)")) (list (lines "(f 3)")))
+    (declare (ignore status))
+    (check-has "the attribute conflict-marker-size reaches the driver" text "<<<<<<<<<< " ">>>>>>>>>> "))
+  (mgit! "config" "merge.lisp.driver" (format nil "~A --merge --diff3 %O %A %B %L %P %S %X %Y" *command*))
+  (multiple-value-bind (status text)
+      (merge-branches "diff3.lisp" (list (lines "(f 1)")) (list (lines "(f 2)")) (list (lines "(f 3)")))
+    (declare (ignore status))
+    (check-has "--diff3 in the driver shows the base too" text "<<<<<<< " "(f 2)" "||||||| " "(f 1)" "======="))
+  (mgit! "config" "merge.lisp.driver" (format nil "~A --merge %O %A %B %L %P %S %X %Y" *command*))
+  (multiple-value-bind (status text)
+      (merge-branches "binary.dat" (list "a" 0 "b") (list "a" 0 "c") (list "x" 0 "b"))
+    (check "a binary file conflicts" (not (zerop status)))
+    (check "and ours is kept" (string= text (map 'string #'code-char (octets "a" 0 "c"))) text))
+  (multiple-value-bind (status text)
+      (merge-branches "latin.lisp" (list "(a)" 10 "(b)" 10 "(c)" 10)
+                      (list "(a " 233 ")" 10 "(b)" 10 "(c)" 10) (list "(a)" 10 "(b)" 10 "(c " 233 ")" 10))
+    (check "a file that is not UTF-8 merges by lines" (zerop status))
+    (check "octet for octet" (string= text (map 'string #'code-char (octets "(a " 233 ")" 10 "(b)" 10 "(c " 233 ")" 10)))
+           text)))
+
 ;;; The history of this checkout.
 
 (defun check-history ()
@@ -260,7 +366,7 @@ the next one."
                      in ~,1F s.~%"
                   commits paths lisp not-utf-8 failed binary white seconds)
           (check "git log -p --ext-diff over this checkout's history exits with status 0" (zerop status) errors)
-          (check "no Lisp stopped before its diff was made" (not (search "stopped before the diff" errors)) errors)
+          (check "no Lisp stopped before its diff was made" (not (search "stopped before it finished" errors)) errors)
           (check "no structural diff failed" (zerop failed))
           (check "the history has .lisp files with contents to compare" (plusp lisp)))))))
 
@@ -275,6 +381,7 @@ the next one."
 (handler-case
     (progn
       (check-small-repository)
+      (check-merge-driver)
       (check-history)
       (format t "~D checks: ~D passed, ~D failed.~%"
               *checks* (- *checks* (length *failures*)) (length *failures*))
