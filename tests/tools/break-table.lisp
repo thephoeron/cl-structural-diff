@@ -5355,4 +5355,36 @@
   "tests/strings.lisp"
   "(< octet 128)"
   "(< octet 256)"
-  ("strings: the check of a file's octets tells ASCII from other text")))
+  ("strings: the check of a file's octets tells ASCII from other text"))
+
+ ;;; Strings built through apply or funcall, and by merge.
+ ("join in the generators builds its string through apply with the default element type"
+  "tests/generators/source.lisp"
+  "(apply #'concatenate '(vector character) strings)"
+  "(apply #'concatenate 'string strings)"
+  ("strings: every string the library and its tests build names its element type"))
+ ("the search does not look through funcall"
+  "tests/strings.lisp"
+  "'(\"apply\" \"funcall\")"
+  "'(\"apply\")"
+  ("strings: the search finds strings built through apply or funcall, and by merge"))
+ ("the search does not move past the function given to apply"
+  "tests/strings.lisp"
+  "(shift (if through 1 0))"
+  "(shift 0)"
+  ("strings: the search finds strings built through apply or funcall, and by merge"))
+ ("the search takes only #'name as a function given to apply"
+  "tests/strings.lisp"
+  "'(:function :quote)"
+  "'(:function)"
+  ("strings: the search finds strings built through apply or funcall, and by merge"))
+ ("apply with no arguments is taken to name a function"
+  "tests/strings.lisp"
+  "(>= (length children) 2)"
+  "t"
+  ("strings: the search finds strings built through apply or funcall, and by merge"))
+ ("the type given to merge is looked for in the wrong place"
+  "tests/strings.lisp"
+  "(\"merge\" . 1)"
+  "(\"merge\" . 2)"
+  ("strings: the search finds strings built through apply or funcall, and by merge")))

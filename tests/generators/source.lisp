@@ -41,7 +41,7 @@ UTF-16."
 
 (defun join (&rest strings)
   "The strings STRINGS, one after the other."
-  (apply #'concatenate 'string strings))
+  (apply #'concatenate '(vector character) strings))
 
 (defparameter *source-pools*
   (list

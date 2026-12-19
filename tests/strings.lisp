@@ -21,7 +21,8 @@
 (in-package #:cl-structural-diff/tests)
 
 (defparameter *string-type-takers*
-  '(("coerce" . 2) ("concatenate" . 1) ("map" . 1) ("make-sequence" . 1))
+  '(("coerce" . 2) ("concatenate" . 1) ("map" . 1) ("make-sequence" . 1)
+    ("merge" . 1))
   "The functions that take a type of sequence to build, each with the
 place of that type in a call: 1 for the first argument.")
 
@@ -52,20 +53,31 @@ NIL when NODE is not a symbol."
                :test #'equal)
        t))
 
+(defun called-function-name (node)
+  "The name of the function that NODE names as #'NAME or 'NAME, as
+TOKEN-NAME gives it, or NIL."
+  (and (member (node-kind node) '(:function :quote))
+       (token-name (aref (node-children node) 0))))
+
 (defun default-string-builder-p (node)
   "True when NODE is a form that builds a string with the Lisp's default
-element type."
+element type, called directly or through APPLY or FUNCALL."
   (let* ((children (node-children node))
-         (name (and (eq (node-kind node) :list)
+         (head (and (eq (node-kind node) :list)
                     (plusp (length children))
-                    (token-name (aref children 0)))))
+                    (token-name (aref children 0))))
+         (through (and (member head '("apply" "funcall") :test #'equal)
+                       (>= (length children) 2)))
+         (name (if through (called-function-name (aref children 1)) head))
+         (shift (if through 1 0)))
     (cond ((equal name "with-output-to-string")
            (not (and (> (length children) 1)
                      (eq (node-kind (aref children 1)) :list)
                      (names-element-type-p (aref children 1)))))
           ((member name '("make-string-output-stream" "make-string") :test #'equal)
            (not (names-element-type-p node)))
-          (t (let ((place (cdr (assoc name *string-type-takers* :test #'equal))))
+          (t (let ((place (let ((taken (cdr (assoc name *string-type-takers* :test #'equal))))
+                            (and taken (+ taken shift)))))
                (and place
                     (> (length children) place)
                     (default-string-type-p (aref children place))))))))
@@ -133,6 +145,18 @@ out."
                           "(f
   (g (with-output-to-string (s))))"))
                 '((1) () (1) (1) (1) () (1) () (1) (1) (1) () () () (1) () (1) (1) () () () (2))))
+  (check "the search finds strings built through apply or funcall, and by merge"
+         (equal (mapcar #'default-string-builders
+                        '("(apply #'concatenate 'string xs)"
+                          "(apply #'concatenate '(vector character) xs)"
+                          "(funcall 'coerce x 'simple-string)"
+                          "(funcall #'coerce x '(vector character))"
+                          "(funcall #'make-string-output-stream)"
+                          "(apply f 'string xs)"
+                          "(apply)"
+                          "(merge 'string a b #'char<)"
+                          "(apply #'merge 'base-string args)"))
+                '((1) () (1) () (1) () () (1) (1))))
   (check "the check of a file's octets tells ASCII from other text"
          (equal (list (ascii-octets-p (utf-8-octets "(f x) ; a ~ b"))
                       (ascii-octets-p (utf-8-octets (string-of-code-points #x3BB)))

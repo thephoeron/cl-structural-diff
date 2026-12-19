@@ -119,7 +119,7 @@ offsets in TEXT."
 
 (defun unchanged-text (text ranges)
   "The text of TEXT that no range of RANGES covers, in order."
-  (apply #'concatenate 'string (unchanged-stretches text ranges)))
+  (apply #'concatenate '(vector character) (unchanged-stretches text ranges)))
 
 (defun unchanged-stretches (text ranges)
   "The stretches of TEXT that no range of RANGES covers, in order, as
@@ -607,7 +607,7 @@ z\" w)") :context nil)
          (flet ((lines (end &rest texts)
                   ;; Not FORMAT's ~A: CLISP 2.49.93 writes a line feed of its
                   ;; own before a string that holds a carriage return.
-                  (apply #'concatenate 'string (loop for text in texts collect text collect end))))
+                  (apply #'concatenate '(vector character) (loop for text in texts collect text collect end))))
            (let* ((crlf (format nil "~C~C" #\Return #\Linefeed))
                   (cr (string #\Return))
                   (both (list (lines crlf "a" "b" "c" "d") (lines crlf "a" "b" "X" "d")))

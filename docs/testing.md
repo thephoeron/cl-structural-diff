@@ -223,19 +223,19 @@ The deliberate breaks are what show that.
 LispWorks builds strings of base characters, whose codes are below 256,
 when `with-output-to-string`, `make-string-output-stream` or
 `make-string` is given no element type, and when `coerce`, `concatenate`,
-`map` or `make-sequence` is given the type `string` (LispWorks User Guide
-and Reference Manual 8.1, sections 26.3.5 and 26.6). Such a string can't
-hold a lambda. The other Lisps start with every character, so no run of
-the tests there would show the fault.
+`map`, `make-sequence` or `merge` is given the type `string` (LispWorks
+User Guide and Reference Manual 8.1, sections 26.3.5 and 26.6). Such a
+string can't hold a lambda. The other Lisps start with every character,
+so no run of the tests there would show the fault.
 
 So the group `strings` reads the source instead, with the library's own
 source front end. It fails on any form in the library, the tests, the
 test runner or `bin/git-diff.lisp` that builds a string in one of those
-ways, and on any of those files that is not ASCII, so that no Lisp's
-choice of encoding for a source file matters. A test that needs a
-character past ASCII builds it from its code, with
-`string-of-code-points`. The SBCL-only scripts in `tests/tools/` are left
-out.
+ways, called directly or through `apply` or `funcall`, and on any of
+those files that is not ASCII, so that no Lisp's choice of encoding for a
+source file matters. A test that needs a character past ASCII builds it
+from its code, with `string-of-code-points`. The SBCL-only scripts in
+`tests/tools/` are left out.
 
 ## Scripts against the tree edit distance
 
