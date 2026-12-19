@@ -246,27 +246,24 @@ jobs:
           grep -qx 'CL-STRUCTURAL-DIFF-TESTS-PASSED' <(tr -d '\r' < test.log)
           ! grep -q '^FAIL ' test.log
 
+      # The check that is run by hand with LispWorks, run here with SBCL:
+      # the outer PowerShell is Windows PowerShell, and the launcher is
+      # started in both PowerShells.  Then once more with a Lisp that isn't
+      # there, to see the check fail.
       - name: Run the git command and the merge driver, in both PowerShells
         timeout-minutes: 15
+        shell: pwsh
         run: |
-          header=$(printf 'similarity index 60%%\nrename from shapes.lisp\nrename to new shapes.lisp\nindex 1111111..2222222 100644')
-          for shell in powershell pwsh; do
-            launcher="$shell -NoProfile -ExecutionPolicy Bypass -File bin/cl-structural-diff-git.ps1"
-            {
-              $launcher tests/fixtures/git-old.lisp tests/fixtures/git-new.lisp
-              $launcher "shapes.lisp" tests/fixtures/git-old.lisp 1111111 100644 \
-                tests/fixtures/git-new.lisp 2222222 100644 "new shapes.lisp" "$header"
-            } > git-command.log
-            diff -u tests/fixtures/git-expected.txt git-command.log
-            cp tests/fixtures/merge-ours.lisp merged.lisp
-            status=0
-            $launcher --merge tests/fixtures/merge-base.lisp merged.lisp \
-              tests/fixtures/merge-theirs.lisp 7 merged.lisp || status=$?
-            echo "$shell: merge driver status $status"
-            test "$status" = 1
-            diff -u tests/fixtures/merge-expected.lisp merged.lisp
-            echo "$shell: git command and merge driver passed" | tee -a "$GITHUB_STEP_SUMMARY"
-          done
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/tools/launcher-check.ps1 -Lisp sbcl -Program sbcl | Tee-Object -FilePath launcher-check.log
+          $status = $LASTEXITCODE
+          if ($status -ne 0) { throw "launcher-check.ps1 ended with status $status" }
+          if (-not (Select-String -Path launcher-check.log -Pattern '^LAUNCHER-CHECK-PASSED$' -Quiet)) { throw 'launcher-check.ps1 did not print LAUNCHER-CHECK-PASSED' }
+          Select-String -Path launcher-check.log -Pattern '^PASS ' | ForEach-Object { $_.Line } | Add-Content $env:GITHUB_STEP_SUMMARY
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/tools/launcher-check.ps1 -Lisp sbcl -Program no-such-lisp -Shell pwsh | Tee-Object -FilePath launcher-fails.log
+          $status = $LASTEXITCODE
+          if ($status -ne 1) { throw "launcher-check.ps1 with no Lisp ended with status $status, where 1 was expected" }
+          if (-not (Select-String -Path launcher-fails.log -Pattern '^LAUNCHER-CHECK-FAILED$' -Quiet)) { throw 'launcher-check.ps1 with no Lisp did not print LAUNCHER-CHECK-FAILED' }
+          'launcher-check.ps1 fails as it should when the Lisp is missing' | Add-Content $env:GITHUB_STEP_SUMMARY
 
       - name: Check with real git
         timeout-minutes: 25
