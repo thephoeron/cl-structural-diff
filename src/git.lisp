@@ -19,7 +19,8 @@
 ;;;; with 9 for a path that was renamed or copied, the new path and git's
 ;;;; own header lines (similarity, rename from and to, index) added, and
 ;;;; with 1, the path, for a path that is unmerged.  A side that does not
-;;;; exist is the file /dev/null, with "." for its hash and mode.  These are
+;;;; exist is the file /dev/null, with "." for its hash and mode (git for
+;;;; Windows names it nul, as the CI run of 2026-12-19 showed).  These are
 ;;;; the words of git 2.43's manual page git(1), under GIT_EXTERNAL_DIFF,
 ;;;; and of a run of git 2.43, which showed the 9 words of a rename that the
 ;;;; manual leaves out.  git difftool's form is 2 words, the old file and
@@ -123,7 +124,11 @@ the words after them."
 ;;; Reading the two sides.
 
 (defun dev-null-p (file)
-  (string= file "/dev/null"))
+  "True if FILE names the side git gives for a file that is not there:
+/dev/null, and on Windows nul as well."
+  (or (string= file "/dev/null")
+      (and (intersection '(:win32 :windows :mswindows) *features*)
+           (string-equal file "nul"))))
 
 (defun read-octets (file path-parser)
   "The octets of the file named by the string FILE, made a pathname by

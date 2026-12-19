@@ -40,29 +40,43 @@
                    (:constructor make-marker-from-keys)
                    (:copier nil) (:predicate nil))
   "A change in a marker tree.  KIND is :insert, :delete, :replace,
-:move-from, :move-to, :wrap, :unwrap, :comment, :layout or :instance.
-NUMBER is the number of a move, and NIL for any other marker.  PARTS is a
+:move-from, :move-to, :wrap, :unwrap, :comment, :layout or :instance,
+and in the marker tree of a merge also :conflict.  NUMBER is the number
+of a move or of a conflict, and NIL for any other marker.  PARTS is a
 list: the object inserted, deleted, moved, wrapped, unwrapped or whose
 layout changed; the object replaced and the one that takes its place;
-the old comments and the new, as strings; or, for an instance, the name
-of its class and then its parts."
-  kind number parts)
+the old comments and the new, as strings; for an instance, the name of
+its class and then its parts; or for a conflict, the list of the objects
+the merge keeps there, then our text and their text.  SIDE is, in the
+marker tree of a merge, the side the change came from: :ours, :theirs or
+:both."
+  kind number parts side)
+
+(defun side-letter (side)
+  "The letter that names SIDE in a view of a merge: o for ours, t for
+theirs and b for both, or NIL."
+  (case side (:ours "o") (:theirs "t") (:both "b")))
 
 (defmethod print-object ((marker marker) stream)
   (if *print-readably*
       (call-next-method)
       (let ((parts (marker-parts marker))
-            (number (marker-number marker)))
+            (number (marker-number marker))
+            (side (side-letter (marker-side marker))))
         (ecase (marker-kind marker)
-          (:insert (format stream "{+ ~S}" (first parts)))
-          (:delete (format stream "{- ~S}" (first parts)))
-          (:replace (format stream "{~S => ~S}" (first parts) (second parts)))
-          (:move-from (format stream "{<~D ~S}" number (first parts)))
-          (:move-to (format stream "{>~D ~S}" number (first parts)))
-          (:wrap (format stream "{wrap ~S}" (first parts)))
-          (:unwrap (format stream "{unwrap ~S}" (first parts)))
-          (:comment (format stream "{comment ~S => ~S}" (first parts) (second parts)))
-          (:layout (format stream "{layout~{ ~S~}}" parts))
+          (:insert (format stream "{+~@[~A~] ~S}" side (first parts)))
+          (:delete (format stream "{-~@[~A~] ~S}" side (first parts)))
+          (:replace (format stream "{~@[~A ~]~S => ~S}" side (first parts) (second parts)))
+          (:move-from (format stream "{<~D~@[~A~] ~S}" number side (first parts)))
+          (:move-to (format stream "{>~D~@[~A~] ~S}" number side (first parts)))
+          (:wrap (format stream "{wrap~@[ ~A~] ~S}" side (first parts)))
+          (:unwrap (format stream "{unwrap~@[ ~A~] ~S}" side (first parts)))
+          (:comment (format stream "{comment~@[ ~A~] ~S => ~S}" side (first parts) (second parts)))
+          (:layout (format stream "{layout~@[ ~A~]~{ ~S~}}" side parts))
+          (:conflict (format stream "{?~D~{ ~S~} |ours ~A |theirs ~A}"
+                             number (first parts)
+                             (string-right-trim '(#\Linefeed #\Return) (second parts))
+                             (string-right-trim '(#\Linefeed #\Return) (third parts))))
           (:instance (format stream "{instance ~S~{ ~S~}}" (first parts) (rest parts))))))
   marker)
 
@@ -160,14 +174,36 @@ EDIT-ERROR is signalled when the edits don't fit BASE, as by APPLY-EDITS,
 and one of type STRUCTURAL-DIFF-TYPE-ERROR when BASE is neither a node
 nor a string, or a node is of a kind the in-memory front end does not
 make."
-  (let* ((description (describe-diff base script))
-         (source-p (description-source-p description))
+  (let ((description (describe-diff base script)))
+    (list :diff
+          :definition (description-definition description)
+          :level (description-level description)
+          :tree (marker-tree description trivia))))
+
+(defun marker-tree (description trivia &optional root-hook)
+  "The tree of the marker tree of DESCRIPTION, with the markers of
+comments and layout when TRIVIA is true, each marker naming the side its
+change came from when DESCRIPTION is that of a merge.  ROOT-HOOK, when
+given, is called with the parts of the root of a tree of source, a list
+of (objects . key), the key (:node node) for a node of the base and
+(:edit edit) for what an edit lands there, and returns the objects of the
+root: the marker tree of a merge puts its conflicts there."
+  (let* ((source-p (description-source-p description))
          (base (description-base description))
          (table (description-table description)))
     (multiple-value-bind (root removed landings retrivia)
         (prepare base (description-edits description))
       (labels ((kind (edit) (change-kind (gethash edit table)))
                (number (edit) (second (change-group (gethash edit table))))
+               (sided (edit markers)
+                 ;; MARKERS, each with the side the change of EDIT came
+                 ;; from.
+                 (let* ((change (gethash edit table))
+                        (side (and change (change-side change))))
+                   (dolist (marker markers markers)
+                     (setf (marker-side marker) side))))
+               (mark (edit kind number parts)
+                 (first (sided edit (list (make-marker kind number parts)))))
                (with-trivia (occ object)
                  ;; OBJECT, the object of the node at OCC, after the
                  ;; markers of its comments and in that of its layout, when
@@ -176,72 +212,79 @@ make."
                    (if (and trivia edit)
                        (multiple-value-bind (before layout)
                            (trivia-markers (node-trivia (occ-node occ)) (edit-tree edit))
-                         (append before
-                                 (list (if layout (make-marker :layout nil (list object)) object))))
+                         (append (sided edit before)
+                                 (list (if layout (mark edit :layout nil (list object)) object))))
                        (list object))))
                (end-markers (occ)
                  (let ((edit (gethash occ retrivia)))
                    (and trivia edit
-                        (nth-value 2 (trivia-markers (node-trivia (occ-node occ)) (edit-tree edit))))))
-               (landed (key)
-                 (loop for edit in (gethash key landings)
-                       append (if (eq (edit-kind edit) :insert)
-                                  (list (make-marker (if (eq (kind edit) :wrap) :wrap :insert)
-                                                     nil
-                                                     (list (from-tree edit (edit-tree edit) '()))))
-                                  (let ((occ (occ-at root (edit-path edit))))
-                                    (case (kind edit)
-                                      (:wrap (with-trivia occ (from-base occ)))
-                                      (:unwrap '())
-                                      (t (let ((objects (with-trivia occ (from-base occ))))
-                                           (append (butlast objects)
-                                                   (list (make-marker :move-to (number edit)
-                                                                      (last objects)))))))))))
+                        (sided edit (nth-value 2 (trivia-markers (node-trivia (occ-node occ))
+                                                                 (edit-tree edit)))))))
+               (lands (edit)
+                 ;; The objects of what EDIT lands.
+                 (if (eq (edit-kind edit) :insert)
+                     (list (mark edit (if (eq (kind edit) :wrap) :wrap :insert)
+                                 nil
+                                 (list (from-tree edit (edit-tree edit) '()))))
+                     (let ((occ (occ-at root (edit-path edit))))
+                       (case (kind edit)
+                         (:wrap (with-trivia occ (from-base occ)))
+                         (:unwrap '())
+                         (t (let ((objects (with-trivia occ (from-base occ))))
+                              (append (butlast objects)
+                                      (list (mark edit :move-to (number edit) (last objects))))))))))
                (child (occ)
                  (let ((edit (gethash occ removed)))
                    (if (null edit)
                        (with-trivia occ (from-base occ))
                        (ecase (edit-kind edit)
                          (:replace
-                          (list (make-marker :replace nil (list (plain (occ-node occ) source-p)
-                                                                (plain (edit-tree edit) source-p)))))
+                          (list (mark edit :replace nil (list (plain (occ-node occ) source-p)
+                                                              (plain (edit-tree edit) source-p)))))
                          (:move
                           (case (kind edit)
                             (:wrap '())
                             (:unwrap (with-trivia occ (from-base occ)))
-                            (t (list (make-marker :move-from (number edit)
-                                                  (list (plain (occ-node occ) source-p)))))))
+                            (t (list (mark edit :move-from (number edit)
+                                           (list (plain (occ-node occ) source-p)))))))
                          (:delete
-                          (list (make-marker (if (eq (kind edit) :unwrap) :unwrap :delete)
-                                             nil (list (from-base occ)))))))))
-               (from-base (occ)
+                          (list (mark edit (if (eq (kind edit) :unwrap) :unwrap :delete)
+                                      nil (list (from-base occ)))))))))
+               (elements (occ)
+                 ;; The children of OCC, and what lands among them, each
+                 ;; as (objects . key).
                  (let ((children (occ-children occ)))
-                   (object (occ-node occ)
-                           (append (loop for gap from 0 to (length children)
-                                         append (landed (list :at occ gap))
-                                         when (< gap (length children))
-                                           append (child (aref children gap)))
-                                   (end-markers occ))
-                           source-p)))
+                   (loop for gap from 0 to (length children)
+                         append (loop for edit in (gethash (list :at occ gap) landings)
+                                      collect (cons (lands edit) (list :edit edit)))
+                         when (< gap (length children))
+                           collect (cons (child (aref children gap))
+                                         (list :node (occ-node (aref children gap)))))))
+               (from-base (occ)
+                 (object (occ-node occ)
+                         (append (if (and root-hook (eq occ root))
+                                     (funcall root-hook (elements occ))
+                                     (loop for (objects) in (elements occ)
+                                           append objects))
+                                 (end-markers occ))
+                         source-p))
                (from-tree (insert node path)
                  (let ((children (node-children node)))
                    (object node
                            (loop for gap from 0 to (length children)
-                                 append (landed (list :in insert path gap))
+                                 append (loop for edit in (gethash (list :in insert path gap) landings)
+                                              append (lands edit))
                                  when (< gap (length children))
                                    collect (from-tree insert (aref children gap)
                                                       (append path (list gap))))
                            source-p))))
         (let ((replacement (gethash root removed)))
-          (list :diff
-                :definition (description-definition description)
-                :level (description-level description)
-                :tree (if replacement
-                          (make-marker :replace nil (list (plain base source-p)
-                                                          (plain (edit-tree replacement) source-p)))
-                          (let ((objects (with-trivia root (from-base root))))
-                            ;; The comments that open a file come first
-                            ;; among its top-level forms.
-                            (if (rest objects)
-                                (append (butlast objects) (car (last objects)))
-                                (first objects))))))))))
+          (if replacement
+              (mark replacement :replace nil (list (plain base source-p)
+                                                   (plain (edit-tree replacement) source-p)))
+              (let ((objects (with-trivia root (from-base root))))
+                ;; The comments that open a file come first among its
+                ;; top-level forms.
+                (if (rest objects)
+                    (append (butlast objects) (car (last objects)))
+                    (first objects)))))))))

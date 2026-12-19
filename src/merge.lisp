@@ -358,9 +358,11 @@ was resolved: :OURS, :THEIRS, :BASE, (:BOTH first) or NIL, kept."
                               pieces)))
 
 (defun merge-edits (base ours theirs)
-  "MERGE-SCRIPTS, with two more values: the lists of edits that make the
+  "MERGE-SCRIPTS, with three more values: the lists of edits that make the
 merged tree with our side's edits, and with theirs, where a conflict is
-kept."
+kept, and a table from each edit of the merged script to the side it came
+from: :OURS, :THEIRS, or :BOTH for an edit both sides made and for a merge
+of lines put in a conflict's place."
   (let ((ours (edit-list ours))
         (theirs (edit-list theirs)))
     (apply-edits base ours)
@@ -463,7 +465,18 @@ kept."
                   (setf taken (append taken edits)))))
           (flet ((version (extra)
                    (mapcar (lambda (edit) (gethash edit substitute edit))
-                           (assemble ours theirs (append both taken extra) first-side))))
+                           (assemble ours theirs (append both taken extra) first-side)))
+                 (side-table (edits)
+                   ;; Each edit of EDITS, or the replace put in its place,
+                   ;; with the side it came from.
+                   (let ((table (make-hash-table :test 'eq)))
+                     (dolist (edit edits table)
+                       (let ((side (case (gethash edit sides)
+                                     (:ours :ours)
+                                     (:theirs :theirs)
+                                     (t :both))))
+                         (setf (gethash edit table) side
+                               (gethash (gethash edit substitute edit) table) side))))))
             (let ((merged (version '())))
               (if (handler-case (progn (apply-edits base merged) t)
                     (edit-error () nil))
@@ -471,7 +484,8 @@ kept."
                     (values (make-edit-script merged '())
                             kept
                             (version (mapcan (lambda (c) (copy-list (conflict-ours c))) kept))
-                            (version (mapcan (lambda (c) (copy-list (conflict-theirs c))) kept))))
+                            (version (mapcan (lambda (c) (copy-list (conflict-theirs c))) kept))
+                            (side-table (append ours theirs taken))))
                   ;; The edits taken don't apply together.
                   (let* ((conflict (make-conflict :whole ours-only theirs-only))
                          (resolution (signal-conflict conflict))
@@ -484,7 +498,8 @@ kept."
                                                 '())
                               (if resolution '() (list conflict))
                               (with ours-only)
-                              (with theirs-only))))))))))))
+                              (with theirs-only)
+                              (side-table (append ours theirs)))))))))))))
 
 (defun merge-scripts (base ours theirs)
   "Merge OURS and THEIRS, two edit scripts or lists of edits against the

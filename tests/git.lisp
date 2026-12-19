@@ -163,6 +163,17 @@ problem, and its status."
          (string= (run-git-diff "/dev/null" (put-file "new.lisp" "(a)"))
                   (lines "--- /dev/null" (format nil "+++ ~A" (namestring (scratch-file "new.lisp")))
                          "Compared as Common Lisp at level 1 (layout): 1 insertion." "@@ -0,0 +1,1 @@" "{+(a)+}")))
+  (check "on Windows git names that side nul, in any case, and elsewhere nul is a file"
+         (let ((windows (intersection '(:win32 :windows :mswindows) *features*))
+               (seen '()))
+           (git-diff (list "f.lisp" "NUL" "." "." "n" "abcdef0123" "100644")
+                     :stream (make-broadcast-stream) :error-stream (make-broadcast-stream)
+                     :path-parser (lambda (name)
+                                    (push name seen)
+                                    (scratch-file (if (string-equal name "nul") "old.lisp" "new.lisp"))))
+           (if windows
+               (equal seen '("n"))
+               (equal (reverse seen) '("NUL" "n")))))
   (check "the file names go through the path parser"
          (let ((seen '()))
            (git-diff (list "o" "n")

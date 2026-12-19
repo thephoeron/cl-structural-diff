@@ -44,8 +44,19 @@ trivia, to its change."
   "A change in a description: its NUMBER, from 1 in reading order; its
 KIND; the semantic LEVEL it was found at; its GROUP, (:move n), (:wrap n)
 or (:unwrap n), or NIL; its RECORD, the provenance of its edit; where it
-is in the BASE and in the TARGET; and the EDITS it stands for."
-  (number 0) kind level group record base target edits)
+is in the BASE and in the TARGET; the EDITS it stands for; and, in the
+description of a merge, the SIDE it came from, :OURS, :THEIRS or :BOTH,
+or NIL in a diff."
+  (number 0) kind level group record base target edits side)
+
+(defstruct (conflict-region (:constructor make-conflict-region (number start end kept ours theirs))
+                            (:copier nil) (:predicate nil))
+  "A place in the text of a merge where the two sides conflict: its NUMBER,
+from 1 in the order of the text; where it is in the merged text, from the
+code point START below END, whole lines; the text the merge KEEPS there,
+the base with what was taken on those lines; and OURS and THEIRS, the
+lines each side has there."
+  number start end kept ours theirs)
 
 (defstruct (part (:constructor make-part (text marks change base-start target-start))
                  (:copier nil) (:predicate nil))

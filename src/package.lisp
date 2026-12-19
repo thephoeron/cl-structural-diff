@@ -208,6 +208,14 @@ paired by key, and patched so that only what changed changes.")
            #:change-record
            #:change-base
            #:change-target
+           #:change-side
+           #:conflict-region
+           #:conflict-region-number
+           #:conflict-region-start
+           #:conflict-region-end
+           #:conflict-region-kept
+           #:conflict-region-ours
+           #:conflict-region-theirs
            #:part
            #:part-text
            #:part-marks
@@ -219,6 +227,7 @@ paired by key, and patched so that only what changed changes.")
            #:marker-kind
            #:marker-number
            #:marker-parts
+           #:marker-side
            #:source-token
            #:source-token-text
            #:source-form
@@ -230,7 +239,13 @@ paired by key, and patched so that only what changed changes.")
            #:render-html
            #:html-stylesheet
            #:write-stylesheet
-           #:check-output-targets))
+           #:check-output-targets)
+  ;; The view of a merge, in the merge package, is made with these.
+  (:intern #:description-table #:change-edits #:make-conflict-region #:marker-tree #:make-marker
+           #:side-letter #:walk-markers #:shown-styles #:mark-number #:open-mark #:render-inline
+           #:check-text-options #:check-html-options #:html-marks #:html-pieces-inline
+           #:write-page-head #:write-diff-head #:write-escaped #:attribute-text #:html-elements
+           #:definition-name #:level-name #:counted #:side-texts #:*opened* #:*prefix*))
 (setf (documentation (find-package '#:cl-structural-diff/rendering) t)
       "The output targets of a diff, all made from one description of it:
 the marker tree, the text view, the changed ranges as data, and HTML with
@@ -239,7 +254,27 @@ CSS.")
 (defpackage #:cl-structural-diff/merge
   (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/nodes
         #:cl-structural-diff/source)
-  (:import-from #:cl-structural-diff/nodes #:label-equal)
+  (:import-from #:cl-structural-diff/nodes #:label-equal #:code-point-at)
+  (:import-from #:cl-structural-diff/source-diff #:code-point-length #:ranger)
+  (:import-from #:cl-structural-diff/source #:code-point-offsets #:line-starts)
+  ;; The view of a merge (src/merge-view.lisp) is made from the
+  ;; description of a diff, as the output targets of a diff are.
+  (:import-from #:cl-structural-diff/rendering
+                #:describe-diff #:description-definition #:description-level
+                #:description-changes #:description-parts #:description-table
+                #:change-kind #:change-edits #:change-side #:change-group #:change-level
+                #:change-record #:change-base #:change-target #:change-number
+                #:part-text #:part-marks #:part-change #:part-base-start #:part-target-start
+                #:make-conflict-region #:conflict-region-number #:conflict-region-start
+                #:conflict-region-end #:conflict-region-kept #:conflict-region-ours
+                #:conflict-region-theirs
+                #:marker-tree #:make-marker #:marker #:marker-kind #:marker-number #:marker-parts
+                #:marker-side #:side-letter #:walk-markers
+                #:shown-styles #:mark-number #:open-mark #:render-inline #:check-text-options
+                #:check-html-options #:html-marks #:html-pieces-inline #:write-page-head
+                #:write-diff-head #:write-escaped #:attribute-text #:html-elements
+                #:definition-name #:level-name #:counted #:side-texts
+                #:*opened* #:*prefix*)
   (:import-from #:cl-structural-diff/edits
                 #:diff #:apply-edits #:check-node #:edit-list #:edit-kind #:edit-path
                 #:edit-place #:edit-tree #:edit-shape #:edit-provenance #:make-edit
@@ -256,7 +291,20 @@ CSS.")
            #:take-ours
            #:take-theirs
            #:take-base
-           #:take-both)
+           #:take-both
+           #:describe-merge
+           #:merge-description
+           #:merge-description-diff
+           #:merge-description-definition
+           #:merge-description-level
+           #:merge-description-changes
+           #:merge-description-conflicts
+           #:merge-description-merged
+           #:render-merge-markers
+           #:render-merge
+           #:merge-changes
+           #:render-merge-html
+           #:check-merge-targets)
   ;; The git command merges lines, and diffs them, as MERGE-SOURCE does.
   (:intern #:text-lines #:line-operations #:merge-lines #:write-merged))
 (setf (documentation (find-package '#:cl-structural-diff/merge) t)
