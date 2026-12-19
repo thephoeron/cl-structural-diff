@@ -297,11 +297,11 @@ downloads and unpacks both releases of each, as the round trip does, and
 pairs the files that have the same path in both. For each pair whose text
 changed, it diffs the two with `diff-source` and checks that
 `patch-source` gives the newer text exactly, that `source-changes` and the
-side-by-side view run, where neither text holds a bracket that could
-make the plain marks ambiguous (see
-[`render-source-diff`](rendering.md#render-source-diff)), that the
-inline view gives back both texts once its marks are taken out, and that
-the HTML of the inline view is well formed and gives back both texts once
+side-by-side view run, that the inline view gives back both texts once its
+marks are taken out, where neither text holds a bracket that could make
+the plain marks ambiguous (see
+[`render-source-diff`](rendering.md#render-source-diff)), and that the
+HTML of the inline view is well formed and gives back both texts once
 its tags are taken out and its character references read. It exits
 with status 0 only when every pair passed. The two scripts share their
 code for Quicklisp, in `tests/tools/quicklisp.lisp`.
