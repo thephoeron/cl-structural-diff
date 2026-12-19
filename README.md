@@ -168,26 +168,31 @@ write a test.
 
 Continuous integration runs the test suite on GitHub Actions, on Ubuntu
 24.04, on seven implementations, each from its most recent binary release.
-Only SBCL has to pass for a run to pass; every implementation shows its own
-result. These are the results of the run of 2026-12-19 for version 0.0.5,
-commit c0ecef5:
+On each it also runs the git command through its launcher and compares
+its output with the expected one, and on SBCL it runs the command under
+real git. Only SBCL has to pass for a run to pass; every implementation
+shows its own result. These are the results of the run of 2026-12-19 for
+version 0.0.6, commit e283210:
 
 | Implementation | Version | `char-code-limit` | Result |
 | --- | --- | --- | --- |
-| SBCL | 2.6.11 (sbcl.org binary) | 1114112 | passed, 428 of 428 checks |
-| Clozure CL | 1.14 (GitHub release) | 1114112 | passed, 428 of 428 checks |
-| ECL | 21.2.1 (Ubuntu 24.04 package) | 1114112 | passed, 428 of 428 checks |
-| ABCL | 1.9.2 (abcl.org binary) | 65536 | passed, 428 of 428 checks |
-| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | 1114112 | passed, 428 of 428 checks |
-| CLISP | 2.49.93+ (Ubuntu 24.04 package) | 1114112 | passed, 428 of 428 checks |
-| CMUCL | 21f (common-lisp.net binary) | 65536 | passed, 428 of 428 checks |
+| SBCL | 2.6.11 (sbcl.org binary) | 1114112 | passed, 465 of 465 checks; git command passed |
+| Clozure CL | 1.14 (GitHub release) | 1114112 | passed, 465 of 465 checks; git command passed |
+| ECL | 21.2.1 (Ubuntu 24.04 package) | 1114112 | passed, 465 of 465 checks; git command passed |
+| ABCL | 1.9.2 (abcl.org binary) | 65536 | passed, 465 of 465 checks; git command passed |
+| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | 1114112 | passed, 465 of 465 checks; git command passed |
+| CLISP | 2.49.93+ (Ubuntu 24.04 package) | 1114112 | passed, 465 of 465 checks; git command passed |
+| CMUCL | 21f (common-lisp.net binary) | 65536 | passed, 465 of 465 checks; git command passed |
 
 Branch coverage and the deliberate breaks are measured on SBCL only, and by
-hand: they are not part of continuous integration yet. For version 0.0.5,
-on SBCL 2.6.11, sb-cover reported 1,378 of 1,382 branches taken, with the 4
+hand: they are not part of continuous integration yet. For version 0.0.6,
+on SBCL 2.6.11, sb-cover reported 1,482 of 1,488 branches taken, with the 6
 others listed because only Lisps whose characters stop at `#xFFFF`, ABCL
-and CMUCL above, can take them, and the tests caught 549 of 549
-deliberate breaks.
+and CMUCL above, can take them, and the tests caught 608 of 608
+deliberate breaks. Under real git (git 2.56.1 in that run), the 34 checks
+of `tests/tools/git-check.lisp` passed, and the 108 `.lisp` and `.asd`
+files with contents in the 53 commits of the history all went through the
+command, one of them, the fixture that is not UTF-8, as lines.
 
 ## About this library
 
