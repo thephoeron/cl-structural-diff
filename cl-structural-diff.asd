@@ -26,6 +26,7 @@
                              (:file "edits")
                              (:file "rendering")
                              (:file "source-diff")
+                             (:file "git")
                              (:file "cl-structural-diff"))))
   :in-order-to ((asdf:test-op (asdf:test-op "cl-structural-diff/tests"))))
 
@@ -69,6 +70,7 @@
                (:file "source")
                (:file "source-generators")
                (:file "source-diff")
+               (:file "git")
                (:file "packages")
                (:file "system")
                (:file "export-table")

@@ -97,6 +97,7 @@ the library's packages, the harness's and the generators'.")
     (patch-source source-patching source-diff-properties)
     (render-source-diff source-rendering source-diff-properties)
     (source-changes source-changes source-diff-properties)
+    (git-diff git-command)
     ;; The generators.
     (random-atom tree-generators)
     (random-tree tree-generators in-memory)

@@ -142,8 +142,9 @@ such as conses, vectors, strings and atoms, and objects back from trees.")
            #:source-range-start-column
            #:source-range-end-line
            #:source-range-end-column)
-  ;; The source diff counts code points and lines as the reader does.
-  (:intern #:code-point-offsets #:line-starts))
+  ;; The source diff counts code points and lines as the reader does, and
+  ;; the git command decodes files as the reader does.
+  (:intern #:code-point-offsets #:line-starts #:decode-utf-8))
 (setf (documentation (find-package '#:cl-structural-diff/source) t)
       "The source front end: it reads Common Lisp source text into a tree of
 nodes that keeps every character, comments and white space included, and
@@ -187,6 +188,16 @@ text or as changed ranges.")
       "Rendering an edit script: the marker tree, the target of a diff made
 as a Lisp object with each change in a marker.")
 
+(defpackage #:cl-structural-diff/git
+  (:use #:cl #:cl-structural-diff/conditions #:cl-structural-diff/source-diff)
+  (:import-from #:cl-structural-diff/source #:decode-utf-8)
+  (:export #:git-diff)
+  ;; The tests bind it to reach the fallback for a failed structural diff.
+  (:intern #:*structural-view*))
+(setf (documentation (find-package '#:cl-structural-diff/git) t)
+      "The command git calls as an external diff, and git difftool's
+command, as the function GIT-DIFF.")
+
 (defpackage #:cl-structural-diff
   (:use #:cl
         #:cl-structural-diff/conditions
@@ -196,7 +207,8 @@ as a Lisp object with each change in a marker.")
         #:cl-structural-diff/in-memory
         #:cl-structural-diff/source
         #:cl-structural-diff/source-diff
-        #:cl-structural-diff/rendering)
+        #:cl-structural-diff/rendering
+        #:cl-structural-diff/git)
   (:export))
 (setf (documentation (find-package '#:cl-structural-diff) t)
       "Structural diff, patch and merge for Lisp code and other trees.  It

@@ -34,6 +34,10 @@
   ;; directly, with input that READ-SOURCE-FILE and ROUND-TRIP-P never give
   ;; them.
   (:import-from #:cl-structural-diff/source #:decode-utf-8 #:round-trip-difference)
+  ;; The function that makes the structural diff of the git command is
+  ;; internal to it.  The group GIT-COMMAND binds it to one that fails, to
+  ;; reach the fallback that no known text reaches.
+  (:import-from #:cl-structural-diff/git #:*structural-view*)
   (:export #:test-all
            #:*export-table*
            #:*tested-packages*))
