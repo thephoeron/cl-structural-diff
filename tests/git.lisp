@@ -5,7 +5,7 @@
 ;;;; Released under the MIT License. See cl-structural-diff/LICENSE for more
 ;;;; information.
 
-;;;; The tests of milestone 6: GIT-DIFF, the command git calls as an
+;;;; The tests of GIT-DIFF, the command git calls as an
 ;;;; external diff, with the words git passes for each kind of change and
 ;;;; git difftool's two, on files written for the purpose under .scratch/
 ;;;; in the checkout.  The tool tests/tools/git-check.lisp runs the command

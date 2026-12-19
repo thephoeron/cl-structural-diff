@@ -54,7 +54,7 @@ tree READ-SOURCE reads from TEXT."
       (setf node (aref (node-children node) index)))))
 
 ;;; ASDF is the build tool that loads these tests, not a dependency of
-;;; theirs (BUILD-PLAN.md, D2).  It is asked where the checkout is because
+;;; theirs (D2 in notes/BUILD-PLAN.md).  It is asked where the checkout is because
 ;;; the truename of the file being compiled is the compiled file's on
 ;;; ABCL 1.9.2, as seen in CI on 2026-12-18.
 (defparameter *checkout*

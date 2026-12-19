@@ -119,5 +119,5 @@ the answer is a little too high.
   vector, the whole tree is replaced, however much is the same inside.
   On random trees this is where scripts come out furthest from the
   shortest (see [Testing](testing.md#scripts-against-the-tree-edit-distance)).
-- Only level 1 exists. Other levels arrive with later milestones of
-  [BUILD-PLAN.md](../BUILD-PLAN.md).
+- Only level 1 exists. The other levels are on the roadmap in
+  [notes/BUILD-PLAN.md](https://github.com/thephoeron/cl-structural-diff/blob/main/notes/BUILD-PLAN.md).

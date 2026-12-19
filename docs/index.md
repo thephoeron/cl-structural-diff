@@ -1,18 +1,15 @@
 # cl-structural-diff documentation
 
-The library is at version 0.0.8: the skeleton, the test harness, the tree
-model, the in-memory front end, matching and edit scripts, the source
-reader, the source diff, the git command, three-way merge and the four
-output targets (milestones 1 to 8 of [BUILD-PLAN.md](../BUILD-PLAN.md)). It can make trees from Lisp
-objects and from Common Lisp source text, write source trees back to the
-same text, diff two trees, apply the edit script, undo it, print it as
-plain data and show it as a marker tree. For two texts of Common Lisp it
-can show the diff inline or side by side, as HTML, or as a list of
-changed ranges, each naming the definition and the level it was made
-with, and patch the old text into the new. It merges two versions made from one
-base, as trees or as source text, and git can call it as an external diff
-and as a merge driver for Lisp files. Next is the release of version
-0.1, in milestone 9. These pages grow with each milestone.
+These pages document version 0.1.0. The library makes trees from Lisp
+objects and from Common Lisp source text, writes source trees back to
+the same text, diffs two trees, applies the edit script, undoes it,
+prints it as plain data and shows it as a marker tree. For two texts of
+Common Lisp it shows the diff inline or side by side, as HTML, or as a
+list of changed ranges, each naming the definition and the level it was
+made with, and patches the old text into the new. It merges two versions
+made from one base, as trees or as source text, and shows the merge on
+the same four targets. git can call it as an external diff and as a
+merge driver for Lisp files, on Linux, macOS and Windows.
 
 The library is in layers, one package each, with one more package for each
 front end. The top-level package `cl-structural-diff` exports every symbol

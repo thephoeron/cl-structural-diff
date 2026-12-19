@@ -5,7 +5,7 @@
 ;;;; Released under the MIT License. See cl-structural-diff/LICENSE for more
 ;;;; information.
 
-;;;; The tests of milestone 5: the key hook and the :TRIVIA edit of the
+;;;; The tests of the key hook and the :TRIVIA edit of the
 ;;;; core, and the source diff (keys, DIFF-SOURCE, PATCH-SOURCE,
 ;;;; RENDER-SOURCE-DIFF and SOURCE-CHANGES), with trials on pairs of texts
 ;;;; from the generator of source pairs.

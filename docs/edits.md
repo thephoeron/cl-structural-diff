@@ -181,7 +181,7 @@ Two edits overlap when:
 
 Edits that don't overlap can be applied together. The test is
 conservative: it says two edits overlap whenever it can't be sure that
-they don't. The three-way merge of milestone 7 will be built on it.
+they don't. The [three-way merge](merge.md) is built on it.
 
 ## script-to-sexp
 

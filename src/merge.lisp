@@ -7,7 +7,7 @@
 
 ;;;; Three-way merge.  Two edit scripts made from one base are merged by
 ;;;; taking every edit that the other side doesn't conflict with, as
-;;;; Colin chose for D4 on 2026-12-19:
+;;;; chosen on 2026-12-19 (D4 in notes/BUILD-PLAN.md):
 ;;;;
 ;;;;   - an edit both sides made the same way is taken once;
 ;;;;   - edits of the two sides that conflict make one conflict, and so

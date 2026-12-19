@@ -197,5 +197,5 @@ what [`apply-edits`](edits.md#apply-edits) made.
 
 ## Not here yet
 
-- There is no height of a tree in the protocol. The matcher of milestone 3
+- There is no height of a tree in the protocol. The [matcher](matching.md)
   counts nodes instead, so it may never be needed.

@@ -15,8 +15,7 @@
 ;;;; package too, and no layer of the core uses a front end: nothing in the
 ;;;; core knows what a cons is for.  Rendering shows an edit script as a
 ;;;; Lisp object, so it builds on the in-memory front end and is not part
-;;;; of the core.  The layers gain their exports milestone by milestone, as
-;;;; BUILD-PLAN.md lays out.
+;;;; of the core.  notes/BUILD-PLAN.md tells how the layers were built.
 ;;;;
 ;;;; Each package gets its docstring from SETF DOCUMENTATION after its
 ;;;; DEFPACKAGE and not from DEFPACKAGE's :DOCUMENTATION option, because

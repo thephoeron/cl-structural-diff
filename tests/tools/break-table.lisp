@@ -5251,4 +5251,20 @@
   "(setf (documentation 'source-token-text 'function)
       \"The text of a SOURCE-TOKEN, as written.\")"
   "(setf (documentation 'source-token-text 'function) nil)"
-  ("packages: every symbol the library exports has documentation")))
+  ("packages: every symbol the library exports has documentation"))
+ ("a docstring names a feature of the plan"
+  "src/conditions.lisp"
+  "signalled with SIGNAL, it returns unless a handler transfers control.\"))"
+  "signalled with SIGNAL, it returns unless a handler transfers control (F1.1).\"))"
+  ("packages: no documentation of the library names a milestone, feature or decision of the plan"))
+ ("the test of a name of the plan misses the word milestone"
+  "tests/packages.lisp"
+  "(search \"milestone\" text :test #'char-equal)"
+  "nil"
+  ("packages: the test of a name of the plan finds one and lets other words be"))
+ ("the test of a name of the plan finds one inside a word"
+  "tests/packages.lisp"
+  "(or (zerop index)
+                             (not (alphanumericp (char text (1- index)))))"
+  "t"
+  ("packages: the test of a name of the plan finds one and lets other words be")))

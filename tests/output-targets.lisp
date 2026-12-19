@@ -5,7 +5,7 @@
 ;;;; Released under the MIT License. See cl-structural-diff/LICENSE for more
 ;;;; information.
 
-;;;; The tests of milestone 8: the description of a diff that every output
+;;;; The tests of the description of a diff that every output
 ;;;; target is made from, what each target shows of it at level 1, HTML
 ;;;; with CSS, and CHECK-OUTPUT-TARGETS.
 

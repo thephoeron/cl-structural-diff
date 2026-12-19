@@ -5,7 +5,7 @@
 ;;;; Released under the MIT License. See cl-structural-diff/LICENSE for more
 ;;;; information.
 
-;;;; The tests of milestone 7: MERGE-SCRIPTS, MERGE-TREES and MERGE-SOURCE,
+;;;; The tests of MERGE-SCRIPTS, MERGE-TREES and MERGE-SOURCE,
 ;;;; with the conflicts and their restarts, the merge of lines, the
 ;;;; properties of a merge as seeded trials, and GIT-MERGE, the command git
 ;;;; calls as a merge driver, on files under .scratch/.  The tool
