@@ -77,12 +77,19 @@ or none:
   changed with it.
 
 **New layout gives way.** A change of layout (a `:trivia` edit: the white
-space and comments before a node) never conflicts with a change to the
+space and comments before a node) doesn't conflict with a change to the
 code. When the other side deletes the node, or deletes or replaces a node
 above it, the new layout is dropped. When the other side replaces the node
 itself, the replacement takes the new layout if it kept the old one, and
 otherwise keeps its own. A move of the node, or an edit inside it, keeps
 the new layout. Two different new layouts for one node conflict.
+
+**A new comment is not dropped.** Where new layout would be dropped as
+above, and it holds a comment that the base didn't have there, one that
+one side added or changed, the two edits conflict instead. The markers
+then show the comment with its form on one side and the other side's
+version on the other. A change of white space, or a comment taken out,
+still gives way.
 
 Every other edit is taken.
 
@@ -221,10 +228,13 @@ a label that is not a string.
   differently from what the author meant, a move can show as a delete and
   an insert, and the merge then sees a conflict that a better pairing
   wouldn't, or misses one.
-- A comment before a form belongs to that form, as in the source diff. So
-  a comment that one side adds above a form the other side deletes is
-  dropped with the form, with no conflict. git's merge of lines would
-  show a conflict there.
+- A comment before a form belongs to that form, as in the source diff.
+  When the other side rewrites the form around a new comment in several
+  edits, the conflict holds only the edits that would drop the comment.
+  The rest are taken, so our side of the markers can show a mix: with
+  `(p (a)` and `(b))` on two lines, a comment added above `(b)`, and
+  `(q)` on the other side, our side reads `(p(q)`, the comment and
+  `(b))`.
 - The markers are written around lines, so a conflict inside a long line
   marks the whole line, and two conflicts on one line make one marked
   place.

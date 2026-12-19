@@ -427,6 +427,38 @@ hang on what the trials draw."
   (check "new layout gives way to a delete"
          (string= (merged-text (lines "(a)" "(defun f ()" "  1)") (lines "(a)" "(defun f () 1)") (lines "(a)"))
                   (lines "(a)")))
+  (check "a comment one side adds or changes above a form the other side deletes conflicts"
+         (equal (list (multiple-value-list
+                       (merged-text (lines "(a)" "(b)") (lines "(a)" ";; about b" "(b)") (lines "(a)")))
+                      (multiple-value-list
+                       (merged-text (lines "(a)" "(b)") (lines "(a)") (lines "(a)" ";; about b" "(b)")))
+                      (multiple-value-list
+                       (merged-text (lines "(a)" ";; old" "(b)") (lines "(a)" ";; new" "(b)") (lines "(a)")))
+                      (multiple-value-list
+                       (merged-text (lines "(a)" "(b)") (lines "(a)" "#| about b |#" "(b)") (lines "(a)"))))
+                (list (list (lines "(a)" "<<<<<<< ours" ";; about b" "(b)" "=======" ">>>>>>> theirs") 1)
+                      (list (lines "(a)" "<<<<<<< ours" "=======" ";; about b" "(b)" ">>>>>>> theirs") 1)
+                      (list (lines "(a)" "<<<<<<< ours" ";; new" "(b)" "=======" ">>>>>>> theirs") 1)
+                      (list (lines "(a)" "<<<<<<< ours" "#| about b |#" "(b)" "=======" ">>>>>>> theirs") 1))))
+  (check "a comment added inside a form the other side deletes conflicts too"
+         (equal (multiple-value-list
+                 (merged-text (lines "(a)" "(p (x)" "   (y))") (lines "(a)" "(p (x)" "   ;; about y" "   (y))")
+                              (lines "(a)")))
+                (list (lines "(a)" "<<<<<<< ours" "(p (x)" "   ;; about y" "   (y))" "=======" ">>>>>>> theirs")
+                      1)))
+  (check "a comment taken out above a form the other side deletes gives way"
+         (equal (multiple-value-list
+                 (merged-text (lines "(a)" ";; old" "(b)") (lines "(a)" "(b)") (lines "(a)")))
+                (list (lines "(a)") 0)))
+  (check "a comment added above a form the other side edits, or replaces keeping the layout, is kept"
+         (equal (list (multiple-value-list
+                       (merged-text (lines "(a)" "(b 1)") (lines "(a)" ";; about b" "(b 1)")
+                                    (lines "(a)" "(b 2)")))
+                      (multiple-value-list
+                       (merged-text (lines "(a)" "(b 1)") (lines "(a)" ";; about b" "(b 1)")
+                                    (lines "(a)" "x"))))
+                (list (list (lines "(a)" ";; about b" "(b 2)") 0)
+                      (list (lines "(a)" ";; about b" "x") 0))))
   (check "new layout gives way to a replace that has its own layout"
          (string= (merged-text (lines "(f 1)") (lines "(f  1)") (lines "(f" " (g 2))"))
                   (lines "(f" " (g 2))")))

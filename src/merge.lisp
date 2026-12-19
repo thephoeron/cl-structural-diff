@@ -351,6 +351,12 @@ was resolved: :OURS, :THEIRS, :BASE, (:BOTH first) or NIL, kept."
         ;; MERGE-SOURCE's own: a merge of lines to put in the conflict's place.
         (list :edits edits)))))
 
+(defun trivia-comments (trivia)
+  "The comments in TRIVIA, a property list of lists of pieces, in order."
+  (loop for (nil pieces) on trivia by #'cddr
+        append (remove-if-not (lambda (piece) (member (first piece) '(:comment :block-comment)))
+                              pieces)))
+
 (defun merge-edits (base ours theirs)
   "MERGE-SCRIPTS, with two more values: the lists of edits that make the
 merged tree with our side's edits, and with theirs, where a conflict is
@@ -387,29 +393,41 @@ kept."
               (setf pairs (append ours-pairs theirs-pairs))
               ;; New layout gives way.  When the other side replaces the
               ;; node and keeps its layout, the replacement takes the new
-              ;; layout; otherwise the new layout is dropped.
-              (dolist (yield (append ours-yields theirs-yields))
-                (destructuring-bind (trivia . other) yield
-                  (when (and (eq (edit-kind other) :replace)
-                             (equal (edit-path other) (edit-path trivia))
-                             (not (gethash other substitute))
-                             (equal (node-trivia (edit-tree other))
-                                    (node-trivia (node-at base (edit-path other)))))
-                    (let ((tree (edit-tree other)))
-                      (setf (gethash other substitute)
-                            (make-edit :replace (edit-path other) nil
-                                       (make-node (node-kind tree)
-                                                  :label (node-label tree)
-                                                  :label-test (node-label-test tree)
-                                                  :source-range (node-source-range tree)
-                                                  :trivia (edit-tree trivia)
-                                                  :children (coerce (node-children tree) 'list))
-                                       (edit-shape other) (edit-provenance other)))))
-                  ;; No pair holds new layout that gives way: two new
-                  ;; layouts of one node conflict only where neither side
-                  ;; takes the node away.
-                  (setf ours-only (remove trivia ours-only)
-                        theirs-only (remove trivia theirs-only))))))
+              ;; layout; otherwise the new layout is dropped.  But a comment
+              ;; that is new or changed is not dropped: where it would be
+              ;; lost, it conflicts.
+              (let ((conflicting '()))
+                (dolist (yield (append ours-yields theirs-yields))
+                  (destructuring-bind (trivia . other) yield
+                    (let ((keeps (and (eq (edit-kind other) :replace)
+                                      (equal (edit-path other) (edit-path trivia))
+                                      (equal (node-trivia (edit-tree other))
+                                             (node-trivia (node-at base (edit-path other)))))))
+                      (cond ((not keeps)
+                             (when (set-difference (trivia-comments (edit-tree trivia))
+                                                   (trivia-comments
+                                                    (node-trivia (node-at base (edit-path trivia))))
+                                                   :test #'equal)
+                               (push (list trivia other :overlap) pairs)
+                               (push trivia conflicting)))
+                            ((not (gethash other substitute))
+                             (let ((tree (edit-tree other)))
+                               (setf (gethash other substitute)
+                                     (make-edit :replace (edit-path other) nil
+                                                (make-node (node-kind tree)
+                                                           :label (node-label tree)
+                                                           :label-test (node-label-test tree)
+                                                           :source-range (node-source-range tree)
+                                                           :trivia (edit-tree trivia)
+                                                           :children (coerce (node-children tree) 'list))
+                                                (edit-shape other) (edit-provenance other)))))))))
+                ;; No pair holds new layout that gives way: two new layouts
+                ;; of one node conflict only where neither side takes the
+                ;; node away.
+                (dolist (yield (append ours-yields theirs-yields))
+                  (unless (member (car yield) conflicting)
+                    (setf ours-only (remove (car yield) ours-only)
+                          theirs-only (remove (car yield) theirs-only)))))))
           (dolist (pair pairs)
             (join parents (first pair) (second pair)))
           (dolist (pair pairs)

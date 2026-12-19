@@ -415,10 +415,13 @@ no merge that changed one Lisp file on both sides):
 In 4 files git's merge of lines conflicted where `merge-source` gave the
 commit exactly, and in none was it the other way round. Of the 7 clean
 merges that differ from the commit, git conflicted on 5 and gave the same
-text as `merge-source` on 2. One of the 5 was read by hand: one side had
-renamed a parameter, the commit kept its old name in one place, and
-`merge-source` took the rename there too. The rest were not read. The
-merges took 3.2 s in all.
+text as `merge-source` on 2. All 7 were read by hand, and in each the
+commit differs where the person who resolved the merge changed something
+neither side had: twice kept an old name that one side had fixed, twice
+left out a line or a dependency that one side had added, once took out
+a form that neither side had touched, and twice changed only white space
+or the line feed at the end of the file. The merges took 3.2 s in all,
+the same counts with the comment conflict as without it.
 
 ## Branch coverage (SBCL)
 

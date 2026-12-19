@@ -46,7 +46,8 @@ come.** What exists:
   file that is not UTF-8;
 - three-way merge of two edit scripts, two trees or two texts of Common
   Lisp made from one base: every edit the other side doesn't conflict
-  with is taken, a change of layout gives way to a change of code, each
+  with is taken, a change of layout gives way to a change of code
+  unless that would drop a new comment, each
   conflict is signalled with restarts to take ours, theirs, the base or
   both, and a conflict that is kept is written into the text with git's
   markers; two changes to opaque text, or to a form over the node budget,

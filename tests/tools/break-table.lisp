@@ -3966,8 +3966,8 @@
   ("merge-source: new layout gives way to an edit of the same node, and the edit takes the layout"))
  ("layout that gives way is kept"
   "src/merge.lisp"
-  "(setf ours-only (remove trivia ours-only)
-                        theirs-only (remove trivia theirs-only))"
+  "(setf ours-only (remove (car yield) ours-only)
+                          theirs-only (remove (car yield) theirs-only))"
   "nil"
   ("merge-source: new layout gives way to an edit of the same node, and the edit takes the layout"
    "merge-source: new layout gives way to a delete"))
@@ -4114,7 +4114,7 @@
   "src/merge.lisp"
   "(when (and (eq (edit-kind a) :replace) (eq (edit-kind b) :replace)"
   "(when (and t"
-  ("merge-source: two different new layouts of one node conflict"
+  ("merge-source: a comment one side adds or changes above a form the other side deletes conflicts"
    "merge-properties: trials: any three texts merge, and markers are written just when conflicts are kept"))
  ("the merge of lines is not used"
   "src/merge.lisp"
@@ -4404,4 +4404,37 @@
                                          :expected-type '(or edit-script list))"
   "(error 'structural-diff-type-error :datum (list script)
                                          :expected-type '(or edit-script list))"
-  ("merge-scripts: merge-scripts refuses a base that is not a node, and scripts that are not scripts")))
+  ("merge-scripts: merge-scripts refuses a base that is not a node, and scripts that are not scripts"))
+ ("a new comment above a deleted form is dropped as before"
+  "src/merge.lisp"
+  "(push (list trivia other :overlap) pairs)
+                               (push trivia conflicting)"
+  "nil"
+  ("merge-source: a comment one side adds or changes above a form the other side deletes conflicts"
+   "merge-source: a comment added inside a form the other side deletes conflicts too"))
+ ("a comment in conflict is still taken out of the sides"
+  "src/merge.lisp"
+  "(push trivia conflicting)"
+  "nil"
+  ("merge-source: a comment one side adds or changes above a form the other side deletes conflicts"
+   "merge-source: a comment added inside a form the other side deletes conflicts too"))
+ ("a comment taken out conflicts too"
+  "src/merge.lisp"
+  "(when (set-difference (trivia-comments (edit-tree trivia))"
+  "(when (set-exclusive-or (trivia-comments (edit-tree trivia))"
+  ("merge-source: a comment taken out above a form the other side deletes gives way"))
+ ("a new comment conflicts where a replace keeps the layout"
+  "src/merge.lisp"
+  "(cond ((not keeps)"
+  "(cond ((or t (not keeps))"
+  ("merge-source: a comment added above a form the other side edits, or replaces keeping the layout, is kept"))
+ ("white space counts as a comment"
+  "src/merge.lisp"
+  "(member (first piece) '(:comment :block-comment))"
+  "(member (first piece) '(:comment :block-comment :whitespace))"
+  ("merge-source: new layout gives way to a delete"))
+ ("a block comment is not a comment"
+  "src/merge.lisp"
+  "(member (first piece) '(:comment :block-comment))"
+  "(member (first piece) '(:comment))"
+  ("merge-source: a comment one side adds or changes above a form the other side deletes conflicts")))
