@@ -17,3 +17,6 @@ coverage/
 
 # Archives of tests/tools/round-trip-corpus.lisp and tests/tools/diff-corpus.lisp
 .corpus/
+
+# Files the tests of the git command write
+.scratch/

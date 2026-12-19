@@ -325,6 +325,44 @@ about 300,000.
 The times are one run's on a shared machine, and they don't count reading
 the files.
 
+## The git command
+
+The groups `git-command`, `git-fallbacks`, `git-line-diff`,
+`git-options`, `git-mistakes` and `git-trials` test
+[`git-diff`](git.md#git-diff) on every Lisp. They write the files they
+diff under `.scratch/git/` in the checkout, which git ignores.
+
+Two more checks run outside the suite. Continuous integration runs
+`bin/cl-structural-diff-git` on each of the seven Lisps, with git
+difftool's two words and with git's nine for a rename, and compares what
+it prints with `tests/fixtures/git-expected.txt`. And on SBCL a script
+runs the command under real git:
+
+```sh
+sbcl --non-interactive --no-userinit --load tests/tools/git-check.lisp
+```
+
+It makes a repository under `.scratch/git-check/`, sets it up as the
+[git command's page](git.md) says, and makes a commit of every kind of
+change git tells an external diff about: an edit with a move, an
+addition, a deletion, a rename with an edit, a change of mode, a binary
+file, a file that is not UTF-8, a change of white space alone, and a file
+without the attribute. It checks what `git diff --cached`,
+`git show --ext-diff` and `git log -p --ext-diff` print for each, that
+options in the configured command reach it, a change in the work tree,
+git difftool in both of its forms, and a conflict. Then it runs
+`git log -p --ext-diff` over the history of the checkout, with every
+`.lisp` and `.asd` file through the command, and checks that git exits
+with status 0, that every Lisp got as far as the diff, and that no
+structural diff failed. It needs git, named by the variable `GIT` if it
+isn't on the path, and the history as deep as it is to be checked: CI
+fetches all of it. It exits with status 0 only when every check passed.
+
+On 2026-12-19, with git 2.43 and SBCL 2.6.11, its 34 checks passed. Over
+the 51 commits of the history then, 106 files with contents went through
+the command, in 47.6 s: one, the fixture that is not UTF-8, as lines, and
+none failed. In CI it ran with git 2.56.1.
+
 ## Branch coverage (SBCL)
 
 ```sh
@@ -341,17 +379,19 @@ longer matches a branch fails the script too. The test system itself does
 not load sb-cover.
 
 It covers everything under `src/` and `tests/` except the scripts in
-`tests/tools/`. A branch here is what sb-cover counts as one. It does not
-count every `and`, `or` or `case` clause, so "every branch" claims no more
-than sb-cover measures.
+`tests/tools/`. The launcher in `bin/` is not covered: CI runs it
+instead, as above. A branch here is what sb-cover counts as one. It does
+not count every `and`, `or` or `case` clause, so "every branch" claims no
+more than sb-cover measures.
 
-Four branches are listed. Two, in the source front end and in the
+Six branches are listed. Two, in the source front end and in the
 generator of source text, turn a code point into the two surrogates of
 UTF-16 where the implementation's characters stop at `#xFFFF`, as on ABCL
-and CMUCL. The other two are in the tests of the source diff, which count
-code points on their own and so read a surrogate pair as one code point
-where there can be one. SBCL's characters reach `#x10FFFF`, so on SBCL
-these branches are taken one way only. The test runner prints
+and CMUCL. The other four are in the tests of the source diff and of the
+git command, which count code points or write UTF-8 on their own and so
+read a surrogate pair as one code point where there can be one. SBCL's
+characters reach `#x10FFFF`, so on SBCL these branches are taken one way
+only. The test runner prints
 `char-code-limit` with the implementation, so a CI log shows which Lisps
 take them the other way.
 

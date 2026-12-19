@@ -15,4 +15,5 @@ grep -q "$TAR_SHA" sbcl-sums.txt
 tar xf sbcl.tar
 (cd "sbcl-$V-x86-64-linux" && INSTALL_ROOT="$LISP_HOME/sbcl" sh install.sh > /dev/null)
 make_runner env SBCL_HOME="$LISP_HOME/sbcl/lib/sbcl" "$LISP_HOME/sbcl/bin/sbcl" --non-interactive --no-userinit --load FILE
+make_program env SBCL_HOME="$LISP_HOME/sbcl/lib/sbcl" "$LISP_HOME/sbcl/bin/sbcl"
 note "SBCL $V (sbcl.org binary, released 2026-11-29)"

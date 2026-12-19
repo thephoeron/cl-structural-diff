@@ -5,4 +5,5 @@
 source "$(dirname "$0")/lib.sh"
 apt_install ecl
 make_runner ecl --norc --load FILE --eval '(ext:quit 1)'
+make_program ecl
 note "ECL $(dpkg-query -W -f='${Version}' ecl) (Ubuntu 24.04 package)"

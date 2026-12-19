@@ -17,12 +17,14 @@ on:
       - '**/*.asd'
       - '.github/workflows/**'
       - '.github/ci/**'
+      - 'bin/**'
   pull_request:
     paths:
       - '**/*.lisp'
       - '**/*.asd'
       - '.github/workflows/**'
       - '.github/ci/**'
+      - 'bin/**'
   workflow_dispatch:
 
 permissions:
@@ -41,6 +43,9 @@ jobs:
     steps:
       - name: Check out cl-structural-diff
         uses: actions/checkout@v4
+        with:
+          # The whole history, which tests/tools/git-check.lisp diffs.
+          fetch-depth: 0
 
       - name: Install ${{ matrix.lisp }}
         # A stalled download or package mirror fails the job here rather
@@ -60,6 +65,34 @@ jobs:
           grep -qx 'CL-STRUCTURAL-DIFF-TESTS-PASSED' test.log
           ! grep -q '^FAIL ' test.log
 
+      # The git command through its launcher on this Lisp, with git
+      # difftool's two words and git's nine for a rename, against the
+      # output in tests/fixtures/git-expected.txt.
+      - name: Run the git command
+        timeout-minutes: 10
+        env:
+          CL_STRUCTURAL_DIFF_LISP: ${{ matrix.lisp }}
+          CL_STRUCTURAL_DIFF_LISP_PROGRAM: lisp-program
+        run: |
+          header=$(printf 'similarity index 60%%\nrename from shapes.lisp\nrename to new shapes.lisp\nindex 1111111..2222222 100644')
+          {
+            bin/cl-structural-diff-git tests/fixtures/git-old.lisp tests/fixtures/git-new.lisp
+            bin/cl-structural-diff-git "shapes.lisp" tests/fixtures/git-old.lisp 1111111 100644 \
+              tests/fixtures/git-new.lisp 2222222 100644 "new shapes.lisp" "$header"
+          } > git-command.log
+          diff -u tests/fixtures/git-expected.txt git-command.log
+          echo "GIT-COMMAND-PASSED" >> test.log
+
+      # The git command under real git, on SBCL only: tests/tools/git-check.lisp.
+      - name: Check with real git
+        if: matrix.lisp == 'sbcl'
+        timeout-minutes: 15
+        env:
+          CL_STRUCTURAL_DIFF_LISP_PROGRAM: lisp-program
+        run: |
+          run-lisp tests/tools/git-check.lisp 2>&1 | tee git-check.log
+          grep -qE '^[0-9]+ checks: [0-9]+ passed, 0 failed\.$' git-check.log
+
       - name: Summarize
         if: always()
         run: |
@@ -67,4 +100,6 @@ jobs:
             grep -m1 '^IMPLEMENTATION:' test.log 2>/dev/null || echo "IMPLEMENTATION: not reached"
             grep -E '^[0-9]+ checks?: ' test.log 2>/dev/null | tail -n 1 || true
             if grep -qx 'CL-STRUCTURAL-DIFF-TESTS-PASSED' test.log 2>/dev/null && ! grep -q '^FAIL ' test.log; then echo "Result: passed"; else echo "Result: failed"; fi
+            if grep -qx 'GIT-COMMAND-PASSED' test.log 2>/dev/null; then echo "Git command: passed"; else echo "Git command: failed"; fi
+            grep -E '^[0-9]+ checks: ' git-check.log 2>/dev/null | sed 's/^/Real git: /' || true
           } >> "$GITHUB_STEP_SUMMARY"

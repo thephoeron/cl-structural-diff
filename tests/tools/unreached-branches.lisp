@@ -27,4 +27,10 @@
   "A string holds a surrogate pair only where characters stop at #xFFFF, which SBCL's don't.")
  ("tests/source-diff.lisp"
   "(<= #xDC00 (char-code (char text (1+ index))) #xDFFF))"
+  "A string holds a surrogate pair only where characters stop at #xFFFF, which SBCL's don't.")
+ ("tests/git.lisp"
+  "(when (and (<= #xD800 code #xDBFF) (< index (length string))"
+  "A string holds a surrogate pair only where characters stop at #xFFFF, which SBCL's don't.")
+ ("tests/git.lisp"
+  "(<= #xDC00 (char-code (char string index)) #xDFFF))"
   "A string holds a surrogate pair only where characters stop at #xFFFF, which SBCL's don't."))

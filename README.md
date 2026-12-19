@@ -13,10 +13,11 @@ extends the same core to free text, Markdown, LaTeX, other Lisp dialects
 and other languages, with a fallback to more primitive diffs wherever a
 structural one fails.
 
-**Status: version 0.0.5, milestone 5 of the build plan. It can diff two
+**Status: version 0.0.6, milestone 6 of the build plan. It can diff two
 texts of Common Lisp source, show the diff inline or side by side, list
-the changed ranges, and patch the old text into the new. Merge and the
-other output formats are still to come.** What exists:
+the changed ranges, and patch the old text into the new, and git can call
+it as an external diff for Lisp files. Merge and the other output formats
+are still to come.** What exists:
 
 - the tree model: the node protocol, a content hash that does not depend
   on the implementation (within the limits [docs/nodes.md](docs/nodes.md)
@@ -38,13 +39,17 @@ other output formats are still to come.** What exists:
   text shown inline or side by side, with optional ANSI colour, and the
   changed ranges as data for editors;
   and a patch of the old text that changes only what the edits touch;
+- a command that git calls as an external diff, and git difftool's
+  command, which shows each changed Lisp file as the source diff does, and
+  falls back to git's line for a binary file and to a diff of lines for a
+  file that is not UTF-8;
 - the system definitions, the packages, the condition hierarchy, a test
   suite with no dependencies and its generators of random trees, edits and
   source text, the coverage and deliberate-break scripts, a round trip and
-  a source diff over Quicklisp, and continuous integration.
+  a source diff over Quicklisp, a check of the git command under real
+  git, and continuous integration.
 
-A command that git can call as an external diff comes next, in
-milestone 6.
+Three-way merge comes next, in milestone 7.
 
 ```lisp
 (use-package '#:cl-structural-diff)
@@ -78,6 +83,16 @@ milestone 6.
 ;;    "
 (string= (patch-source *text* *source-script*) *changed*)
 ;; => T
+```
+
+For git, give Lisp files the diff attribute `lisp` and name the command
+as that driver's ([docs/git.md](docs/git.md) has the rest):
+
+```sh
+echo '*.lisp diff=lisp' >> .gitattributes
+git config diff.lisp.command /path/to/cl-structural-diff/bin/cl-structural-diff-git
+git diff
+git log -p --ext-diff
 ```
 
 - [PITCH.md](PITCH.md): the approved pitch, with the design, scope,
@@ -138,6 +153,14 @@ sbcl --non-interactive --no-userinit --load tests/tools/round-trip-corpus.lisp
 sbcl --non-interactive --no-userinit --load tests/tools/diff-corpus.lisp
 ```
 
+One more, for SBCL only, runs the git command under real git, in a
+repository it makes for every kind of change and over this checkout's
+history.
+
+```sh
+sbcl --non-interactive --no-userinit --load tests/tools/git-check.lisp
+```
+
 [docs/testing.md](docs/testing.md) says what each one checks and how to
 write a test.
 
@@ -145,26 +168,31 @@ write a test.
 
 Continuous integration runs the test suite on GitHub Actions, on Ubuntu
 24.04, on seven implementations, each from its most recent binary release.
-Only SBCL has to pass for a run to pass; every implementation shows its own
-result. These are the results of the run of 2026-12-19 for version 0.0.5,
-commit c0ecef5:
+On each it also runs the git command through its launcher and compares
+its output with the expected one, and on SBCL it runs the command under
+real git. Only SBCL has to pass for a run to pass; every implementation
+shows its own result. These are the results of the run of 2026-12-19 for
+version 0.0.6, commit e283210:
 
 | Implementation | Version | `char-code-limit` | Result |
 | --- | --- | --- | --- |
-| SBCL | 2.6.11 (sbcl.org binary) | 1114112 | passed, 428 of 428 checks |
-| Clozure CL | 1.14 (GitHub release) | 1114112 | passed, 428 of 428 checks |
-| ECL | 21.2.1 (Ubuntu 24.04 package) | 1114112 | passed, 428 of 428 checks |
-| ABCL | 1.9.2 (abcl.org binary) | 65536 | passed, 428 of 428 checks |
-| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | 1114112 | passed, 428 of 428 checks |
-| CLISP | 2.49.93+ (Ubuntu 24.04 package) | 1114112 | passed, 428 of 428 checks |
-| CMUCL | 21f (common-lisp.net binary) | 65536 | passed, 428 of 428 checks |
+| SBCL | 2.6.11 (sbcl.org binary) | 1114112 | passed, 465 of 465 checks; git command passed |
+| Clozure CL | 1.14 (GitHub release) | 1114112 | passed, 465 of 465 checks; git command passed |
+| ECL | 21.2.1 (Ubuntu 24.04 package) | 1114112 | passed, 465 of 465 checks; git command passed |
+| ABCL | 1.9.2 (abcl.org binary) | 65536 | passed, 465 of 465 checks; git command passed |
+| Clasp | 3.0.1 nightly, build 432 (the Clasp developers' Ubuntu 24.04 package) | 1114112 | passed, 465 of 465 checks; git command passed |
+| CLISP | 2.49.93+ (Ubuntu 24.04 package) | 1114112 | passed, 465 of 465 checks; git command passed |
+| CMUCL | 21f (common-lisp.net binary) | 65536 | passed, 465 of 465 checks; git command passed |
 
 Branch coverage and the deliberate breaks are measured on SBCL only, and by
-hand: they are not part of continuous integration yet. For version 0.0.5,
-on SBCL 2.6.11, sb-cover reported 1,378 of 1,382 branches taken, with the 4
+hand: they are not part of continuous integration yet. For version 0.0.6,
+on SBCL 2.6.11, sb-cover reported 1,482 of 1,488 branches taken, with the 6
 others listed because only Lisps whose characters stop at `#xFFFF`, ABCL
-and CMUCL above, can take them, and the tests caught 549 of 549
-deliberate breaks.
+and CMUCL above, can take them, and the tests caught 608 of 608
+deliberate breaks. Under real git (git 2.56.1 in that run), the 34 checks
+of `tests/tools/git-check.lisp` passed, and the 108 `.lisp` and `.asd`
+files with contents in the 53 commits of the history all went through the
+command, one of them, the fixture that is not UTF-8, as lines.
 
 ## About this library
 

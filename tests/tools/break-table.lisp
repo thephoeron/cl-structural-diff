@@ -122,7 +122,7 @@
  ("the library's version is not three numbers"
   "cl-structural-diff.asd"
   "with no dependencies.\"
-  :version \"0.0.5\""
+  :version \"0.0.6\""
   "with no dependencies.\"
   :version \"0.1\""
   ("system: the library's version follows Semantic Versioning"
@@ -130,9 +130,9 @@
  ("the test system's version drifts from the library's"
   "cl-structural-diff.asd"
   "and no dependencies.\"
-  :version \"0.0.5\""
-  "and no dependencies.\"
   :version \"0.0.6\""
+  "and no dependencies.\"
+  :version \"0.0.7\""
   ("system: the test system has the library's version"))
  ("the library gains a dependency"
   "cl-structural-diff.asd"
@@ -3325,4 +3325,334 @@
   "tests/source-diff.lisp"
   "(remove-if #'space-char-p text))"
   "text)"
-  ("source-diff-properties: trials: with layout, the plain inline view holds both texts, and without, the target but for white space")))
+  ("source-diff-properties: trials: with layout, the plain inline view holds both texts, and without, the target but for white space"))
+ ;;; The git command.
+ ("the old side of git difftool's form is labelled as the new"
+  "src/git.lisp"
+  "(labelled \"\" old-file old-file)"
+  "(labelled \"\" new-file new-file)"
+  ("git-command: git difftool's two words: the file names and the source diff"))
+ ("the first line names the old path twice"
+  "src/git.lisp"
+  "(format stream \"diff --git a/~A b/~A~%\" path new-path)"
+  "(format stream \"diff --git a/~A b/~A~%\" path path)"
+  ("git-command: git's nine words, for a rename: the new path, and git's own header lines as given"))
+ ("hashes are not shortened"
+  "src/git.lisp"
+  "(subseq hex 0 (min 7 (length hex)))"
+  "hex"
+  ("git-command: git's seven words: the header of a changed path, as git writes it"))
+ ("a missing hash is shown as a dot"
+  "src/git.lisp"
+  "(if (string= hex \".\")"
+  "(if nil"
+  ("git-command: an added path: its mode, and /dev/null for the old side"
+   "git-command: a deleted path: its mode, and /dev/null for the new side"))
+ ("an added path's mode line is left out"
+  "src/git.lisp"
+  "(format stream \"new file mode ~A~%\" new-mode)"
+  "nil"
+  ("git-command: an added path: its mode, and /dev/null for the old side"))
+ ("a deleted path's mode line is left out"
+  "src/git.lisp"
+  "(format stream \"deleted file mode ~A~%\" old-mode)"
+  "nil"
+  ("git-command: a deleted path: its mode, and /dev/null for the new side"))
+ ("a change of mode is not shown"
+  "src/git.lisp"
+  "((string/= old-mode new-mode)"
+  "(nil"
+  ("git-command: a change of mode alone: both modes and nothing else"
+   "git-command: a change of contents and mode: both modes, and the index line without a mode"))
+ ("the index line is written for the same hashes"
+  "src/git.lisp"
+  "(unless (string= old-hex new-hex)"
+  "(progn"
+  ("git-command: a change of mode alone: both modes and nothing else"
+   "git-command: the same contents and mode: the first line alone"))
+ ("the index line gives a mode when the modes differ"
+  "src/git.lisp"
+  "(and (string= old-mode new-mode) (string/= old-mode \".\"))"
+  "(string/= old-mode \".\")"
+  ("git-command: a change of contents and mode: both modes, and the index line without a mode"))
+ ("the same contents get file names and a diff"
+  "src/git.lisp"
+  "(cond ((equalp old-octets new-octets))"
+  "(cond ((equalp old-octets \"\"))"
+  ("git-command: the same contents and mode: the first line alone"
+))
+ ("git's header lines are not written"
+  "src/git.lisp"
+  "(write-string header stream)"
+  "nil"
+  ("git-command: git's nine words, for a rename: the new path, and git's own header lines as given"
+   "git-command: git's header lines get a line feed when they end without one"))
+ ("git's header lines always get a line feed"
+  "src/git.lisp"
+  "(unless (and (plusp (length header))"
+  "(unless (and nil"
+  ("git-command: git's nine words, for a rename: the new path, and git's own header lines as given"))
+ ("git's header lines never get a line feed"
+  "src/git.lisp"
+  "(char= (char header (1- (length header))) #\\Linefeed))"
+  "t)"
+  ("git-command: git's header lines get a line feed when they end without one"))
+ ("an unmerged path gets another line"
+  "src/git.lisp"
+  "\"* Unmerged path ~A~%\""
+  "\"Unmerged path ~A~%\""
+  ("git-command: an unmerged path, one word: the line git writes for it"))
+ ("/dev/null is labelled as a file"
+  "src/git.lisp"
+  "(if (dev-null-p file) \"/dev/null\" (concatenate 'string prefix name))"
+  "(concatenate 'string prefix name)"
+  ("git-command: a deleted path: its mode, and /dev/null for the new side"
+   "git-command: an added path: its mode, and /dev/null for the old side"))
+ ("/dev/null reads as an x"
+  "src/git.lisp"
+  "(make-array 0 :element-type '(unsigned-byte 8))"
+  "(make-array 1 :element-type '(unsigned-byte 8) :initial-element 120)"
+  ("git-command: /dev/null names a side that does not exist in git difftool's form too"
+   "git-command: an added path: its mode, and /dev/null for the old side"))
+ ("the path parser is not used"
+  "src/git.lisp"
+  "(with-open-file (in (funcall path-parser file)"
+  "(with-open-file (in (pathname file)"
+  ("git-command: the file names go through the path parser"))
+ ("the default stream is standard error"
+  "src/git.lisp"
+  "(defun git-diff (words &key (stream *standard-output*)"
+  "(defun git-diff (words &key (stream *error-output*)"
+  ("git-command: it writes to *standard-output* when no stream is given"))
+ ("a file is decoded octet by octet, not as UTF-8"
+  "src/git.lisp"
+  "(new (handler-case (decode-utf-8 new-octets)"
+  "(new (handler-case (octets-as-text new-octets)"
+  ("git-command: a file of non-ASCII UTF-8 is diffed as source"))
+ ;;; Its fallbacks.
+ ("no file is binary"
+  "src/git.lisp"
+  "(defun binary-p (octets)
+  (find 0"
+  "(defun binary-p (octets)
+  (find 256"
+  ("git-fallbacks: a binary file: git's line, and a fallback for the reason :binary"
+   "git-fallbacks: only a NUL in the first 8000 octets makes a file binary"))
+ ("a NUL anywhere makes a file binary"
+  "src/git.lisp"
+  "(find 0 octets :end (min +binary-window+ (length octets)))"
+  "(find 0 octets)"
+  ("git-fallbacks: only a NUL in the first 8000 octets makes a file binary"))
+ ("a binary file signals no fallback"
+  "src/git.lisp"
+  "(signal 'diff-fallback :reason :binary :from :common-lisp :to :binary)"
+  "nil"
+  ("git-fallbacks: a binary file: git's line, and a fallback for the reason :binary"
+   "git-fallbacks: only a NUL in the first 8000 octets makes a file binary"))
+ ("a file that is not UTF-8 signals no fallback"
+  "src/git.lisp"
+  "(signal 'diff-fallback :reason :not-utf-8 :from :common-lisp :to :lines)"
+  "nil"
+  ("git-fallbacks: a file that is not UTF-8: a note, a diff of lines, each octet one character"))
+ ("a file that is not UTF-8 gets no note"
+  "src/git.lisp"
+  "(format stream \"Not UTF-8, so this compares lines.~%\")"
+  "nil"
+  ("git-fallbacks: a file that is not UTF-8: a note, a diff of lines, each octet one character"))
+ ("octets past 127 are dropped from a file that is not UTF-8"
+  "src/git.lisp"
+  "(map 'string #'code-char octets)"
+  "(map 'string #'code-char (remove-if (lambda (octet) (> octet 127)) octets))"
+  ("git-fallbacks: a file that is not UTF-8: a note, a diff of lines, each octet one character"))
+ ("a failed structural diff signals no fallback"
+  "src/git.lisp"
+  "(signal 'diff-fallback :reason :error :from :common-lisp :to :lines)"
+  "nil"
+  ("git-fallbacks: a structural diff that fails: a note naming the error, and a diff of lines"))
+ ("a failed structural diff gets no note"
+  "src/git.lisp"
+  "(format stream \"The structural diff failed (~(~A~)), so this compares lines.~%\""
+  "(format nil \"The structural diff failed (~(~A~)), so this compares lines.~%\""
+  ("git-fallbacks: a structural diff that fails: a note naming the error, and a diff of lines"
+   "git-line-diff: lines in common are kept, the others deleted and inserted"))
+ ("a change of white space alone shows nothing"
+  "src/git.lisp"
+  "(format stream \"Only white space changed.~%\")"
+  "nil"
+  ("git-fallbacks: a change of white space alone: one line that says so, unless --layout"))
+ ;;; The diff of lines.
+ ("lines in common are not kept"
+  "src/git.lisp"
+  "(string= (aref xs (+ head i)) (aref ys (+ head j))))
+                            (push (list :keep"
+  "nil)
+                            (push (list :keep"
+  ("git-line-diff: lines in common are kept, the others deleted and inserted"))
+ ("the lines a diff of lines keeps are marked as deleted"
+  "src/git.lisp"
+  "(ecase kind (:keep \" \") (:delete \"-\") (:insert \"+\"))"
+  "(ecase kind (:keep \"-\") (:delete \"-\") (:insert \"+\"))"
+  ("git-line-diff: lines in common are kept, the others deleted and inserted"
+   "git-fallbacks: a structural diff that fails: a note naming the error, and a diff of lines"))
+ ("lines lose their line feed"
+  "src/git.lisp"
+  "(push (subseq text start (1+ index)) lines)"
+  "(push (subseq text start index) lines)"
+  ("git-line-diff: a last line without a line feed differs from one with it"))
+ ("a last line without a line feed is dropped"
+  "src/git.lisp"
+  "(when (< start (length text))
+      (push (subseq text start) lines))"
+  "nil"
+  ("git-line-diff: a last line without a line feed differs from one with it"
+   "git-line-diff: changes further apart than twice the context are in hunks of their own"))
+ ("a line without a line feed gets no note"
+  "src/git.lisp"
+  "(format stream \"\\\\ No newline at end of file~%\")"
+  "nil"
+  ("git-line-diff: a last line without a line feed differs from one with it"))
+ ("the common tail is not kept"
+  "src/git.lisp"
+  "(string= (aref xs (- n k 1)) (aref ys (- m k 1))))"
+  "nil)"
+  ("git-line-diff: the lines both texts start and end with stay out of the table"))
+ ("the common head is not kept"
+  "src/git.lisp"
+  "(head (or (mismatch xs ys :test #'string=) n))"
+  "(head 0)"
+  ("git-line-diff: the lines both texts start and end with stay out of the table"))
+ ("the table has no limit"
+  "src/git.lisp"
+  "(if (> (* (1+ n1) (1+ m1)) +line-diff-cells+)"
+  "(if nil"
+  ("git-line-diff: past the size of its table, the lines that differ are deleted and inserted whole"))
+ ("changes close together get hunks of their own"
+  "src/git.lisp"
+  "(if (and hunks (<= start (cdr (first hunks))))"
+  "(if nil"
+  ("git-line-diff: changes as close as twice the context share a hunk"))
+ ("changes far apart share a hunk"
+  "src/git.lisp"
+  "(if (and hunks (<= start (cdr (first hunks))))"
+  "(if hunks"
+  ("git-line-diff: changes further apart than twice the context are in hunks of their own"))
+ ("the context of the diff of lines is one line less"
+  "src/git.lisp"
+  "(let ((start (max 0 (- k context)))"
+  "(let ((start (max 0 (- k (1- context))))"
+  ("git-line-diff: changes further apart than twice the context are in hunks of their own"))
+ ("the context after a change in the diff of lines is one line less"
+  "src/git.lisp"
+  "(end (min count (+ k context 1))))"
+  "(end (min count (+ k context))))"
+  ("git-line-diff: changes further apart than twice the context are in hunks of their own"
+   "git-line-diff: --context sets the lines around a change"))
+ ("a side with no lines in a hunk starts at the line after the one before"
+  "src/git.lisp"
+  "when index return (1+ index)
+                               finally (return 0)"
+  "when index return (+ 2 index)
+                               finally (return 0)"
+  ("git-line-diff: a side with no lines in a hunk starts at the line before it"))
+ ("a side with no lines at all starts at line 1"
+  "src/git.lisp"
+  "finally (return 0)"
+  "finally (return 1)"
+  ("git-line-diff: a side with no lines in a hunk starts at the line before it"))
+ ("hunks of the diff of lines count from 0"
+  "src/git.lisp"
+  "(if first
+                         (1+ first)"
+  "(if first
+                         first"
+  ("git-line-diff: lines in common are kept, the others deleted and inserted"))
+ ;;; The options.
+ ("--side-by-side is ignored"
+  "src/git.lisp"
+  "(set-option :style :side-by-side)"
+  "(set-option :style :inline)"
+  ("git-options: --side-by-side, --width and --colour reach the source diff"))
+ ("--colour is ignored"
+  "src/git.lisp"
+  "(set-option :colour t)"
+  "(set-option :colour nil)"
+  ("git-options: --side-by-side, --width and --colour reach the source diff"))
+ ("--layout is ignored"
+  "src/git.lisp"
+  "(set-option :layout t)"
+  "(set-option :layout nil)"
+  ("git-fallbacks: a change of white space alone: one line that says so, unless --layout"))
+ ("--width is not passed on"
+  "src/git.lisp"
+  ":width (getf options :width))))"
+  ":width 160)))"
+  ("git-options: --side-by-side, --width and --colour reach the source diff"))
+ ("--context is not passed on"
+  "src/git.lisp"
+  ":context (getf options :context)"
+  ":context 3"
+  ("git-options: --context reaches the source diff"))
+ ("--help is not an option"
+  "src/git.lisp"
+  "((string= word \"--help\") (set-option :help t))"
+  ""
+  ("git-options: --help shows the usage and returns 0"))
+ ("--help writes nothing"
+  "src/git.lisp"
+  "(write-string *usage* stream)
+          (return-from git-diff 0)"
+  "(return-from git-diff 0)"
+  ("git-options: --help shows the usage and returns 0"))
+ ("-- does not end the options"
+  "src/git.lisp"
+  "((string= word \"--\") (pop words) (return))"
+  ""
+  ("git-options: -- ends the options, so a file may be named like one"))
+ ;;; Mistakes.
+ ("an unknown option is taken as a word"
+  "src/git.lisp"
+  "(usage-problem \"There is no option ~A.\" word))"
+  "(return))"
+  ("git-mistakes: an option that doesn't exist"))
+ ("a number needs no digits"
+  "src/git.lisp"
+  "(every #'digit-char-p word)
+                    (plusp (length word))"
+  "(every #'digit-char-p word)"
+  ("git-mistakes: an option that needs a number and has none"))
+ ("a width of 1 is allowed"
+  "src/git.lisp"
+  "(when (< (getf options :width) 5)"
+  "(when (< (getf options :width) 1)"
+  ("git-mistakes: an option that needs a number and has none"))
+ ("a count of words git never passes is taken as git's"
+  "src/git.lisp"
+  "((7 9)"
+  "((3 7 8 9)"
+  ("git-mistakes: a count of words git never passes"))
+ ("a mistake gives status 1"
+  "src/git.lisp"
+  "(format error-stream \"~%~A\" *usage*))
+      2)))"
+  "(format error-stream \"~%~A\" *usage*))
+      1)))"
+  ("git-mistakes: a count of words git never passes"
+   "git-mistakes: a file that can't be read: its name, without the usage, and status 2"))
+ ("a mistake shows no usage"
+  "src/git.lisp"
+  "(when (command-problem-usage problem)"
+  "(when nil"
+  ("git-mistakes: a mistake in the words shows the usage after it"))
+ ("a file that can't be read shows the usage"
+  "src/git.lisp"
+  "(error 'command-problem
+                 :message"
+  "(error 'command-problem :usage t
+                 :message"
+  ("git-mistakes: a file that can't be read: its name, without the usage, and status 2"))
+ ("the new file is named with two spaces"
+  "src/git.lisp"
+  "(format stream \"--- ~A~%+++ ~A~%\" old-label new-label)"
+  "(format stream \"--- ~A~%+++  ~A~%\" old-label new-label)"
+  ("git-command: git difftool's two words: the file names and the source diff"
+   "git-trials: for pairs of texts from the generator, git difftool's form shows the source diff")))

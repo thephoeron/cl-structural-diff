@@ -50,3 +50,14 @@ apt_install () {
   sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=60 update -qq
   sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=60 install -y -qq "$@" > /dev/null
 }
+
+# make_program CMD... -- lisp-program ARGS... runs CMD... ARGS..., the
+# Lisp with no options of its own, for bin/cl-structural-diff-git's
+# CL_STRUCTURAL_DIFF_LISP_PROGRAM.
+make_program () {
+  local line="" word
+  for word in "$@"; do line+=" $(printf '%q' "$word")"; done
+  printf '#!/bin/sh\nexec%s "$@"\n' "$line" | sudo tee /usr/local/bin/lisp-program > /dev/null
+  sudo chmod +x /usr/local/bin/lisp-program
+  echo "lisp-program:"; cat /usr/local/bin/lisp-program
+}

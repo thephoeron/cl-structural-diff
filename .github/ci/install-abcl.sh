@@ -9,4 +9,5 @@ tar tvzf abcl.tar.gz | sed -n 1,2p
 tar xzf abcl.tar.gz -C "$LISP_HOME"
 java -version 2>&1 | head -1
 make_runner java -jar "$LISP_HOME/abcl-bin-$V/abcl.jar" --noinit --batch --load FILE
+make_program java -jar "$LISP_HOME/abcl-bin-$V/abcl.jar"
 note "ABCL $V (abcl.org binary release)"

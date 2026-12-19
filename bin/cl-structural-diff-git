@@ -1,0 +1,88 @@
+#!/bin/sh
+# bin/cl-structural-diff-git
+
+# Copyright (c) 2026 the cl-structural-diff authors: Claude (Anthropic),
+# author, and "the Phoeron" Colin J.E. Lupton, maintainer.
+# Released under the MIT License. See cl-structural-diff/LICENSE for more
+# information.
+
+# The command git calls as an external diff, and git difftool's command.
+# It starts a Lisp on bin/git-diff.lisp, which loads cl-structural-diff
+# from this checkout and calls GIT-DIFF with this command's words.  See
+# docs/git.md for the git configuration.
+#
+#   CL_STRUCTURAL_DIFF_LISP          which Lisp: sbcl (the default), ccl,
+#                                    ecl, abcl, clasp, clisp or cmucl
+#   CL_STRUCTURAL_DIFF_LISP_PROGRAM  the command that starts it, which may
+#                                    be several words (by default sbcl,
+#                                    ccl, ecl, abcl, clasp, clisp or lisp)
+#
+# The words go to the Lisp in the environment, one variable each, and
+# what it prints comes back in files, so that no Lisp's own handling of a
+# command line, or anything it prints while it starts, can change them.
+# The exit status is GIT-DIFF's: 0, or 2 for a mistake in the words or a
+# file that can't be read; 3 when the Lisp stopped before GIT-DIFF
+# returned, with what the Lisp printed shown on standard error.
+
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in
+    /*) self=$link ;;
+    *) self=$(dirname "$self")/$link ;;
+  esac
+done
+home=$(cd "$(dirname "$self")/.." && pwd)
+
+lisp=${CL_STRUCTURAL_DIFF_LISP:-sbcl}
+case $lisp in
+  sbcl) default=sbcl ;;
+  ccl) default=ccl ;;
+  ecl) default=ecl ;;
+  abcl) default=abcl ;;
+  clasp) default=clasp ;;
+  clisp) default=clisp ;;
+  cmucl) default=lisp ;;
+  *)
+    echo "cl-structural-diff-git: CL_STRUCTURAL_DIFF_LISP is $lisp, not one of sbcl, ccl, ecl, abcl, clasp, clisp or cmucl." >&2
+    exit 2 ;;
+esac
+program=${CL_STRUCTURAL_DIFF_LISP_PROGRAM:-$default}
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/cl-structural-diff-git.XXXXXX") || exit 3
+trap 'rm -rf "$work"' EXIT
+
+CL_STRUCTURAL_DIFF_ARGC=$#
+export CL_STRUCTURAL_DIFF_ARGC
+i=0
+for word in "$@"; do
+  i=$((i + 1))
+  export "CL_STRUCTURAL_DIFF_ARG_$i=$word"
+done
+CL_STRUCTURAL_DIFF_HOME=$home
+CL_STRUCTURAL_DIFF_OUTPUT=$work/output
+CL_STRUCTURAL_DIFF_ERRORS=$work/errors
+CL_STRUCTURAL_DIFF_STATUS=$work/status
+export CL_STRUCTURAL_DIFF_HOME CL_STRUCTURAL_DIFF_OUTPUT CL_STRUCTURAL_DIFF_ERRORS CL_STRUCTURAL_DIFF_STATUS
+
+file=$home/bin/git-diff.lisp
+# $program is left unquoted so that it may be several words.
+case $lisp in
+  sbcl) $program --script "$file" ;;
+  ccl) $program --no-init --batch --load "$file" ;;
+  ecl) $program --norc --eval '(setf *load-verbose* nil)' --load "$file" ;;
+  abcl) $program --noinit --noinform --batch --load "$file" ;;
+  clasp) $program --norc --non-interactive --load "$file" ;;
+  clisp) $program -norc -q -q -on-error exit "$file" ;;
+  cmucl) $program -noinit -batch -quiet -load "$file" ;;
+esac < /dev/null > "$work/log" 2>&1
+
+if [ -f "$work/status" ]; then
+  [ -f "$work/output" ] && cat "$work/output"
+  [ -f "$work/errors" ] && cat "$work/errors" >&2
+  exit "$(cat "$work/status")"
+else
+  echo "cl-structural-diff-git: $lisp stopped before the diff was made. What it printed:" >&2
+  cat "$work/log" >&2
+  exit 3
+fi
