@@ -209,7 +209,7 @@ On each it also runs the git command through its launcher, as a diff and
 as a merge driver, and compares its output with the expected one, and on
 SBCL it runs the command under real git. Only SBCL has to pass for a run
 to pass; every implementation shows its own result. These are the results
-of the run of 2026-12-19 for version 0.0.8, commit 15a5819:
+of the run of 2026-12-19 for version 0.0.8, commit 63ef125:
 
 | Implementation | Version | `char-code-limit` | Result |
 | --- | --- | --- | --- |
@@ -228,7 +228,7 @@ others listed because only Lisps whose characters stop at `#xFFFF`, ABCL
 and CMUCL above, can take them, and the tests caught 810 of 810
 deliberate breaks. Under real git (git 2.56.1 in that run), the 48 checks
 of `tests/tools/git-check.lisp` passed, the merge driver's among them, and
-the 159 `.lisp` and `.asd` files with contents in the 75 commits of the
+the 161 `.lisp` and `.asd` files with contents in the 76 commits of the
 history all went through the command, one of them, the fixture that is
 not UTF-8, as lines. The replay of real merges is in
 [docs/testing.md](docs/testing.md#three-way-merge).
