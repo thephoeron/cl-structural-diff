@@ -302,9 +302,8 @@ exit status, 0, 1 or 2.
 - A comment before a form is part of that form, as in the source diff.
   When a form moves to the top of a file, the comments that start the
   file show as inserted inside the move and deleted where they were.
-- The merge driver was checked with git 2.43 on Linux, under
-  [tests/tools/git-check.lisp](testing.md), and runs in continuous
-  integration with the merge of three files. The labels `%S`, `%X` and
-  `%Y` come from git 2.44's manual and later; the check ran on git 2.43,
-  which passes them as they are.
+- The merge driver was checked under `git merge` on Linux, by
+  [tests/tools/git-check.lisp](testing.md), with git 2.43 and with git
+  2.56.1 in continuous integration. git 2.56.1 filled `%Y` with the
+  branch merged, and git 2.43 passed `%S`, `%X` and `%Y` as they are.
 - Each file git merges starts a Lisp, as for the diff.

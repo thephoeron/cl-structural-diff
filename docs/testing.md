@@ -369,7 +369,8 @@ that is not UTF-8.
 On 2026-12-19, with git 2.43 and SBCL 2.6.11, its 48 checks passed. Over
 the 61 commits of the history then, 125 files with contents went through
 the command, in 59.0 s: one, the fixture that is not UTF-8, as lines, and
-none failed. In CI it ran with git 2.56.1.
+none failed. In CI it ran with git 2.56.1, which names the other side of
+a merge by its branch.
 
 ## Three-way merge
 
