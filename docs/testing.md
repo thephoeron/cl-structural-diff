@@ -183,10 +183,11 @@ The group `source-diff-properties` holds the source diff to the same
 pairs of texts: the whole script patches the base to the target exactly,
 the plain inline view with layout gives back both texts once its marks
 are taken out, and without layout the target but for white space, no mark
-of the view without layout starts with white space, what no change covers is the same text on both sides, every range's lines
-and columns agree with its offsets, a part of a script patches to text
-that reads as the tree `apply-edits` makes, and definitions put in another
-order give only moves and `:trivia` edits. The group
+of the view without layout starts with white space, what no change covers
+is the same text on both sides, every range's lines and columns agree
+with its offsets, a part of a script patches to text that reads as the
+tree `apply-edits` makes, and definitions put in another order give only
+moves and `:trivia` edits. The group
 `source-pair-generator` tests the generator of pairs.
 
 The group `source-files` reads files: every `.lisp` and `.asd` file of the
