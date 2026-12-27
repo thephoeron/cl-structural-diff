@@ -21,12 +21,24 @@ driver for Lisp files, on Linux, macOS and Windows. The
 page for each part and [example pages](https://thephoeron.github.io/cl-structural-diff/examples/)
 of diffs and merges of this repository's own files.
 
-## Quick start
+## Installing
 
-The library has no dependencies. Put the checkout where ASDF can find it:
+The library is in [Quicklisp](https://www.quicklisp.org/beta/), and has no
+dependencies:
 
 ```lisp
-(asdf:load-system "cl-structural-diff")
+(ql:quickload "cl-structural-diff")
+```
+
+For changes made since Quicklisp's last release, clone this repository into
+`~/quicklisp/local-projects/`, and the same form loads your copy instead.
+Without Quicklisp, put a checkout where ASDF can find it and use
+`(asdf:load-system "cl-structural-diff")`.
+
+## Quick start
+
+```lisp
+(ql:quickload "cl-structural-diff")
 (use-package '#:cl-structural-diff)
 ```
 
@@ -69,6 +81,10 @@ git config merge.lisp.driver \
   "/path/to/cl-structural-diff/bin/cl-structural-diff-git --merge %O %A %B %L %P %S %X %Y"
 git diff
 ```
+
+With Quicklisp's copy, `(asdf:system-relative-pathname "cl-structural-diff" "bin/")`
+gives the folder, and `sh` has to go in front of the launcher's path:
+[docs/git.md](docs/git.md#with-quicklisps-copy) says why.
 
 ## What it does
 
@@ -117,7 +133,6 @@ git diff
   Conflict markers are written around whole lines.
 - Each file git hands the command starts a Lisp, about 0.3 seconds with
   SBCL.
-- It is not in Quicklisp or Ultralisp.
 
 ## Documentation and records
 
@@ -128,17 +143,6 @@ git diff
 - [notes/](notes/build-history.md): how the library was built. The
   approved pitch, the survey of prior art, the build plan with its
   roadmap, and the history of each milestone.
-
-## Loading
-
-The library has no dependencies. Put the checkout where ASDF can find it,
-then:
-
-```lisp
-(asdf:load-system "cl-structural-diff")
-```
-
-It is not in Quicklisp or Ultralisp.
 
 ## Tests
 
