@@ -2,6 +2,8 @@
 
 # cl-structural-diff
 
+[![Quicklisp](https://quickdocs.org/badge/cl-structural-diff.svg)](https://quickdocs.org/cl-structural-diff)
+
 Structural diff, patch and three-way merge for Common Lisp code, in
 portable Common Lisp with no dependencies. It compares trees instead of
 lines: a reindented form is no change, a renamed variable changes only
