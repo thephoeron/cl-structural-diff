@@ -36,12 +36,16 @@ repository's own Lisp files, as the library shows them in HTML.
 
 ## Loading
 
-The library has no dependencies. With the checkout where ASDF can find it:
+The library is in [Quicklisp](https://www.quicklisp.org/beta/), and has no
+dependencies:
 
 ```lisp
-(asdf:load-system "cl-structural-diff")
+(ql:quickload "cl-structural-diff")
 (asdf:test-system "cl-structural-diff")
 ```
+
+Without Quicklisp, put a checkout where ASDF can find it and use
+`(asdf:load-system "cl-structural-diff")`.
 
 ## A first look
 

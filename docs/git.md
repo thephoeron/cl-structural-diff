@@ -37,9 +37,10 @@ The output is for reading. It is not a patch that `git apply` takes.
 
 ## Setting it up
 
-The command is in the checkout, and it needs a Common Lisp, SBCL unless
-you choose another. It loads the library from the checkout it is in, with
-ASDF, each time git calls it. The first call compiles the library.
+The command is in `bin/`, in the library's folder, and it needs a Common
+Lisp, SBCL unless you choose another. It loads the library from the folder
+it is in, with ASDF, each time git calls it. The first call compiles the
+library.
 
 1. Give your Lisp files the diff attribute `lisp`, in the repository's
    `.gitattributes` or in your own attributes file
@@ -56,6 +57,29 @@ ASDF, each time git calls it. The first call compiles the library.
    ```sh
    git config --global diff.lisp.command /path/to/cl-structural-diff/bin/cl-structural-diff-git
    ```
+
+### With Quicklisp's copy
+
+Quicklisp installs the launcher without its executable mark, so git, which
+runs it as a program, stops with "Permission denied". Put `sh` in front of
+its path, for the diff command, difftool and the merge driver alike:
+
+```sh
+git config --global diff.lisp.command "sh /path/to/bin/cl-structural-diff-git"
+```
+
+This gives the folder to write in place of `/path/to/bin/`:
+
+```lisp
+(asdf:system-relative-pathname "cl-structural-diff" "bin/")
+```
+
+The folder's name has the date of the Quicklisp release in it, so set the
+command again after an update brings a new release. A checkout of the
+repository keeps its path, and its launcher is executable. PowerShell on
+Windows doesn't need the mark.
+
+### Using it
 
 `git diff` then uses the command for those files. `git log -p` and
 `git show` use it only with `--ext-diff`:
