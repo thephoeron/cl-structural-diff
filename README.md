@@ -3,6 +3,8 @@
 # cl-structural-diff
 
 [![Quicklisp](https://quickdocs.org/badge/cl-structural-diff.svg)](https://quickdocs.org/cl-structural-diff)
+[![CI](https://github.com/thephoeron/cl-structural-diff/actions/workflows/ci.yml/badge.svg)](https://github.com/thephoeron/cl-structural-diff/actions/workflows/ci.yml)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 Structural diff, patch and three-way merge for Common Lisp code, in
 portable Common Lisp with no dependencies. It compares trees instead of
