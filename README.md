@@ -32,8 +32,19 @@ dependencies:
 (ql:quickload "cl-structural-diff")
 ```
 
-For changes made since Quicklisp's last release, clone this repository into
-`~/quicklisp/local-projects/`, and the same form loads your copy instead.
+For changes made since Quicklisp's last release, add
+[Ultralisp](https://ultralisp.org/), which follows this repository, to
+Quicklisp:
+
+```lisp
+(ql-dist:install-dist "http://dist.ultralisp.org/" :prompt nil)
+```
+
+In a new session, the same `ql:quickload` loads the latest version. Quicklisp
+then takes any other library that Ultralisp has from there too. If you would
+rather not, clone this repository into `~/quicklisp/local-projects/`, and the
+same form loads your copy instead.
+
 Without Quicklisp, put a checkout where ASDF can find it and use
 `(asdf:load-system "cl-structural-diff")`.
 
